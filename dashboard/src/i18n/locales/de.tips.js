@@ -5505,3 +5505,36 @@ tips.views.studio.discardPending = "Diesen Entwurf nach Bestätigung dauerhaft l
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "studio": {
+  "canvas": {
+   "org": {
+    "fit": "Zoomen und verschieben, sodass jede Einheit der Organisation sichtbar ist.",
+    "unit": "Eine Einheit der Organisation. Wählen Sie sie, um ihre Mitglieder und Querverbindungen zu bearbeiten. Die Einheiten, die ihr berichten, stehen darunter, durch eine Linie verbunden."
+   }
+  }
+ },
+ "orgDesigner": {
+  "keepers": {
+   "createAnother": "Einen weiteren Wächter für diesen Agenten anlegen. Der hier angehängte Wächter bleibt angehängt; hängen Sie den neuen aus der Liste an, wenn Sie wechseln möchten.",
+   "others": "Wächter, die dieser Agent bereits hat. Eine Position trägt jeweils einen Wächter.",
+   "newDeployment": "Das Bereitstellungsformular für diesen Agenten öffnen. Nach dem Speichern kehrt das Wächter-Formular mit der neuen Bereitstellung zurück.",
+   "startOver": "Frühere Eingaben verwerfen und mit einem leeren Wächter-Formular beginnen."
+  },
+  "removeKeepers": {
+   "pause": "Die aktiven Wächter beim Entfernen der Einheit pausieren, damit sie nicht außerhalb der Organisation weiter geweckt werden. Später unter Autonomie, Wächter fortsetzen."
+  }
+ }
+});

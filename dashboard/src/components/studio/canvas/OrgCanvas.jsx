@@ -6,7 +6,7 @@ import ConfirmModal from '../../ConfirmModal';
 import { PlusIcon } from '../../Icons';
 import { tip } from '../../Tooltip';
 import { readStored, writeStored } from '../../../utils/studio';
-import { absoluteX, ancestorsOf, defaultCollapsed, descendantCount, focusWhenReady, layoutOrg, orgSummary, parsePeerId, peerId, unitHeaderHeight, unitLabel } from '../../../utils/orgCanvas';
+import { absoluteX, ancestorsOf, defaultCollapsed, descendantCount, focusWhenReady, layoutOrg, orgSummary, parsePeerId, peerId, shownMembers, unitHeaderHeight, unitLabel } from '../../../utils/orgCanvas';
 import { ORG_HISTORY_LIMIT, draftOrgSource, inverseSteps } from '../../../utils/orgCanvasSource';
 import CanvasUnitNode from './CanvasUnitNode';
 import OrgUnitPanel from './OrgUnitPanel';
@@ -36,9 +36,9 @@ function reducedMotion() {
 }
 
 /**
- * The organization view of the studio canvas (AA7.10): one organization of the draft drawn as nested unit boxes (each
- * unit holds the units that report to it, so reporting lines follow from nesting), with the lead and members in each
- * box and peer lines drawn between units. Every change is a unit graph operation sent at once through runOperation
+ * The organization view of the studio canvas (AA7.10): one organization of the draft drawn as a top-down tree of unit
+ * cards (UXP1-V002), with the lead and members on each card, a solid reporting line from each unit down to the units
+ * that report to it, and dotted peer lines between units that may message each other directly. Every change is a unit graph operation sent at once through runOperation
  * (one at a time, with the newest draft version):
  *
  * - the toolbar adds a unit (organization, name, parent, lead, and the lead's title); a new organization name starts
@@ -64,14 +64,18 @@ function reducedMotion() {
  *   adds New agent to the palette;
  * - `readOnly`: no editing at all (the Chart tab's overlays), with selection kept so a unit can be inspected;
  * - a minimap above MINIMAP_ABOVE_UNITS units, and Fit to screen without animation under prefers-reduced-motion;
- * - `initialUnit`: a unit name to select once it is on the canvas (the Design tab's `?unit=`, used by the tours).
+ * - `initialUnit`: a unit name to select once it is on the canvas (the Design tab's `?unit=`, used by the tours);
+ *   `onSelectUnit(name or null)` hears each selection the person makes, so the host can bring it back when the canvas
+ *   is shown again after the window was narrowed (UXP2-125);
+ * - `removeDetails(unit)`: more to say in the Remove unit confirmation (the keepers the unit's people carry, UXP2-123),
+ *   and `onUnitRemoved(name, unitBefore)` after a removal went through.
  *
  * UXP1-V002: the units are cards in a top-down tree with reporting lines, so names keep the same size at any number of
  * units. A unit with units below it collapses and expands (its button, or - and + on the focused unit; Expand all and
  * Collapse in the toolbar); an organization of more than COLLAPSE_ABOVE_UNITS units opens collapsed below the first
  * level. Fit to screen keeps the zoom between FIT_MIN_ZOOM and FIT_MAX_ZOOM and otherwise shows the top of the tree.
  */
-export default function OrgCanvas({ draft, graph, source = null, scopeId = '', blocked = '', readOnly = false, palette = false, decorations = null, renderPanel = null, onNewAgent = null, agents = [], runOperation, say, initialUnit = '' }) {
+export default function OrgCanvas({ draft, graph, source = null, scopeId = '', blocked = '', readOnly = false, palette = false, decorations = null, renderPanel = null, onNewAgent = null, agents = [], runOperation, say, initialUnit = '', onSelectUnit = null, removeDetails = null, onUnitRemoved = null }) {
   const { t } = useTranslation();
   const { fitView, setViewport } = useReactFlow();
   const scope = scopeId || draft?.id || 'org';
@@ -88,9 +92,20 @@ export default function OrgCanvas({ draft, graph, source = null, scopeId = '', b
   // The remembered organization when it still exists, else the first.
   const organization = chosen && organizations.includes(chosen) ? chosen : organizations[0] || '';
   const baseFlow = useMemo(() => src.load(organization), [src, organization]);
-  // Overlay lines make a unit's own part taller, so the layout leaves room for them.
+  // Overlay lines make a unit's own part taller, and so does a keeper chip, which sits on its own line under the
+  // person it belongs to (UXP2-208), so the layout leaves room for both.
   const flow = useMemo(
-    () => (decorations ? { ...baseFlow, units: baseFlow.units.map((u) => ({ ...u, extraRows: decorations[u.name]?.overlay?.lines?.length || 0 })) } : baseFlow),
+    () =>
+      decorations
+        ? {
+            ...baseFlow,
+            units: baseFlow.units.map((u) => {
+              const keepers = decorations[u.name]?.keepers || {};
+              const shown = [u.lead, ...shownMembers(u).list].filter(Boolean);
+              return { ...u, extraRows: decorations[u.name]?.overlay?.lines?.length || 0, keeperRows: shown.filter((n) => keepers[n]).length };
+            })
+          }
+        : baseFlow,
     [baseFlow, decorations]
   );
   // Collapsed units, per organization; null until the person changes it, so the default follows the tree's size.
@@ -217,6 +232,19 @@ export default function OrgCanvas({ draft, graph, source = null, scopeId = '', b
     setSelection({ type: 'unit', id: initialUnit });
   }, [initialUnit, byName, reveal]);
   const selectedId = selection?.type === 'unit' ? selection.id : null;
+  // Tell the host what the person selected (UXP2-125). Until a unit the host asked for is selected, the empty first
+  // selection is not news.
+  const selectRef = useRef(onSelectUnit);
+  useEffect(() => {
+    selectRef.current = onSelectUnit;
+  }, [onSelectUnit]);
+  const seenInitial = useRef('');
+  useEffect(() => {
+    if (!selectRef.current) return;
+    if (selectedId && selectedId === initialUnit) seenInitial.current = initialUnit;
+    if (!selectedId && initialUnit && seenInitial.current !== initialUnit && byName.has(initialUnit)) return;
+    selectRef.current(selectedId);
+  }, [selectedId, initialUnit, byName]);
   const problemCounts = useMemo(() => {
     const counts = {};
     for (const p of check.result?.problems || []) if (p.unit) counts[p.unit] = (counts[p.unit] || 0) + 1;
@@ -484,10 +512,12 @@ export default function OrgCanvas({ draft, graph, source = null, scopeId = '', b
 
   const removeUnit = async () => {
     const unit = removing;
+    const before = byName.get(unit) || null;
     setRemoving(null);
     const next = await perform('removeUnit', { organization, unit });
     if (next) {
       setSelection(null);
+      if (onUnitRemoved) await onUnitRemoved(unit, before);
       say(
         t('components.studio.canvas.org.announce.removed', {
           name: unit,
@@ -708,7 +738,7 @@ export default function OrgCanvas({ draft, graph, source = null, scopeId = '', b
             </div>
           )}
           <div className="flex gap-sm items-center org-canvas-view-tools" role="group" aria-label={t('components.orgDesigner.collapse.label')}>
-            <button type="button" className="button-secondary button-sm" onClick={() => fitTree(true)} data-testid="studio-org-fit" {...tip(t('tips.studio.canvas.fit'))}>
+            <button type="button" className="button-secondary button-sm" onClick={() => fitTree(true)} data-testid="studio-org-fit" {...tip(t('tips.studio.canvas.org.fit'))}>
               {t('components.studio.canvas.toolbar.fit')}
             </button>
             {nested && (
@@ -926,10 +956,11 @@ export default function OrgCanvas({ draft, graph, source = null, scopeId = '', b
         open={!!removing}
         danger
         title={t('components.studio.canvas.org.removeTitle')}
-        message={t('components.studio.canvas.org.removeMessage', {
+        message={t(src.kind === 'draft' ? 'components.studio.canvas.org.removeMessage' : 'components.studio.canvas.org.removeMessageTree', {
           name: removing || '',
           organization
         })}
+        details={removing && removeDetails ? removeDetails(byName.get(removing) || null) : undefined}
         confirmLabel={t('components.studio.canvas.org.removeUnit')}
         confirmTip={t('tips.studio.canvas.org.removeUnit')}
         onConfirm={removeUnit}

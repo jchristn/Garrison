@@ -5500,3 +5500,36 @@ tips.views.studio.discardPending = "確認後、この下書きを完全に削�
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "studio": {
+  "canvas": {
+   "org": {
+    "fit": "組織のすべての組織単位が見えるように拡大縮小と移動をします。",
+    "unit": "組織の組織単位です。選択するとメンバーとピアラインを編集できます。この組織単位に報告する組織単位は、その下に線でつないで配置されます。"
+   }
+  }
+ },
+ "orgDesigner": {
+  "keepers": {
+   "createAnother": "このエージェントの別のキーパーを作成します。ここに割り当て済みのキーパーはそのままです。切り替えるときは、一覧から新しいキーパーを割り当ててください。",
+   "others": "このエージェントがすでに持っているキーパーです。ポジションには一度に 1 つのキーパーが割り当てられます。",
+   "newDeployment": "このエージェントのデプロイメントフォームを開きます。保存すると、新しいデプロイメントを選んだ状態でキーパーフォームに戻ります。",
+   "startOver": "前回の入力を消して、空のキーパーフォームから始めます。"
+  },
+  "removeKeepers": {
+   "pause": "組織単位を削除するときに有効なキーパーを一時停止し、組織の外で起動し続けないようにします。あとで自律、キーパーから再開できます。"
+  }
+ }
+});

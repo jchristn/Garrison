@@ -5502,3 +5502,36 @@ tips.views.studio.discardPending = "Elimina definitivamente questa bozza dopo la
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "studio": {
+  "canvas": {
+   "org": {
+    "fit": "Ingrandisci e sposta in modo che ogni unità dell'organizzazione sia visibile.",
+    "unit": "Un'unità dell'organizzazione. Selezionala per modificarne membri e collegamenti tra pari. Le unità che le riportano stanno sotto, unite da una linea."
+   }
+  }
+ },
+ "orgDesigner": {
+  "keepers": {
+   "createAnother": "Crea un altro custode per questo agente. Il custode collegato qui resta collegato; collega quello nuovo dall'elenco quando vuoi cambiare.",
+   "others": "Custodi che questo agente ha già. Una posizione porta un custode alla volta.",
+   "newDeployment": "Apri il modulo di distribuzione per questo agente. Dopo il salvataggio torna il modulo del custode con la nuova distribuzione scelta.",
+   "startOver": "Cancella quello che hai scritto prima e riparti da un modulo del custode vuoto."
+  },
+  "removeKeepers": {
+   "pause": "Metti in pausa i custodi attivi quando l'unità viene rimossa, così smettono di risvegliarsi fuori dall'organizzazione. Riprendili più tardi da Autonomia, Custodi."
+  }
+ }
+});

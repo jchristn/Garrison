@@ -10782,3 +10782,76 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+ "components": {
+  "orgDesigner": {
+   "readOnlyBanner": "你可以睇呢個設計，但唔可以改。{{reason}}",
+   "narrowKept": "{{units}} 未儲存嘅預算已經保留。拉闊個視窗就可以喺畫布上面完成。",
+   "palette": {
+    "readOnlyHint": "租戶嘅代理程式，同埋每個代理程式已經所在嘅單位。"
+   },
+   "keepers": {
+    "hint": "守護者係代理程式按喚醒時間表一直做落去嘅常設工作。每個職位一次只掛一個守護者。一個代理程式可以有多個，由你揀呢度掛邊個。",
+    "wakingNow": "喚醒緊",
+    "createAnother": "再加一個守護者",
+    "createAnotherTitle": "{{name}} 嘅另一個守護者",
+    "others": "{{name}} 可以掛接嘅守護者：",
+    "othersAttached": "{{name}} 嘅其他守護者，冇掛喺呢度：",
+    "noDeployment": "{{name}} 仲未有部署，守護者嘅週期冇地方行。請用新增部署開一個。你喺呢度打嘅嘢會保留。",
+    "newDeployment": "新增部署",
+    "noDeploymentElsewhere": "請喺部署頁面幫呢個代理程式開一個部署，然後再打開呢份表單。你打嘅嘢會保留。",
+    "deploymentTitle": "{{name}} 嘅新部署",
+    "restored": "呢份表單保留咗你上次打嘅嘢。",
+    "startOver": "重新嚟過"
+   },
+   "removeKeepers": {
+    "warning_one": "呢個單位入面嘅人掛住 {{count}} 個啟用中嘅守護者。移除單位之後，佢會繼續喚醒，唔受呢個組織嘅預算、凍結同指揮鏈約束。",
+    "warning_other": "呢個單位入面嘅人掛住 {{count}} 個啟用中嘅守護者。移除單位之後，佢哋會繼續喚醒，唔受呢個組織嘅預算、凍結同指揮鏈約束。",
+    "inactive_one": "呢個單位入面嘅人掛住 {{count}} 個守護者。佢未啟用，所以唔會喚醒。",
+    "inactive_other": "呢個單位入面嘅人掛住 {{count}} 個守護者。全部都未啟用，所以都唔會喚醒。",
+    "pause_one": "同時暫停啟用中嘅守護者",
+    "pause_other": "同時暫停 {{count}} 個啟用中嘅守護者",
+    "cannotPause": "呢度暫停唔到。請喺守護者嘅頁面暫停佢。",
+    "paused_one": "已經暫停 {{unit}} 嘅守護者 {{names}}。",
+    "paused_other": "已經暫停 {{unit}} 嘅 {{count}} 個守護者：{{names}}。",
+    "pauseFailed": "暫停唔到 {{name}}：{{reason}}"
+   }
+  },
+  "studio": {
+   "canvas": {
+    "org": {
+     "orgHintReadOnly": "揀一個單位就可以睇佢嘅負責人、成員同同級連線。單位會擺喺佢匯報嘅單位下面，用線連住。",
+     "removeMessageTree": "要由組織 {{organization}} 嘅工作樹移除單位 {{name}} 嗎？提到佢嘅同級連線都會一齊移除。發佈之前，線上唔會有任何改動。下面仲有單位嘅單位移除唔到。"
+    }
+   }
+  }
+ },
+ "views": {
+  "organizationDetail": {
+   "keepersLeftOutside_one": "呢次發佈之後，{{count}} 個啟用中嘅守護者會冇咗喺組織入面嘅位置。佢會繼續喚醒，唔受組織嘅預算、凍結同指揮鏈約束。請喺佢嘅頁面暫停佢，或者再將佢掛返去一個職位。",
+   "keepersLeftOutside_other": "呢次發佈之後，{{count}} 個啟用中嘅守護者會冇咗喺組織入面嘅位置。佢哋會繼續喚醒，唔受組織嘅預算、凍結同指揮鏈約束。請喺各自嘅頁面暫停佢哋，或者再將佢哋掛返去職位。",
+   "keeperWasIn": "之前喺 {{unit}}"
+  }
+ },
+ "tours": {
+  "buildATeam": {
+   "steps": {
+    "canvas": {
+     "body": "每個方框係一個單位，顯示負責人同成員。實線由一個單位向下連去每個向佢匯報嘅單位。虛線係同級連線，等兩個單位可以直接互傳訊息。"
+    }
+   }
+  }
+ }
+});

@@ -5502,3 +5502,36 @@ tips.views.studio.discardPending = "Elimina permanentemente este borrador tras c
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "studio": {
+  "canvas": {
+   "org": {
+    "fit": "Acercar y desplazar para que se vea cada unidad de la organización.",
+    "unit": "Una unidad de la organización. Selecciónela para editar sus miembros y líneas entre pares. Las unidades que le reportan aparecen debajo, unidas por una línea."
+   }
+  }
+ },
+ "orgDesigner": {
+  "keepers": {
+   "createAnother": "Crear otro guardián para este agente. El guardián asociado aquí sigue asociado; asocie el nuevo desde la lista cuando quiera cambiar.",
+   "others": "Guardianes que este agente ya tiene. Un puesto lleva un guardián a la vez.",
+   "newDeployment": "Abrir el formulario de despliegue para este agente. Al guardarlo, vuelve el formulario del guardián con el nuevo despliegue elegido.",
+   "startOver": "Borrar lo que escribió antes y empezar con un formulario de guardián vacío."
+  },
+  "removeKeepers": {
+   "pause": "Pausar los guardianes activos al quitar la unidad, para que dejen de activarse fuera de la organización. Reanúdelos después en Autonomía, Guardianes."
+  }
+ }
+});

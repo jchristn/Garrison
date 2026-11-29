@@ -10783,3 +10783,76 @@ zhHant.explainers.secrets.p1 = "密鑰是一個加密的值，例如 API 金鑰�
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+ "components": {
+  "orgDesigner": {
+   "readOnlyBanner": "你可以檢視此設計，但不能變更。{{reason}}",
+   "narrowKept": "{{units}} 未儲存的預算已保留。加寬視窗後即可在畫布上完成。",
+   "palette": {
+    "readOnlyHint": "租戶的代理程式，以及每個代理程式已經所在的單位。"
+   },
+   "keepers": {
+    "hint": "守護者是代理程式依喚醒排程持續執行的常設工作。每個職位一次只掛一個守護者。一個代理程式可以有多個守護者，由你選擇這裡掛哪一個。",
+    "wakingNow": "正在喚醒",
+    "createAnother": "再新增一個守護者",
+    "createAnotherTitle": "{{name}} 的另一個守護者",
+    "others": "{{name}} 可掛接的守護者：",
+    "othersAttached": "{{name}} 的其他守護者，未掛在這裡：",
+    "noDeployment": "{{name}} 還沒有部署，守護者的週期沒有地方執行。請用新增部署建立一個。你在這裡輸入的內容會保留。",
+    "newDeployment": "新增部署",
+    "noDeploymentElsewhere": "請在部署頁面為此代理程式建立部署，然後重新開啟此表單。你輸入的內容會保留。",
+    "deploymentTitle": "{{name}} 的新部署",
+    "restored": "此表單保留了你上次輸入的內容。",
+    "startOver": "重新開始"
+   },
+   "removeKeepers": {
+    "warning_one": "此單位中的人員掛有 {{count}} 個啟用中的守護者。移除單位後，它會繼續喚醒，且不受此組織的預算、凍結和指揮鏈約束。",
+    "warning_other": "此單位中的人員掛有 {{count}} 個啟用中的守護者。移除單位後，它們會繼續喚醒，且不受此組織的預算、凍結和指揮鏈約束。",
+    "inactive_one": "此單位中的人員掛有 {{count}} 個守護者。它未啟用，因此不會喚醒。",
+    "inactive_other": "此單位中的人員掛有 {{count}} 個守護者。都未啟用，因此都不會喚醒。",
+    "pause_one": "同時暫停啟用中的守護者",
+    "pause_other": "同時暫停 {{count}} 個啟用中的守護者",
+    "cannotPause": "這裡無法暫停。請在守護者的頁面暫停它。",
+    "paused_one": "已暫停 {{unit}} 的守護者 {{names}}。",
+    "paused_other": "已暫停 {{unit}} 的 {{count}} 個守護者：{{names}}。",
+    "pauseFailed": "無法暫停 {{name}}：{{reason}}"
+   }
+  },
+  "studio": {
+   "canvas": {
+    "org": {
+     "orgHintReadOnly": "選擇一個單位即可檢視它的負責人、成員與同級連線。單位位於它所匯報的單位下方，以連線相連。",
+     "removeMessageTree": "要從組織 {{organization}} 的工作樹移除單位 {{name}} 嗎？涉及它的同級連線也會一併移除。發佈之前，線上不會有任何變化。下方還有單位的單位無法移除。"
+    }
+   }
+  }
+ },
+ "views": {
+  "organizationDetail": {
+   "keepersLeftOutside_one": "這次發佈後，{{count}} 個啟用中的守護者將失去在組織中的位置。它會繼續喚醒，且不受組織的預算、凍結和指揮鏈約束。請在它的頁面暫停它，或重新把它掛到某個職位上。",
+   "keepersLeftOutside_other": "這次發佈後，{{count}} 個啟用中的守護者將失去在組織中的位置。它們會繼續喚醒，且不受組織的預算、凍結和指揮鏈約束。請在各自頁面暫停它們，或重新把它們掛到職位上。",
+   "keeperWasIn": "原在 {{unit}}"
+  }
+ },
+ "tours": {
+  "buildATeam": {
+   "steps": {
+    "canvas": {
+     "body": "每個方框是一個單位，顯示負責人和成員。實線從一個單位向下連到每個向它匯報的單位。虛線是同級連線，讓兩個單位可以直接互傳訊息。"
+    }
+   }
+  }
+ }
+});

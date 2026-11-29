@@ -10829,3 +10829,76 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+ "components": {
+  "orgDesigner": {
+   "readOnlyBanner": "Vous pouvez consulter cette conception, mais pas la modifier. {{reason}}",
+   "narrowKept": "Le budget non enregistré de {{units}} est conservé. Élargissez la fenêtre pour le terminer sur le canevas.",
+   "palette": {
+    "readOnlyHint": "Les agents du locataire, chacun avec l'unité où il se trouve déjà."
+   },
+   "keepers": {
+    "hint": "Un gardien est une tâche permanente qu'un agent accomplit selon un calendrier de réveil. Chaque poste porte un gardien à la fois. Un agent peut en avoir plusieurs, et vous choisissez celui qui est rattaché ici.",
+    "wakingNow": "Réveil en cours",
+    "createAnother": "Ajouter un autre gardien",
+    "createAnotherTitle": "Autre gardien pour {{name}}",
+    "others": "Gardiens de {{name}} que vous pouvez rattacher :",
+    "othersAttached": "Autres gardiens de {{name}}, non rattachés ici :",
+    "noDeployment": "{{name}} n'a pas encore de déploiement, donc un gardien n'aurait rien sur quoi exécuter ses cycles. Créez-en un avec Nouveau déploiement. Ce que vous avez saisi ici est conservé.",
+    "newDeployment": "Nouveau déploiement",
+    "noDeploymentElsewhere": "Créez un déploiement pour cet agent sur la page Déploiements, puis rouvrez ce formulaire. Ce que vous avez saisi est conservé.",
+    "deploymentTitle": "Nouveau déploiement pour {{name}}",
+    "restored": "Ce formulaire contient ce que vous avez saisi la dernière fois.",
+    "startOver": "Recommencer"
+   },
+   "removeKeepers": {
+    "warning_one": "Les personnes de cette unité portent {{count}} gardien actif. Il continue de se réveiller après le retrait de l'unité, hors des budgets, des gels et de la chaîne de commandement de cette organisation.",
+    "warning_other": "Les personnes de cette unité portent {{count}} gardiens actifs. Ils continuent de se réveiller après le retrait de l'unité, hors des budgets, des gels et de la chaîne de commandement de cette organisation.",
+    "inactive_one": "Les personnes de cette unité portent {{count}} gardien. Il n'est pas actif, donc il ne se réveille pas.",
+    "inactive_other": "Les personnes de cette unité portent {{count}} gardiens. Aucun n'est actif, donc aucun ne se réveille.",
+    "pause_one": "Mettre aussi en pause le gardien actif",
+    "pause_other": "Mettre aussi en pause les {{count}} gardiens actifs",
+    "cannotPause": "La mise en pause n'est pas possible ici. Mettez le gardien en pause depuis sa page.",
+    "paused_one": "{{names}}, le gardien de {{unit}}, a été mis en pause.",
+    "paused_other": "{{count}} gardiens de {{unit}} ont été mis en pause : {{names}}.",
+    "pauseFailed": "Impossible de mettre {{name}} en pause : {{reason}}"
+   }
+  },
+  "studio": {
+   "canvas": {
+    "org": {
+     "orgHintReadOnly": "Sélectionnez une unité pour voir son responsable, ses membres et ses liens entre pairs. Les unités se trouvent sous l'unité à laquelle elles rendent compte, reliées par un trait.",
+     "removeMessageTree": "Retirer l'unité {{name}} de l'arbre de travail de l'organisation {{organization}} ? Les liens entre pairs qui la mentionnent partent aussi. Rien ne change en service avant votre publication. Une unité ayant des unités en dessous ne peut pas être retirée."
+    }
+   }
+  }
+ },
+ "views": {
+  "organizationDetail": {
+   "keepersLeftOutside_one": "{{count}} gardien actif perd sa place dans l'organisation avec cette publication. Il continue de se réveiller, hors des budgets, des gels et de la chaîne de commandement de l'organisation. Mettez-le en pause depuis sa page ou rattachez-le de nouveau à un poste.",
+   "keepersLeftOutside_other": "{{count}} gardiens actifs perdent leur place dans l'organisation avec cette publication. Ils continuent de se réveiller, hors des budgets, des gels et de la chaîne de commandement de l'organisation. Mettez-les en pause depuis leurs pages ou rattachez-les de nouveau à des postes.",
+   "keeperWasIn": "était dans {{unit}}"
+  }
+ },
+ "tours": {
+  "buildATeam": {
+   "steps": {
+    "canvas": {
+     "body": "Chaque case est une unité, avec son responsable et ses membres. Un trait plein descend d'une unité vers chaque unité qui lui rend compte. Les traits pointillés sont des liens entre pairs, qui permettent à deux unités de s'écrire directement."
+    }
+   }
+  }
+ }
+});

@@ -10783,3 +10783,76 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+ "components": {
+  "orgDesigner": {
+   "readOnlyBanner": "你可以查看此设计，但不能更改。{{reason}}",
+   "narrowKept": "{{units}} 未保存的预算已保留。加宽窗口后即可在画布上完成。",
+   "palette": {
+    "readOnlyHint": "租户的智能体，以及每个智能体已经所在的单元。"
+   },
+   "keepers": {
+    "hint": "守护者是智能体按唤醒计划持续执行的常设任务。每个职位一次只挂一个守护者。一个智能体可以有多个守护者，由你选择这里挂哪一个。",
+    "wakingNow": "正在唤醒",
+    "createAnother": "再添加一个守护者",
+    "createAnotherTitle": "{{name}} 的另一个守护者",
+    "others": "{{name}} 可挂接的守护者：",
+    "othersAttached": "{{name}} 的其他守护者，未挂在这里：",
+    "noDeployment": "{{name}} 还没有部署，守护者的周期没有地方运行。请用新建部署创建一个。你在这里输入的内容会保留。",
+    "newDeployment": "新建部署",
+    "noDeploymentElsewhere": "请在部署页面为此智能体创建部署，然后重新打开此表单。你输入的内容会保留。",
+    "deploymentTitle": "{{name}} 的新部署",
+    "restored": "此表单保留了你上次输入的内容。",
+    "startOver": "重新开始"
+   },
+   "removeKeepers": {
+    "warning_one": "此单元中的人员挂有 {{count}} 个活动守护者。移除单元后，它会继续唤醒，且不受此组织的预算、冻结和指挥链约束。",
+    "warning_other": "此单元中的人员挂有 {{count}} 个活动守护者。移除单元后，它们会继续唤醒，且不受此组织的预算、冻结和指挥链约束。",
+    "inactive_one": "此单元中的人员挂有 {{count}} 个守护者。它不是活动状态，因此不会唤醒。",
+    "inactive_other": "此单元中的人员挂有 {{count}} 个守护者。都不是活动状态，因此都不会唤醒。",
+    "pause_one": "同时暂停活动的守护者",
+    "pause_other": "同时暂停 {{count}} 个活动的守护者",
+    "cannotPause": "这里无法暂停。请在守护者的页面暂停它。",
+    "paused_one": "已暂停 {{unit}} 的守护者 {{names}}。",
+    "paused_other": "已暂停 {{unit}} 的 {{count}} 个守护者：{{names}}。",
+    "pauseFailed": "无法暂停 {{name}}：{{reason}}"
+   }
+  },
+  "studio": {
+   "canvas": {
+    "org": {
+     "orgHintReadOnly": "选择一个单元即可查看它的负责人、成员和同级连线。单元位于它所汇报的单元下方，以连线相连。",
+     "removeMessageTree": "要从组织 {{organization}} 的工作树中移除单元 {{name}} 吗？涉及它的同级连线也会一并移除。发布之前，线上不会有任何变化。下方还有单元的单元无法移除。"
+    }
+   }
+  }
+ },
+ "views": {
+  "organizationDetail": {
+   "keepersLeftOutside_one": "此次发布后，{{count}} 个活动守护者将失去在组织中的位置。它会继续唤醒，且不受组织的预算、冻结和指挥链约束。请在它的页面暂停它，或重新把它挂到某个职位上。",
+   "keepersLeftOutside_other": "此次发布后，{{count}} 个活动守护者将失去在组织中的位置。它们会继续唤醒，且不受组织的预算、冻结和指挥链约束。请在各自页面暂停它们，或重新把它们挂到职位上。",
+   "keeperWasIn": "原在 {{unit}}"
+  }
+ },
+ "tours": {
+  "buildATeam": {
+   "steps": {
+    "canvas": {
+     "body": "每个方框是一个单元，显示负责人和成员。实线从一个单元向下连到每个向它汇报的单元。虚线是同级连线，让两个单元可以直接互发消息。"
+    }
+   }
+  }
+ }
+});

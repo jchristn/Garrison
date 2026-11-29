@@ -124,12 +124,13 @@ export function orgToFlow(graph, organization) {
 
 /**
  * Height of a unit card (name, tags, lead, and the members it lists). `extraRows` makes room for the overlay lines of
- * the Chart view (LP3.9), each counted as two rows because a line may wrap on the card.
+ * the Chart view (LP3.9), each counted as two rows because a line may wrap on the card. `keeperRows` is one row per
+ * person whose keeper chip sits on its own line under the name (UXP2-208).
  */
 export function unitHeaderHeight(unit) {
   const L = ORG_LAYOUT;
   const { list, more } = shownMembers(unit);
-  return L.nameHeight + L.rowHeight * (1 + list.length + (more ? 1 : 0) + 2 * (unit?.extraRows || 0)) + L.pad;
+  return L.nameHeight + L.rowHeight * (1 + list.length + (more ? 1 : 0) + 2 * (unit?.extraRows || 0) + (unit?.keeperRows || 0)) + L.pad;
 }
 
 /**

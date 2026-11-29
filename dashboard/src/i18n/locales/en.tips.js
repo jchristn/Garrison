@@ -5499,3 +5499,36 @@ tips.views.studio.discardPending = "Permanently delete this draft after confirma
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "studio": {
+  "canvas": {
+   "org": {
+    "fit": "Zoom and pan so every unit of the organization is visible.",
+    "unit": "A unit of the organization. Select it to edit its members and peer lines. The units that report to it sit below it, joined by a line."
+   }
+  }
+ },
+ "orgDesigner": {
+  "keepers": {
+   "createAnother": "Create another keeper for this agent. The keeper attached here stays attached; attach the new one from the list when you want to switch.",
+   "others": "Keepers this agent already has. A position carries one keeper at a time.",
+   "newDeployment": "Open the deployment form for this agent. When you save it, the keeper form comes back with the new deployment chosen.",
+   "startOver": "Clear what you typed before and start from an empty keeper form."
+  },
+  "removeKeepers": {
+   "pause": "Pause the active keepers when the unit is removed, so they stop waking outside the organization. Resume them later from Autonomy, Keepers."
+  }
+ }
+});

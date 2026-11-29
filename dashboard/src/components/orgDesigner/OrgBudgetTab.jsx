@@ -17,13 +17,28 @@ const PERIODS = ['Day', 'Month'];
  * the existing unit route; Clear removes it. A budget the server refuses (409 BudgetExceedsParent, BudgetInvalid) shows
  * inline under the period with the server's reason. onSave(period, amountUsd or null) answers a promise of
  * { ok } or { error }.
+ *
+ * draft ({ Day, Month } as typed) and onDraft(values) keep what was typed and not saved outside the tab, so it is still
+ * there when the canvas comes back after the window was narrowed (UXP2-125). A period that saves leaves the draft.
  */
-export default function OrgBudgetTab({ unit, units = [], spend = [], blocked = '', onSave }) {
+export default function OrgBudgetTab({ unit, units = [], spend = [], blocked = '', draft = null, onDraft = null, onSave }) {
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
   const budgets = unit?.budgets || [];
   const amountOf = (period) => budgets.find((b) => b.period === period)?.amountUsd ?? '';
-  const [values, setValues] = useState(() => Object.fromEntries(PERIODS.map((p) => [p, amountOf(p) === '' ? '' : String(amountOf(p))])));
+  const saved = (p) => (amountOf(p) === '' ? '' : String(amountOf(p)));
+  const [values, setValuesState] = useState(() => Object.fromEntries(PERIODS.map((p) => [p, draft && typeof draft[p] === 'string' ? draft[p] : saved(p)])));
+  // Only values that differ from what is saved are a draft.
+  const report = (next) => {
+    if (!onDraft) return;
+    const unsaved = Object.fromEntries(PERIODS.filter((p) => String(next[p] ?? '') !== saved(p)).map((p) => [p, String(next[p] ?? '')]));
+    onDraft(Object.keys(unsaved).length ? unsaved : null);
+  };
+  const setValues = (update) => {
+    const next = typeof update === 'function' ? update(values) : update;
+    setValuesState(next);
+    report(next);
+  };
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState('');
   const rows = spendOf(spend, unit?.unitId);
@@ -42,6 +57,7 @@ export default function OrgBudgetTab({ unit, units = [], spend = [], blocked = '
     setBusy('');
     if (result?.error) setErrors((e) => ({ ...e, [period]: orgErrorMessage(t, result.error) }));
     else if (clear) setValues((v) => ({ ...v, [period]: '' }));
+    else if (onDraft) onDraft(draft ? Object.fromEntries(Object.entries(draft).filter(([p]) => p !== period)) : null);
   };
 
   return (

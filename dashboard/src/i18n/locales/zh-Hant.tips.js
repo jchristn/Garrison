@@ -5499,3 +5499,36 @@ tips.views.studio.discardPending = "確認後永久刪除此草稿，並取消�
   }
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "studio": {
+  "canvas": {
+   "org": {
+    "fit": "縮放並平移，讓組織的每個單位都可見。",
+    "unit": "組織中的一個單位。選擇它即可編輯成員與同級連線。向它匯報的單位位於它的下方，以連線相連。"
+   }
+  }
+ },
+ "orgDesigner": {
+  "keepers": {
+   "createAnother": "為此代理程式再建立一個守護者。掛在這裡的守護者保持不變；想切換時，從清單掛接新的守護者。",
+   "others": "此代理程式已有的守護者。一個職位一次只掛一個守護者。",
+   "newDeployment": "開啟此代理程式的部署表單。儲存後會回到守護者表單，並選好新部署。",
+   "startOver": "清除先前輸入的內容，從空白的守護者表單開始。"
+  },
+  "removeKeepers": {
+   "pause": "移除單位時暫停啟用中的守護者，讓它們不再在組織之外喚醒。之後可在自治、守護者中恢復。"
+  }
+ }
+});
