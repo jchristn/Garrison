@@ -13,6 +13,8 @@ This walk-through takes a running Garrison and gives it four agents on four diff
 
 Budget about fifteen minutes once the stack is up. Most of that is reading.
 
+New to Garrison? Before this walk-through, sign in to the dashboard and open **Setup wizard** at the foot of the sidebar. It applies a sample agent on the fake harness, which needs no credentials, and runs it; open that run's **Trail** tab to see what happened. Then **Learn**, next to it, explains the parts with diagrams, and each diagram has a guided tour, starting with **Run an agent**. The rest of this page assumes you have seen a run once.
+
 Where the agents run matters as much as what they do. On Kubernetes, a deployment marked `trustLevel: Untrusted` runs each run in its own pod with no access to other runs or the worker's credentials, and `egressRules` limit what it can reach on the network. That is the path to use for any prompt, document, or repository you do not control, and the end of step 2 shows how to switch an agent to it. Docker Compose runs every harness as a process on a shared worker (the Process executor), which is for trusted work only. `docs/SECURITY.md`, "Harness isolation", explains both and the red-team test that checks the isolated path.
 
 ## Before you start
@@ -32,8 +34,9 @@ Everything below runs from the repository root. The administrator is `admin@garr
 export GARRISON_URL=http://127.0.0.1:8700
 export GARRISON_MCP_URL=http://127.0.0.1:8701/mcp
 API=$GARRISON_URL/v1.0/api/tenants/default
-# Docker Compose; elsewhere use password, or the value you set
-GARRISON_ADMIN_PASSWORD=$(grep -E '^GARRISON_ADMIN_PASSWORD=' docker/.env | cut -d= -f2-)
+# Pick the line for your runtime and remove its #:
+# GARRISON_ADMIN_PASSWORD=$(grep -E '^GARRISON_ADMIN_PASSWORD=' docker/.env | cut -d= -f2-)   # Docker Compose
+# GARRISON_ADMIN_PASSWORD=password                                                            # Kubernetes or a source build, unless you set another
 
 TOKEN=$(jq -n --arg p "$GARRISON_ADMIN_PASSWORD" '{email:"admin@garrison",password:$p,tenantId:"default"}' |
   curl -s -X POST $GARRISON_URL/v1.0/token -H "Content-Type: application/json" --data-binary @- | jq -r .token)
@@ -129,7 +132,7 @@ spec:
 YAML
 ```
 
-From now on each `echo` run gets its own pod (the KubernetesJob executor), and that pod can reach only DNS, the Garrison MCP port, and the rules you list. `192.0.2.0/24` is a documentation range that nothing answers on, so this allowlist means "no outside network at all", which is all the fake harness needs. For a real harness, list the blocks of its model API and anything else it calls; host names are not accepted (`docs/SECURITY.md`, "Egress allowlists"). On Docker Compose the run would wait in the queue with `blockedReason: NoIsolatingWorker`, because no worker there can isolate it, so skip this on Compose.
+From now on each `echo` run gets its own pod (the KubernetesJob executor), and that pod can reach only DNS, the Garrison MCP port, and the rules you list. `192.0.2.0/24` is a documentation range that nothing answers on, so this allowlist means "no outside network at all", which is all the fake harness needs. For a real harness, list the blocks of its model API and anything else it calls; host names are not accepted (`docs/SECURITY.md`, "Egress allowlists"). The allowlist needs a network plugin that enforces NetworkPolicy. K3S's default does, and so does minikube 1.39's default kindnet; on any cluster, the worker log line `egress allowlists available: enforced` confirms it, and without it the run waits in the queue instead of running unenforced (`docs/KUBERNETES.md`, "Egress allowlists"). On Docker Compose the run would wait in the queue with `blockedReason: NoIsolatingWorker`, because no worker there can isolate it, so skip this on Compose.
 
 ## 3. Add an agent in the dashboard
 

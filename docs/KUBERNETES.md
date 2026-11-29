@@ -65,10 +65,14 @@ Harness credentials never become worker environment variables. The bootstrap Job
 
 ```bash
 export ANTHROPIC_API_KEY=...        # optional, any of the harness variables above
-k8s/scripts/deploy-minikube.sh
+MINIKUBE_PROFILE=garrison k8s/scripts/deploy-minikube.sh
 ```
 
-The script starts minikube when it is not running (with `MINIKUBE_CPUS`, default 4, and `MINIKUBE_MEMORY`, default `8g`), builds all three images straight into minikube's image store (so nothing is pulled), generates secrets, applies `overlays/minikube`, waits for every rollout and for the bootstrap Job, and prints the URLs. The dashboard is on NodePort 30880, the REST API on 30870, and MCP on 30871 at the address `minikube ip` reports. Set `SKIP_BUILD=1` to reuse images you already built.
+The script starts minikube when it is not running (with `MINIKUBE_CPUS`, default 4, and `MINIKUBE_MEMORY`, default `8g`), builds all three images straight into minikube's image store (so nothing is pulled), generates secrets, applies `overlays/minikube`, waits for every rollout and for the bootstrap Job, and prints how to reach it. The dashboard is on NodePort 30880, the REST API on 30870, and MCP on 30871 at the address `minikube ip` reports. Set `SKIP_BUILD=1` to reuse images you already built.
+
+`MINIKUBE_PROFILE` picks the minikube profile, which is a separate cluster. Leave it out and the script uses whatever profile is active, which for most people is the one they already use for other work, so give Garrison its own. Starting a profile switches the current kubectl context to it, so `kubectl` points at the Garrison cluster afterwards; `kubectl config use-context <name>` switches back.
+
+The dashboard image is built from a staged copy of `dashboard/`, `app-ui/`, and `sdk/js/`, because `minikube image build` reads the repository's root `.dockerignore`, which leaves out the JavaScript SDK the app UI needs. If any of the three builds fails, the script stops before it applies anything and names the image and its build log. It checks the log and minikube's image store itself, because `minikube image build` can report success for a build that failed.
 
 If you already built the images with Docker (for example with `docker/update.sh` or `deploy-k3s.sh --build`), loading them is much faster than building inside minikube:
 
@@ -78,9 +82,11 @@ for i in server worker dashboard; do minikube image load jchristn77/garrison-$i:
 SKIP_BUILD=1 k8s/scripts/deploy-minikube.sh
 ```
 
-Verified with minikube 1.39.0 on the Docker driver with 3 GB, alongside another cluster: every pod Ready in about 30 seconds, `examples/validate.sh` 25 of 25 with Claude Code, Codex, and Mux. The Helm chart passes the same check on minikube (`helm install garrison k8s/helm/garrison -n garrison -f k8s/helm/garrison/values-minikube.yaml` after `generate-secrets.sh`).
+Verified with minikube 1.39.0 on the Docker driver with 3 GB, alongside another cluster: every pod Ready in about 30 seconds, `examples/validate.sh` 25 of 25 with Claude Code, Codex, and Mux. The Helm chart passes the same check on minikube (`helm install garrison k8s/helm/garrison -n garrison -f k8s/helm/garrison/values-minikube.yaml` after `generate-secrets.sh`). The script's own builds of all three images were checked on minikube 1.39.0 with the containerd runtime in a profile of its own.
 
-Two things catch people on macOS and Windows. With minikube's Docker driver, the `minikube ip` address is not reachable from the host, so the NodePort URLs time out; use `k8s/scripts/port-forward.sh` (or `minikube service -n garrison garrison-dashboard`) instead. And the default 8 GB does not fit inside a Docker Desktop that only has 8 GB itself; start with `MINIKUBE_MEMORY=6g` or give Docker more.
+Two things catch people on macOS and Windows. With minikube's Docker driver, the `minikube ip` address is not reachable from the host, so the NodePort URLs time out. The script tries the dashboard's NodePort when it finishes and, when it does not answer, prints the `k8s/scripts/port-forward.sh` command (with the port variables for when 8080, 8700, or 8701 are taken) instead of the NodePort URLs. `minikube service -n garrison garrison-dashboard` also works, but it picks its own host port. And the default 8 GB does not fit inside a Docker Desktop that only has 8 GB itself; start with `MINIKUBE_MEMORY=6g` or give Docker more.
+
+When you are done, `minikube -p garrison stop` stops the cluster and keeps its data, and `minikube -p garrison delete` removes it. See also "Factory reset and removal" below.
 
 ## K3S
 
@@ -359,7 +365,7 @@ A worker reports egress control only when all of these hold:
 - A SelfSubjectAccessReview allows create, get, list, and delete on `networkpolicies`.
 - No NetworkPolicy in the run namespace would widen allowlisted pods: a policy that selects them and allows an `ipBlock` or every destination.
 
-That last check catches a cluster still running the old single `garrison-run` policy with the 443 rule. Upgrade the policies before you rely on allowlists; until then those runs queue rather than run unenforced. NetworkPolicy needs a network plugin that enforces it, including for IPv6 blocks if you list them. K3S's default plugin (kube-router) does. minikube's default does not: start minikube with a policy-enforcing CNI (`minikube start --cni=calico` or `--cni=cilium`), or allowlisted runs stay queued and other Job runs fail the egress canary.
+That last check catches a cluster still running the old single `garrison-run` policy with the 443 rule. Upgrade the policies before you rely on allowlists; until then those runs queue rather than run unenforced. NetworkPolicy needs a network plugin that enforces it, including for IPv6 blocks if you list them. K3S's default plugin (kube-router) does. So does minikube's default on minikube 1.39.0: with the Docker driver it starts kindnet (`kindest/kindnetd:v20260820-69b56db7`), and we tested it in November 2026. A pod under an egress policy that allowed only DNS and one in-cluster service reached that service, and timed out on a second service in the same namespace and on the internet. Adding an `ipBlock` rule for one address on port 80 let that address through on port 80 and still blocked it on 443. The worker's egress canary passed too (`egress allowlists available: enforced in namespace garrison` in the worker log). Older minikube releases shipped a kindnet that ignores NetworkPolicy. You do not have to know which one you have: the worker runs the canary at startup, and when it fails, the worker reports allowlists as unavailable, allowlisted runs stay queued, and other Job runs fail the canary, rather than any run going out unenforced. If your worker log does not say `enforced`, start minikube with a policy-enforcing CNI (`minikube start --cni=calico` or `--cni=cilium`).
 
 **Worker settings** (all under `Kubernetes` in `garrison-worker.json`, most also as environment variables):
 
@@ -416,7 +422,7 @@ Run pods already run as non-root with a read-only root filesystem, so they work 
 
 The server reads `garrison.json` from the `garrison-server-settings` ConfigMap and runs with `GARRISON_SETTINGS_READONLY=true`, so the Settings page shows file-backed values as read-only with their source. Cluster runtime settings (scheduling, retention, limits) are stored in the database and stay editable from the dashboard. Workers read `garrison-worker.json` from `garrison-worker-settings`, and every value can be overridden with a `GARRISON_WORKER_*` environment variable on the StatefulSet.
 
-The server tells harnesses where to find Garrison through two internal URLs, `GARRISON_MCP_PUBLIC_URL` (MCP) and `GARRISON_PUBLIC_BASE_URL` (REST). The base sets both to the in-cluster service name, which is right for workers in the same cluster. They never appear in A2A agent cards. What cards and server info advertise to the outside comes from `GARRISON_EXTERNAL_BASE_URL` (Helm: `server.externalBaseUrl`), or from each request's `Host` header when it is unset.
+The server tells harnesses where to find Garrison through two internal URLs, `GARRISON_MCP_PUBLIC_URL` (MCP) and `GARRISON_PUBLIC_BASE_URL` (REST). The base sets both to the in-cluster service name, which is right for workers in the same cluster. They never appear in A2A agent cards. What cards and server info advertise to the outside comes from `GARRISON_EXTERNAL_BASE_URL` (Helm: `server.externalBaseUrl`), or from each request's `Host` header when it is unset. Server info shows MCP at `GARRISON_MCP_EXTERNAL_URL` (Helm: `server.mcpExternalUrl`) when it is set, and otherwise at that same host with the MCP port, which is right for the default port-forward (`http://127.0.0.1:8701/mcp`). The production overlay and `values-production.yaml` set it to the Ingress host, which routes `/mcp`.
 
 ## Updating
 
@@ -445,7 +451,9 @@ k8s/scripts/factory-reset.sh k3s
 
 The factory reset deletes the whole `garrison` namespace, including the database volume, every workspace, and the Secrets, then installs again with new random secrets. It asks you to type `RESET` before doing anything. There is no undo.
 
-To remove Garrison and not reinstall it, `kubectl delete namespace garrison`. For K3S in Docker, removing the container (`docker rm -f -v garrison-k3s`) takes the whole cluster with it.
+On minikube, pass its overlay: `k8s/scripts/factory-reset.sh minikube`. The reset works on the current kubectl context, which the deploy switched to your Garrison profile, and it names that context before it asks for `RESET`.
+
+To remove Garrison and not reinstall it, `kubectl delete namespace garrison`. For K3S in Docker, removing the container (`docker rm -f -v garrison-k3s`) takes the whole cluster with it. On minikube, `minikube -p garrison stop` stops the cluster and keeps everything, and `minikube -p garrison delete` removes the cluster with all its data; then `kubectl config use-context <name>` returns to the context you used before.
 
 ## Observability
 

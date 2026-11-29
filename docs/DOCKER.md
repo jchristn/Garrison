@@ -37,7 +37,9 @@ Read the values with `grep -E '^GARRISON_(ADMIN_PASSWORD|ADMIN_API_KEY)=' docker
 
 ### Stacks created before keys were required
 
-`update.sh` will not invent the database password, the master key, the administrator password, or the seeded credentials while the Postgres volume exists, because the database was created with the old values and new ones would lock the stack out of its own data. It stops and names the missing variables instead. A stack created when `compose.yaml` still had defaults used `GARRISON_DB_PASSWORD=garrison`; add that line to `.env` (or rotate the Postgres password and use the new one) and run `./update.sh` again. If any value in `.env` is still a public default, `update.sh` names it as well. Change the administrator password and seeded credentials through the dashboard or API first, then in `.env`, since the server only applies them when it seeds a new database. A factory reset deletes the data and generates everything that is missing.
+`update.sh` will not invent the database password, the master key, the administrator password, or the seeded credentials while the Postgres volume of this Compose project exists, because the database was created with the old values and new ones would lock the stack out of its own data. It stops and names the missing variables instead. A stack created when `compose.yaml` still had defaults used `GARRISON_DB_PASSWORD=garrison`; add that line to `.env` (or rotate the Postgres password and use the new one) and run `./update.sh` again. If any value in `.env` is still a public default, `update.sh` names it as well. Change the administrator password and seeded credentials through the dashboard or API first, then in `.env`, since the server only applies them when it seeds a new database. A factory reset deletes the data and generates everything that is missing.
+
+The check only looks at the volumes of the project this directory resolves to (`COMPOSE_PROJECT_NAME`, else `garrison`), so volumes of another project never stop it. When it stops right after creating `.env`, the volumes belong to an earlier stack whose `.env` you no longer have here, for example a second clone of the repository. It then offers three ways out: copy the values from that stack's `.env`, set a new `COMPOSE_PROJECT_NAME` to leave that data alone, or run the factory reset to delete it.
 
 ### Keeping the built-in defaults on a local machine
 
@@ -85,7 +87,7 @@ Set any of these in `.env` before starting. The bootstrap container stores each 
 
 Compose does not expand `~`, so use an absolute path for `CODEX_AUTH_JSON_FILE`. Use a dedicated Codex login rather than the auth.json from an actively used personal installation; see [credential setup](QUICKSTART.md#1-store-the-credentials). The values stay in `.env`, which git ignores and the Docker build context excludes; harness credentials never become environment variables on the workers.
 
-Bootstrap is idempotent. After adding or changing credentials, apply them without restarting anything else:
+When a credential is missing, the bootstrap log says so and names `docker/.env`, for example `skipping claude-helper deployment: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY in docker/.env`. Bootstrap is idempotent. After adding or changing credentials, apply them without restarting anything else:
 
 ```bash
 docker compose up garrison-bootstrap
@@ -105,16 +107,21 @@ docker compose ps -a
 The output, with some columns left out:
 
 ```text
-NAME                 SERVICE              STATUS
-garrison-bootstrap   garrison-bootstrap   Exited (0) 2 minutes ago
-garrison-dashboard   garrison-dashboard   Up 2 minutes (healthy)
-garrison-postgres    postgres             Up 2 minutes (healthy)
-garrison-server      garrison-server      Up 2 minutes (healthy)
-garrison-worker-1    garrison-worker-1    Up 2 minutes (healthy)
-garrison-worker-2    garrison-worker-2    Up 2 minutes (healthy)
+NAME                  SERVICE               STATUS
+garrison-alloy        garrison-alloy        Up 2 minutes
+garrison-bootstrap    garrison-bootstrap    Exited (0) 2 minutes ago
+garrison-dashboard    garrison-dashboard    Up 2 minutes (healthy)
+garrison-grafana      garrison-grafana      Up 2 minutes (healthy)
+garrison-loki         garrison-loki         Up 2 minutes (healthy)
+garrison-postgres     postgres              Up 2 minutes (healthy)
+garrison-prometheus   garrison-prometheus   Up 2 minutes (healthy)
+garrison-server       garrison-server       Up 2 minutes (healthy)
+garrison-tempo        garrison-tempo        Up 2 minutes (healthy)
+garrison-worker-1     garrison-worker-1     Up 2 minutes (healthy)
+garrison-worker-2     garrison-worker-2     Up 2 minutes (healthy)
 ```
 
-`garrison-bootstrap` is meant to exit; `Exited (0)` means it finished. Anything other than 0 means it could not store a secret or apply a manifest, and its log says which.
+That is eleven containers: the six Garrison ones and the five observability services, which start by default. `garrison-bootstrap` is meant to exit; `Exited (0)` means it finished. Anything other than 0 means it could not store a secret or apply a manifest, and its log says which. `garrison-alloy` has no health check, so plain `Up` is its healthy state. `garrison-grafana` shows `health: starting` for up to a minute after a start while it loads its dashboards.
 
 ```bash
 curl -s http://127.0.0.1:8700/v1.0/api/health                 # {"status":"healthy",...,"database":"ok"}
@@ -123,7 +130,18 @@ docker compose logs garrison-worker-1 | grep harness           # which harness C
 docker compose logs -f garrison-server                         # server log
 ```
 
-Then sign in to the dashboard. Fleet > Worker nodes lists `garrison-worker-1` and `garrison-worker-2` as `Ready`, Fleet > Control plane lists the server replica as the leader, and Invoke runs sample agents that have a configured deployment and usable provider credentials. The whole sequence, from `./update.sh` to seeing both workers, takes well under a minute once the images exist.
+Then sign in to the dashboard. Fleet > Worker nodes lists `garrison-worker-1` and `garrison-worker-2` as `Ready`, and Fleet > Control plane lists the server replica as the leader. The whole sequence, from `./update.sh` to seeing both workers, takes well under a minute once the images exist.
+
+### Your first run in the dashboard
+
+The bootstrap's sample agents only get deployments when their harness credentials are in `.env`, so on a stack without credentials none of them can run yet. The setup wizard gets you to a working run anyway:
+
+1. Open **Setup wizard** at the foot of the sidebar. It walks through a credential, Agent Studio, a sample agent, a first keeper, and a test run. You can skip any step.
+2. On the sample agent step, apply the `echo-agent` manifest. It runs on the fake harness, which needs no credentials and spends no tokens.
+3. On the test run step, choose **Run it**. The run page opens; switch to its **Trail** tab to see the request, the run, and the reply.
+4. Open **Learn** (also at the foot of the sidebar). Its diagrams explain what you just saw, and each one has a guided tour, starting with **Run an agent**.
+
+Once you have stored real credentials, Invoke runs the sample agents too.
 
 ## Dashboard and the API origin
 
@@ -182,8 +200,8 @@ Deleting the volumes removes the database (agents, runs, secrets, users) and the
 
 - Keys and passwords come from `.env` only; `compose.yaml` has no defaults for them. `update.sh` and the factory reset generate random values for any that are missing, and you can set your own in `.env` before the first start instead. The master key encrypts stored secrets, so changing it later makes them unreadable; run a factory reset if you need to change it.
 - Agents call back into Garrison (delegation) at `http://garrison-server:8701`, the in-network address, so delegation works without exposing anything extra.
-- Garrison uses two URLs. Runs get the internal ones (`GARRISON_PUBLIC_BASE_URL=http://garrison-server:8700` and `GARRISON_MCP_PUBLIC_URL=http://garrison-server:8701`). A2A agent cards and server info advertise `GARRISON_EXTERNAL_BASE_URL`, which defaults to `http://127.0.0.1:<GARRISON_REST_PORT>`, the address you use from the host. If other machines or a proxy reach the stack under a different name, set `GARRISON_EXTERNAL_BASE_URL` in `.env` (for example `https://garrison.example.com`) and run `./update.sh`.
-- The containers have fixed names (`garrison-server`, `garrison-worker-1`, and so on), so one machine runs one copy of this stack. A second copy, even under a different Compose project name, collides on those names.
+- Garrison uses two sets of URLs. Runs get the internal ones (`GARRISON_PUBLIC_BASE_URL=http://garrison-server:8700` and `GARRISON_MCP_PUBLIC_URL=http://garrison-server:8701`). A2A agent cards and server info advertise the external ones, the addresses you use from the host: `GARRISON_EXTERNAL_BASE_URL`, which defaults to `http://127.0.0.1:<GARRISON_REST_PORT>`, and `GARRISON_MCP_EXTERNAL_URL`, which defaults to `http://127.0.0.1:<GARRISON_MCP_PORT>`. So the MCP address you copy from System > About works in an MCP client on the same machine. If other machines or a proxy reach the stack under a different name, set both in `.env` (for example `https://garrison.example.com`) and run `./update.sh`.
+- The containers have fixed names (`garrison-server`, `garrison-worker-1`, and so on), so one machine runs one copy of this stack at a time. A second copy, even under a different Compose project name, collides on those names while the first one's containers exist. A different project name (`COMPOSE_PROJECT_NAME` in the shell or in `.env`) is supported for keeping a second set of data: stop and remove the other stack's containers with `docker compose down` (no `-v`, so its volumes stay), then start this one. `update.sh` and the factory reset work on the project the name resolves to, and `env-secrets.sh` only looks at that project's volumes.
 - The dashboard container also serves the end-user app UI at `/apps/{slug}/` and proxies the app gateway (`/v1.0/apps/`) to the server, so an app you build in the studio is reachable on port 8080 with nothing else to configure ([APP_UI.md](APP_UI.md)). [QUICKSTART.md](QUICKSTART.md#9-build-an-app-in-the-studio) builds one on the fake harness.
 - The workers run the published default worker image. To give them Gemini CLI, opencode, pi, or the document tools (pandoc and LibreOffice for the doc-converter example), build the worker with `INCLUDE_GEMINI`, `INCLUDE_OPENCODE`, `INCLUDE_PI`, or `INCLUDE_DOC_TOOLS` set to `true` ([CAPABILITIES.md](CAPABILITIES.md)).
 - Docker Compose is a single-host deployment. For multiple control-plane replicas, autoscaling, and production settings use Kubernetes (`docs/KUBERNETES.md`).

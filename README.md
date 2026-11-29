@@ -204,12 +204,14 @@ git clone https://github.com/jchristn/Garrison && cd Garrison/docker
 
 Then open http://127.0.0.1:8080 and sign in to the dashboard as `admin@garrison` with the password `password` (it is `GARRISON_ADMIN_PASSWORD` in `docker/.env`), then change it. Optional harness credentials (Claude, Codex, Mux) and ports go in `docker/.env` too. Default application ports on 127.0.0.1 are 8700 (REST and A2A), 8701 (MCP), 8080 (dashboard, and app UIs under `/apps/{slug}/`), and 5433 (PostgreSQL). Observability also publishes Grafana 3000, Prometheus 9090, Loki 3100 and Tempo 3200. Set alternate host ports in `.env` when needed. The update script prechecks application/database port conflicts; also ensure the observability ports are available. [docs/DOCKER.md](docs/DOCKER.md) covers credentials, what a healthy stack looks like, and how to stop, update, and reset it.
 
+Once you are signed in, see [your first run](#your-first-run) below.
+
 ### Kubernetes
 
 Use K3S in Docker if you just want a cluster on a laptop, minikube if you already use it, or the production overlay or Helm chart for a real cluster. All of them need `kubectl`; the local options also need Docker to build the images.
 
 ```bash
-k8s/scripts/deploy-k3s.sh --build         # or deploy-minikube.sh; both build the images and generate secrets
+k8s/scripts/deploy-k3s.sh --build         # or MINIKUBE_PROFILE=garrison k8s/scripts/deploy-minikube.sh; both build the images and generate secrets
 k8s/scripts/smoke-test.sh                 # invokes a fake-harness agent and checks it succeeds
 k8s/scripts/port-forward.sh               # REST, MCP, and dashboard on 127.0.0.1:8700, 8701, and 8080
 ```
@@ -229,6 +231,15 @@ cd app-ui && npm install && npm run dev             # app UI on http://127.0.0.1
 ```
 
 A worker can only run harnesses it finds on its `PATH`, so install the CLIs you want to use (`claude`, `codex`, `mux`) on the machine first. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the details, including how to put the fake harness on the `PATH`.
+
+### Your first run
+
+You do not need any harness credentials for this. In the dashboard:
+
+1. Open **Setup wizard** at the foot of the sidebar. It walks through a credential, Agent Studio, a sample agent, a first keeper, and a test run, and you can skip any step.
+2. On the sample agent step, apply the `echo-agent` manifest. It runs on the fake harness, which needs no account and spends no tokens.
+3. On the test run step, choose **Run it**, and open the **Trail** tab on the run page that opens. It shows the request, the run, and the reply.
+4. Open **Learn**, next to the wizard. Its diagrams explain what you just saw, and each one has a guided tour; start with **Run an agent**.
 
 ### Your first agents
 
