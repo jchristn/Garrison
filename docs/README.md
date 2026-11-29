@@ -14,6 +14,22 @@ Start with the workflow you need, then use the configuration and protocol refere
 | Call Garrison from your application | [REST](../REST_API.md), [MCP](../MCP_API.md), [A2A](../A2A_API.md), [WebSocket updates](../WEBSOCKETS_API.md), [SDKs](../README.md#sdks) |
 | Move reproducible agent configuration between tenants | [Manifests and bundles](MANIFESTS.md), [management MCP](MANAGEMENT_MCP.md) |
 
+## Learn the concepts
+
+The dashboard's Learn page (in the sidebar, next to Guided tour) draws seven diagrams in the order most people need them, from the records a run is built from up to the brakes that stop an organization. Each box on the page links to its screen and its doc, and each section can start a guided tour on your own tenant. The same diagrams are exported as SVG files into `docs/images/learn/` by `scripts/export-diagrams.mjs`, and the guides below embed them next to the text that explains them. They follow your light or dark setting on GitHub.
+
+| Diagram | Shows | Explained in |
+| --- | --- | --- |
+| [The runtime](images/learn/runtime.svg) | Tenant, credentials, harness profiles, agents, deployments, runs, node pools, and worker nodes | [Architecture: the life of a run](ARCHITECTURE.md#the-life-of-a-run) |
+| [A request's life](images/learn/request.svg) | A call through REST, MCP, or A2A, run admission, the lease, the worker and harness, events, and the reply | [Architecture: the life of a run](ARCHITECTURE.md#the-life-of-a-run) |
+| [Autonomy building blocks](images/learn/autonomy.svg) | Mandate, wake schedule, tick, keeper run, memory, reports, and escalations | [Architecture: autonomy](ARCHITECTURE.md#autonomy-on-top-of-the-runtime), [keepers](KEEPERS.md) |
+| [Teams](images/learn/teams.svg) | Mailboxes, the loop guards, and urgent mail that wakes the recipient | [Architecture: autonomy](ARCHITECTURE.md#autonomy-on-top-of-the-runtime), [messaging](MESSAGING.md) |
+| [An organization](images/learn/organization.svg) | The board, units, leads, reporting and peer lines, budgets, and published revisions | [Organizations](ORGANIZATIONS.md) |
+| [Self-revision](images/learn/self-revision.svg) | An executive's draft through hard limits, change rules, evals, shadow and canary, apply, and revert | [Executives](EXECUTIVES.md) |
+| [Brakes](images/learn/brakes.svg) | Freezes, spend caps, unit budgets, the kill switch, and Cancel everything | [Brakes](BRAKES.md) |
+
+To see what a real request did rather than what one would do in general, open its [activity trail](TRAILS.md).
+
 ## Build and ship agentic apps
 
 | Goal | Read |
@@ -54,6 +70,7 @@ These are the 0.3.0 guides. Read them roughly in order: a keeper is the unit eve
 | Follow a request from the caller through every agent, message, and record it reached, and back | [Activity trails](TRAILS.md) |
 | Share memory between the agents of an app or an organization unit, with provenance on every entry | [Agent memory](AGENT_MEMORY.md#who-may-use-which-scope) |
 | Arrange agents into an organization with leads, reporting and peer lines, shared unit memory, budgets, and performance rollups | [Organizations](ORGANIZATIONS.md) |
+| Draw an organization on a canvas: drag agents into units, attach keepers, set budgets, see problems before you publish, or start from a template | [The organization designer](ORGANIZATIONS.md#designing-in-the-dashboard), [checking before you publish](TRAILS.md#checking-an-organization-before-you-publish) |
 | Let a unit lead propose changes to the units below it, and pre-authorize routine ones with change rules | [Executives](EXECUTIVES.md), [executive drafts in the studio](STUDIO.md#executives) |
 | Test a changed agent before it carries traffic: eval sets, gates on promotions and change rules, shadow trials, canary releases | [Evaluations](EVALS.md) |
 | Sit on an organization's board: read its health in one call, give the CEO direction, get briefs, and talk to the CEO | [The board](BOARD.md) |
