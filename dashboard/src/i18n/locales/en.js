@@ -1601,6 +1601,7 @@ const en = {
           InternalPort: 'Internal MCP port',
           SessionIdleTimeoutSeconds: 'MCP session idle timeout (seconds)',
           MaxToolWaitSeconds: 'Maximum MCP tool wait (seconds)',
+          ExternalUrl: 'External MCP URL',
           PublicUrl: 'Internal MCP URL for runs',
           Path: 'MCP path',
           Port: 'MCP port',

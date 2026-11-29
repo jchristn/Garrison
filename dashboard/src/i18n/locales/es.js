@@ -1623,6 +1623,7 @@ const es = {
           InternalPort: 'Puerto MCP interno',
           SessionIdleTimeoutSeconds: 'Tiempo de inactividad de las sesiones MCP (segundos)',
           MaxToolWaitSeconds: 'Espera máxima de herramientas MCP (segundos)',
+          ExternalUrl: 'URL externa de MCP',
           PublicUrl: 'URL interna de MCP para las ejecuciones',
           Path: 'Ruta de MCP',
           Port: 'Puerto de MCP',

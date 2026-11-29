@@ -59,15 +59,15 @@ namespace Garrison.Server.Routes
         }
 
         /// <summary>
-        /// Public MCP URL (including the path) derived from settings, or null when MCP is disabled.
+        /// External MCP URL (including the path) shown to people: Mcp.ExternalUrl, else the external REST URL's scheme
+        /// and host with the MCP port. Never the internal Mcp.PublicUrl handed to runs.
         /// </summary>
         /// <param name="context">Server context.</param>
-        /// <returns>URL or null.</returns>
-        public static string? McpUrl(ServerContext context)
+        /// <param name="http">HTTP context of the request being answered, or null.</param>
+        /// <returns>URL, or null when MCP is disabled.</returns>
+        public static string? McpUrl(ServerContext context, HttpContextBase? http)
         {
-            if (!context.Settings.Mcp.Enable) return null;
-            string baseUrl = !String.IsNullOrEmpty(context.Settings.Mcp.PublicUrl) ? context.Settings.Mcp.PublicUrl.TrimEnd('/') : "http://" + Host(context.Settings.Mcp.Hostname) + ":" + context.Settings.Mcp.Port;
-            return baseUrl + context.Settings.Mcp.Path;
+            return ExternalUrls.McpUrl(context, http);
         }
 
         #endregion
@@ -81,7 +81,7 @@ namespace Garrison.Server.Routes
             info.Version = Constants.ProductVersion;
             info.NodeId = _Context.NodeId;
             info.RestUrl = RestUrl(_Context, context);
-            info.McpUrl = McpUrl(_Context);
+            info.McpUrl = McpUrl(_Context, context);
             info.A2AUrl = info.RestUrl + "/v1.0/a2a";
             info.OpenApiUrl = info.RestUrl + "/openapi.json";
             info.DatabaseType = _Context.Settings.Database.Type.ToString();
@@ -97,12 +97,6 @@ namespace Garrison.Server.Routes
             if (_Context.Telemetry.Active) info.Features.Add("telemetry");
             info.Observability = _Context.Get<ObservabilityService>().Info();
             await RouteHelpers.JsonAsync(context, 200, info).ConfigureAwait(false);
-        }
-
-        private static string Host(string hostname)
-        {
-            if (String.IsNullOrEmpty(hostname) || hostname == "*" || hostname == "+" || hostname == "0.0.0.0") return "127.0.0.1";
-            return hostname;
         }
 
         #endregion

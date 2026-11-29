@@ -1574,6 +1574,7 @@ const zhHant = {
           InternalPort: '內部 MCP 連接埠',
           SessionIdleTimeoutSeconds: 'MCP 工作階段閒置逾時（秒）',
           MaxToolWaitSeconds: 'MCP 工具最長等待時間（秒）',
+          ExternalUrl: '外部 MCP URL',
           PublicUrl: '供執行使用的內部 MCP URL',
           Path: 'MCP 路徑',
           Port: 'MCP 連接埠',

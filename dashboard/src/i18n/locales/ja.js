@@ -1572,6 +1572,7 @@ const ja = {
           InternalPort: '内部 MCP ポート',
           SessionIdleTimeoutSeconds: 'MCP セッションのアイドルタイムアウト (秒)',
           MaxToolWaitSeconds: 'MCP ツールの最大待機時間 (秒)',
+          ExternalUrl: '外部 MCP URL',
           PublicUrl: '実行用の内部 MCP URL',
           Path: 'MCP パス',
           Port: 'MCP ポート',

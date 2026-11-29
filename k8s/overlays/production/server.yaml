@@ -82,6 +82,9 @@ spec:
             # What A2A agent cards advertise. Match the Ingress host.
             - name: GARRISON_EXTERNAL_BASE_URL
               value: https://garrison.example.com
+            # What server info shows for MCP (no path). The Ingress routes /mcp on the same host.
+            - name: GARRISON_MCP_EXTERNAL_URL
+              value: https://garrison.example.com
           resources:
             requests:
               cpu: 500m

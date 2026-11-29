@@ -123,6 +123,9 @@ services:
       # External URL: what A2A agent cards and server info advertise to people and clients outside the Compose
       # network. Defaults to the REST port published on the host.
       GARRISON_EXTERNAL_BASE_URL: '${GARRISON_EXTERNAL_BASE_URL:-http://127.0.0.1:${GARRISON_REST_PORT:-8700}}'
+      # The MCP address server info shows, so an MCP client on the host can copy it. Defaults to the MCP port
+      # published on the host.
+      GARRISON_MCP_EXTERNAL_URL: '${GARRISON_MCP_EXTERNAL_URL:-http://127.0.0.1:${GARRISON_MCP_PORT:-8701}}'
       GARRISON_EXPECTED_REPLICAS: '1'
       GARRISON_LEASE_PROVIDER: '${GARRISON_LEASE_PROVIDER:-Database}'
       GARRISON_CLUTCH_ENDPOINT: '${GARRISON_CLUTCH_ENDPOINT:-}'
@@ -210,6 +213,9 @@ services:
       GARRISON_API_URL: 'http://garrison-server:8700'
       GARRISON_TENANT_ID: 'default'
       GARRISON_MANIFEST_DIR: '/manifests'
+      # Named in the bootstrap's skip messages, so they point at docker/.env rather than a Kubernetes Secret.
+      GARRISON_CREDENTIALS_SOURCE: 'docker/.env'
+      GARRISON_CODEX_AUTH_VARIABLE: 'CODEX_AUTH_JSON_FILE'
       GARRISON_ADMIN_API_KEY: '${GARRISON_ADMIN_API_KEY:?set GARRISON_ADMIN_API_KEY in docker/.env (update.sh generates it)}'
       ANTHROPIC_API_KEY: '${ANTHROPIC_API_KEY:-}'
       CLAUDE_CODE_OAUTH_TOKEN: '${CLAUDE_CODE_OAUTH_TOKEN:-}'

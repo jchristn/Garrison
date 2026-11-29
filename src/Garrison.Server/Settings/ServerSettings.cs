@@ -277,6 +277,7 @@ namespace Garrison.Server.Settings
             Str("GARRISON_EXTERNAL_BASE_URL", "Rest.ExternalBaseUrl", v => Rest.ExternalBaseUrl = v);
             Int("GARRISON_MCP_PORT", "Mcp.Port", v => Mcp.Port = v);
             Str("GARRISON_MCP_PUBLIC_URL", "Mcp.PublicUrl", v => Mcp.PublicUrl = v);
+            Str("GARRISON_MCP_EXTERNAL_URL", "Mcp.ExternalUrl", v => Mcp.ExternalUrl = v);
             Int("GARRISON_EXPECTED_REPLICAS", "Cluster.ExpectedReplicas", v => Cluster.ExpectedReplicas = v);
             Backplane("GARRISON_BACKPLANE", "Cluster.Backplane", v => Cluster.Backplane = v);
             Str("GARRISON_ARTIFACT_ROOT_DIRECTORY", "Artifacts.RootDirectory", v => Artifacts.RootDirectory = v);

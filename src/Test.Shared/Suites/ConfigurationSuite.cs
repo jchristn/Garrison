@@ -465,6 +465,15 @@ namespace Test.Shared.Suites
                 string forwarded = await GetWithHostAsync(host, "/v1.0/a2a/" + host.TenantId + "/url-agent/.well-known/agent-card.json", "agents.example.org", "https", token).ConfigureAwait(false);
                 Assert.True(forwarded.Contains("https://agents.example.org/v1.0/a2a/" + host.TenantId + "/url-agent", StringComparison.Ordinal), "A2A card honors X-Forwarded-Proto: " + forwarded);
 
+                // Server info's MCP URL follows the same host with the MCP port, never the internal Mcp.PublicUrl.
+                string infoViaHost = await GetWithHostAsync(host, "/v1.0/api/server-info", "garrison.example.com:9443", null, token).ConfigureAwait(false);
+                ServerInfoResponse hostInfo = Serializer.Deserialize<ServerInfoResponse>(infoViaHost) ?? throw new TestAssertionException("Server info did not parse: " + infoViaHost);
+                Assert.Equal("http://garrison.example.com:" + host.Settings.Mcp.Port + "/mcp", hostInfo.McpUrl, "server info MCP URL follows the Host header with the MCP port");
+                host.Settings.Mcp.ExternalUrl = "http://127.0.0.1:9701/";
+                ServerInfoResponse mcpExternal = await HttpTestHelpers.SendAsync<ServerInfoResponse>(host.AdminClient, HttpMethod.Get, "/v1.0/api/server-info", null, 200, token).ConfigureAwait(false);
+                Assert.Equal("http://127.0.0.1:9701/mcp", mcpExternal.McpUrl, "server info uses Mcp.ExternalUrl");
+                host.Settings.Mcp.ExternalUrl = null;
+
                 // External URL set: cards and server info use it regardless of the Host header.
                 host.Settings.Rest.ExternalBaseUrl = "https://garrison.example.com/";
                 string external = await GetWithHostAsync(host, T(host) + "/agents/url-agent/card", "10.0.0.5:8700", null, token).ConfigureAwait(false);

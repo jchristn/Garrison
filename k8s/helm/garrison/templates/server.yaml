@@ -116,6 +116,10 @@ spec:
             - name: GARRISON_EXTERNAL_BASE_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.server.mcpExternalUrl }}
+            - name: GARRISON_MCP_EXTERNAL_URL
+              value: {{ . | quote }}
+            {{- end }}
             - { name: GARRISON_EXPECTED_REPLICAS, value: {{ .Values.server.expectedReplicas | quote }} }
             {{- with .Values.server.dbMaxPoolSize }}
             - { name: GARRISON_DB_MAX_POOL_SIZE, value: {{ . | quote }} }

@@ -1574,6 +1574,7 @@ const zhHans = {
           InternalPort: '内部 MCP 端口',
           SessionIdleTimeoutSeconds: 'MCP 会话空闲超时（秒）',
           MaxToolWaitSeconds: 'MCP 工具最长等待时间（秒）',
+          ExternalUrl: '外部 MCP URL',
           PublicUrl: '供运行使用的内部 MCP URL',
           Path: 'MCP 路径',
           Port: 'MCP 端口',

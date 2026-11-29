@@ -49,6 +49,9 @@ server:
   # External URL advertised in A2A agent cards and server info, for example https://garrison.example.com. Empty uses
   # the Host header of each request (GARRISON_EXTERNAL_BASE_URL is not set).
   externalBaseUrl: ""
+  # External MCP base URL (no /mcp path) shown in server info, for example https://garrison.example.com when the
+  # Ingress routes /mcp. Empty uses the external REST URL's host with the MCP port (GARRISON_MCP_EXTERNAL_URL unset).
+  mcpExternalUrl: ""
   extraEnv: []
   # Rolling update: surge one new pod before an old one leaves, so an upgrade never drops below the replica count.
   strategy:

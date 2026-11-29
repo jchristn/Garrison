@@ -66,6 +66,14 @@ namespace Garrison.Server.Settings
         public string? PublicUrl { get; set; } = null;
 
         /// <summary>
+        /// External MCP base URL (without the path) shown to people in server info, for example
+        /// http://127.0.0.1:8701 or https://garrison.example.com. Never handed to runs; see <see cref="PublicUrl"/>.
+        /// Null derives it from the external REST URL (Rest.ExternalBaseUrl, else the request's scheme and host) with
+        /// <see cref="Port"/> as the port. Environment: GARRISON_MCP_EXTERNAL_URL.
+        /// </summary>
+        public string? ExternalUrl { get; set; } = null;
+
+        /// <summary>
         /// Maximum MCP message size in bytes. Minimum 65536, maximum 268435456, default 16777216.
         /// </summary>
         public int MaxMessageSize

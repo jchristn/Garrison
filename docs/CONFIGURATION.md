@@ -56,6 +56,7 @@ Garrison keeps two REST URLs because they answer different questions. `Rest.Publ
 | `Mcp.Hostname` | `*` | Restart | Bind address |
 | `Mcp.Port` | `8701` | Restart | MCP port. Environment: `GARRISON_MCP_PORT` |
 | `Mcp.Path` | `/mcp` | Restart | MCP endpoint path |
+| `Mcp.ExternalUrl` | none | Live | MCP base URL (no path) that people and clients outside the cluster use, shown in server info, for example `https://garrison.example.com` when your ingress routes `/mcp`. When unset, Garrison takes the scheme and host of the external REST URL (`Rest.ExternalBaseUrl`, else the request) and uses `Mcp.Port`. Never handed to runs. Environment: `GARRISON_MCP_EXTERNAL_URL` |
 | `Mcp.PublicUrl` | none | Restart | Base URL (no path) that harnesses on workers use to reach MCP for delegation. Defaults to `http://127.0.0.1:<port>`, which only works when the worker shares the host. Environment: `GARRISON_MCP_PUBLIC_URL` |
 | `Mcp.MaxMessageSize` | `16777216` | Restart | Largest MCP message in bytes, 65536 to 268435456 |
 | `Mcp.MaxToolWaitSeconds` | `90` | Live | Longest a synchronous MCP invoke or A2A `SendMessage` waits, 1 to 600 |
