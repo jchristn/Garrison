@@ -7,6 +7,7 @@
 
 import { test, expect } from '@playwright/test';
 import { installMocks, respond, OBSERVABILITY_CONFIGURED } from './mocks.js';
+import { findTour } from '../../src/config/tours.js';
 import { PAGES, pathFor } from '../../src/config/navConfig.js';
 
 const SELECTOR = 'button, a[href], input:not([type="hidden"]), select, textarea, th, [role="tab"], label, .kpi-card';
@@ -554,7 +555,7 @@ test('every interactive and labeled element has a useful tooltip', async ({ page
   await page.locator('.sidebar-utility').first().click();
   await expect(page.locator('.wizard-steps')).toBeVisible();
   await audit(page, 'wizard welcome');
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await audit(page, 'wizard credential');
   await page.getByRole('button', { name: 'Skip this step' }).click();
   await expect(page.getByTestId('wizard-studio')).toBeVisible();
@@ -570,12 +571,16 @@ test('every interactive and labeled element has a useful tooltip', async ({ page
   await audit(page, 'wizard test run');
   await closeModal(page);
 
-  // Guided tour, every stop.
+  // Guided tour opens the tour list (LP4.7); then every stop of First look.
   await page.locator('.sidebar-utility').nth(1).click();
-  for (let i = 0; i < 9; i++) {
+  await expect(page.getByTestId('tour-picker')).toBeVisible();
+  await audit(page, 'tour picker');
+  await page.getByTestId('tour-picker-start-first-look').click();
+  const firstLook = findTour('first-look');
+  for (let i = 0; i < firstLook.steps.length; i++) {
+    await expect(page.getByTestId('tour-card')).toHaveAttribute('data-tour-step', firstLook.steps[i].id, { timeout: 10000 });
     await audit(page, `tour step ${i + 1}`);
-    const next = page.locator('.tour-card').getByRole('button', { name: /^(Next|Done)$/ });
-    await next.click();
+    await page.getByTestId(i < firstLook.steps.length - 1 ? 'tour-next' : 'tour-done').click();
   }
 
   console.log(`Tooltip audit: ${stats.checks} element checks across ${stats.contexts} screens (${stats.unique.size} distinct elements).`);

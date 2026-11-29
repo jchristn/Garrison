@@ -161,15 +161,19 @@ test('rollback sends the in-flight ticks choice and the margin is edited on the 
 
 test('the guided tour stops at Performance', async ({ page }) => {
   await login(page);
+  // Guided tour opens the tour list (LP4.7); Watch an organization has the Performance stop.
   await page.locator('.sidebar-utility').nth(1).click();
-  const card = page.locator('.tour-card');
-  const titles = [];
-  for (let i = 0; i < 9; i++) {
-    titles.push(await card.locator('h3').textContent());
-    await card.getByRole('button', { name: /^(Next|Done)$/ }).click();
-  }
-  expect(titles).toContain('Performance');
-  await expect(card).toBeHidden();
+  await page.getByTestId('tour-picker-start-watch-an-organization').click();
+  const card = page.getByTestId('tour-card');
+  await expect(card).toHaveAttribute('data-tour-step', 'board', { timeout: 10000 });
+  await page.getByTestId('tour-next').click();
+  await page.getByTestId('tour-next').click();
+  await expect(card).toHaveAttribute('data-tour-step', 'performance', { timeout: 10000 });
+  await expect(card.locator('h3')).toHaveText('Performance');
+  await expect(page).toHaveURL(/\/dashboard\/performance\/org_\d+/);
+  await expect(page.getByTestId('performance-units')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
 });
 
 // AA13.9: plain-list's check mark used to become a third grid cell in each chart row, which pushed the bars under the

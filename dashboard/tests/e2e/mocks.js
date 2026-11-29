@@ -119,7 +119,8 @@ export const GUARD_PARTIAL = `Here is the plan:\n\n${'* \n'.repeat(40)}`;
 
 const defaultExecutorRequirements = () => ({ isolation: 'Process', egressControl: false, filesystemSnapshot: false, sessionContinuation: false, crossNodeRestore: false });
 
-function run(i) {
+/** Run i of the mocked run list (run_0001 is the newest). Exported for specs that reshape the list. */
+export function run(i) {
   const status = RUN_STATUSES[i % RUN_STATUSES.length];
   const terminal = !['Running', 'Queued'].includes(status);
   const queued = status === 'Queued';
