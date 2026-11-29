@@ -10714,10 +10714,6 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
-// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
-// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
-// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
-// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10750,62 +10746,6 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
    "steps": {
     "trail": {
      "body": "Percorso segue la richiesta attraverso ogni agente fino alla risposta. Il percorso di questa esecuzione è aperto qui sotto. Il tour Seguire una richiesta ne spiega le viste."
- "components": {
-  "filters": {
-   "searchQuestion": "Cerca nelle domande",
-   "searchSubject": "Cerca negli oggetti",
-   "searchTitle": "Cerca nei titoli"
-  },
-  "organizationPicker": {
-   "hint": "Scegli un'organizzazione per aprirla."
-  }
- },
- "board": {
-  "attention": {
-   "failedRuns_one": "{{count}} unità con un'esecuzione non riuscita",
-   "failedRuns_other": "{{count}} unità con un'esecuzione non riuscita",
-   "failedRunsCount_one": "{{count}} esecuzione non riuscita o scaduta nell'ultima ora.",
-   "failedRunsCount_other": "{{count}} esecuzioni non riuscite o scadute nell'ultima ora.",
-   "lastFailedRun": "Apri la più recente"
-  },
-  "chart": {
-   "columns": {
-    "failedRuns": "Esecuzioni non riuscite (1 h)"
-   }
-  }
- },
- "freezes": {
-  "actions": {
-   "freezeUnit": "Blocca unità"
-  }
- },
- "evals": {
-  "canaryDetail": {
-   "progress": {
-    "title": "Avanzamento del passo {{step}}",
-    "met": "Raggiunto",
-    "notYet": "Non ancora",
-    "underLimit": "Sotto il limite",
-    "overLimit": "Sopra il limite",
-    "fields": {
-     "runs": "Esecuzioni terminate",
-     "minutes": "Tempo nel passo",
-     "errorRate": "Tasso di errore",
-     "gate": "Requisito di valutazione",
-     "evaluatedUtc": "Controllato"
-    },
-    "runs": "{{finished}} di {{minimum}} esecuzioni terminate",
-    "minutes": "{{elapsed}} di {{minimum}} minuti",
-    "errorRate": "{{rate}}: {{failed}} di {{finished}} esecuzioni non riuscite o scadute (limite {{limit}})",
-    "noRunsYet": "In questo passo non è ancora terminata nessuna esecuzione della candidata (limite {{limit}}).",
-    "gateNotStarted": "Garrison avvia un'esecuzione di valutazione della candidata quando esecuzioni e minuti sono raggiunti.",
-    "evalRun": "Esecuzione di valutazione: {{status}}",
-    "evalScore": "punteggio {{score}}, serve {{minimum}}",
-    "waiting": {
-     "Runs": "In attesa che terminino altre esecuzioni della candidata in questo passo.",
-     "Minutes": "In attesa che passi il tempo minimo del passo.",
-     "EvalRun": "In attesa del requisito di valutazione: un'esecuzione di valutazione della candidata deve essere superata.",
-     "NextSweep": "Niente trattiene questo passo. Il prossimo passaggio di manutenzione lo fa avanzare, promuove la candidata o annulla il rilascio."
     }
    }
   }
@@ -10959,6 +10899,84 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
      "body": "Ogni riquadro è un'unità, con responsabile e membri. Una linea continua scende da un'unità a ogni unità che le riporta. Le linee tratteggiate sono collegamenti tra pari, con cui due unità si scrivono direttamente."
     }
    }
+  }
+ }
+});
+
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(it, {
+ "components": {
+  "filters": {
+   "searchQuestion": "Cerca nelle domande",
+   "searchSubject": "Cerca negli oggetti",
+   "searchTitle": "Cerca nei titoli"
+  },
+  "organizationPicker": {
+   "hint": "Scegli un'organizzazione per aprirla."
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} unità con un'esecuzione non riuscita",
+   "failedRuns_other": "{{count}} unità con un'esecuzione non riuscita",
+   "failedRunsCount_one": "{{count}} esecuzione non riuscita o scaduta nell'ultima ora.",
+   "failedRunsCount_other": "{{count}} esecuzioni non riuscite o scadute nell'ultima ora.",
+   "lastFailedRun": "Apri la più recente"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "Esecuzioni non riuscite (1 h)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "Blocca unità"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "Avanzamento del passo {{step}}",
+    "met": "Raggiunto",
+    "notYet": "Non ancora",
+    "underLimit": "Sotto il limite",
+    "overLimit": "Sopra il limite",
+    "fields": {
+     "runs": "Esecuzioni terminate",
+     "minutes": "Tempo nel passo",
+     "errorRate": "Tasso di errore",
+     "gate": "Requisito di valutazione",
+     "evaluatedUtc": "Controllato"
+    },
+    "runs": "{{finished}} di {{minimum}} esecuzioni terminate",
+    "minutes": "{{elapsed}} di {{minimum}} minuti",
+    "errorRate": "{{rate}}: {{failed}} di {{finished}} esecuzioni non riuscite o scadute (limite {{limit}})",
+    "noRunsYet": "In questo passo non è ancora terminata nessuna esecuzione della candidata (limite {{limit}}).",
+    "gateNotStarted": "Garrison avvia un'esecuzione di valutazione della candidata quando esecuzioni e minuti sono raggiunti.",
+    "evalRun": "Esecuzione di valutazione: {{status}}",
+    "evalScore": "punteggio {{score}}, serve {{minimum}}",
+    "waiting": {
+     "Runs": "In attesa che terminino altre esecuzioni della candidata in questo passo.",
+     "Minutes": "In attesa che passi il tempo minimo del passo.",
+     "EvalRun": "In attesa del requisito di valutazione: un'esecuzione di valutazione della candidata deve essere superata.",
+     "NextSweep": "Niente trattiene questo passo. Il prossimo passaggio di manutenzione lo fa avanzare, promuove la candidata o annulla il rilascio."
+    }
+   }
+  }
+ },
  "memory": {
   "off": {
    "title": "La memoria degli agenti è disattivata su questo server.",

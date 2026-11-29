@@ -10688,10 +10688,6 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
-// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
-// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
-// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
-// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10730,62 +10726,6 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
    "steps": {
     "trail": {
      "body": "Trail follows the request through every agent and back to the reply. This run's trail is open below. The Follow a request tour explains its views."
- "components": {
-  "filters": {
-   "searchQuestion": "Search questions",
-   "searchSubject": "Search subjects",
-   "searchTitle": "Search titles"
-  },
-  "organizationPicker": {
-   "hint": "Choose an organization to open it."
-  }
- },
- "board": {
-  "attention": {
-   "failedRuns_one": "{{count}} unit with a failed run",
-   "failedRuns_other": "{{count}} units with a failed run",
-   "failedRunsCount_one": "{{count}} run failed or timed out in the last hour.",
-   "failedRunsCount_other": "{{count}} runs failed or timed out in the last hour.",
-   "lastFailedRun": "Open the newest"
-  },
-  "chart": {
-   "columns": {
-    "failedRuns": "Failed runs (1 h)"
-   }
-  }
- },
- "freezes": {
-  "actions": {
-   "freezeUnit": "Freeze unit"
-  }
- },
- "evals": {
-  "canaryDetail": {
-   "progress": {
-    "title": "Step {{step}} progress",
-    "met": "Met",
-    "notYet": "Not yet",
-    "underLimit": "Under the limit",
-    "overLimit": "Over the limit",
-    "fields": {
-     "runs": "Finished runs",
-     "minutes": "Time in step",
-     "errorRate": "Error rate",
-     "gate": "Eval gate",
-     "evaluatedUtc": "Checked"
-    },
-    "runs": "{{finished}} of {{minimum}} finished runs",
-    "minutes": "{{elapsed}} of {{minimum}} minutes",
-    "errorRate": "{{rate}}: {{failed}} of {{finished}} runs failed or timed out (limit {{limit}})",
-    "noRunsYet": "No candidate run has finished in this step yet (limit {{limit}}).",
-    "gateNotStarted": "Garrison starts an eval run of the candidate once the runs and minutes are met.",
-    "evalRun": "Eval run: {{status}}",
-    "evalScore": "score {{score}}, needs {{minimum}}",
-    "waiting": {
-     "Runs": "Waiting for more candidate runs to finish in this step.",
-     "Minutes": "Waiting for the step's minimum time to pass.",
-     "EvalRun": "Waiting for the eval gate: an eval run of the candidate has to pass.",
-     "NextSweep": "Nothing holds this step. The next maintenance pass advances it, promotes the candidate, or rolls the release back."
     }
    }
   }
@@ -11010,6 +10950,85 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
     "canvas": {
      "body": "Each box is a unit, with its lead and members. A solid line runs down from a unit to each unit that reports to it. Dotted lines are peer lines, which let two units message each other directly."
     }
+   }
+  }
+ }
+});
+
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "components": {
+  "filters": {
+   "searchQuestion": "Search questions",
+   "searchSubject": "Search subjects",
+   "searchTitle": "Search titles"
+  },
+  "organizationPicker": {
+   "hint": "Choose an organization to open it."
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} unit with a failed run",
+   "failedRuns_other": "{{count}} units with a failed run",
+   "failedRunsCount_one": "{{count}} run failed or timed out in the last hour.",
+   "failedRunsCount_other": "{{count}} runs failed or timed out in the last hour.",
+   "lastFailedRun": "Open the newest"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "Failed runs (1 h)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "Freeze unit"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "Step {{step}} progress",
+    "met": "Met",
+    "notYet": "Not yet",
+    "underLimit": "Under the limit",
+    "overLimit": "Over the limit",
+    "fields": {
+     "runs": "Finished runs",
+     "minutes": "Time in step",
+     "errorRate": "Error rate",
+     "gate": "Eval gate",
+     "evaluatedUtc": "Checked"
+    },
+    "runs": "{{finished}} of {{minimum}} finished runs",
+    "minutes": "{{elapsed}} of {{minimum}} minutes",
+    "errorRate": "{{rate}}: {{failed}} of {{finished}} runs failed or timed out (limit {{limit}})",
+    "noRunsYet": "No candidate run has finished in this step yet (limit {{limit}}).",
+    "gateNotStarted": "Garrison starts an eval run of the candidate once the runs and minutes are met.",
+    "evalRun": "Eval run: {{status}}",
+    "evalScore": "score {{score}}, needs {{minimum}}",
+    "waiting": {
+     "Runs": "Waiting for more candidate runs to finish in this step.",
+     "Minutes": "Waiting for the step's minimum time to pass.",
+     "EvalRun": "Waiting for the eval gate: an eval run of the candidate has to pass.",
+     "NextSweep": "Nothing holds this step. The next maintenance pass advances it, promotes the candidate, or rolls the release back."
+    }
+   }
+  }
+ },
  "memory": {
   "off": {
    "title": "Agent memory is turned off on this server.",

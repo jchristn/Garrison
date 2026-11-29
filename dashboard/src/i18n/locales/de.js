@@ -10761,10 +10761,6 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
-// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
-// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
-// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
-// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10797,62 +10793,6 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
    "steps": {
     "trail": {
      "body": "Der Verlauf folgt der Anfrage durch jeden Agenten bis zur Antwort. Der Verlauf dieses Laufs ist unten geöffnet. Die Tour Einer Anfrage folgen erklärt seine Ansichten."
- "components": {
-  "filters": {
-   "searchQuestion": "Fragen durchsuchen",
-   "searchSubject": "Betreffzeilen durchsuchen",
-   "searchTitle": "Titel durchsuchen"
-  },
-  "organizationPicker": {
-   "hint": "Wählen Sie eine Organisation, um sie zu öffnen."
-  }
- },
- "board": {
-  "attention": {
-   "failedRuns_one": "{{count}} Einheit mit einem fehlgeschlagenen Lauf",
-   "failedRuns_other": "{{count}} Einheiten mit einem fehlgeschlagenen Lauf",
-   "failedRunsCount_one": "{{count}} Lauf ist in der letzten Stunde fehlgeschlagen oder abgelaufen.",
-   "failedRunsCount_other": "{{count}} Läufe sind in der letzten Stunde fehlgeschlagen oder abgelaufen.",
-   "lastFailedRun": "Neuesten öffnen"
-  },
-  "chart": {
-   "columns": {
-    "failedRuns": "Fehlgeschlagene Läufe (1 Std.)"
-   }
-  }
- },
- "freezes": {
-  "actions": {
-   "freezeUnit": "Einheit sperren"
-  }
- },
- "evals": {
-  "canaryDetail": {
-   "progress": {
-    "title": "Fortschritt von Schritt {{step}}",
-    "met": "Erfüllt",
-    "notYet": "Noch nicht",
-    "underLimit": "Unter dem Grenzwert",
-    "overLimit": "Über dem Grenzwert",
-    "fields": {
-     "runs": "Abgeschlossene Läufe",
-     "minutes": "Zeit im Schritt",
-     "errorRate": "Fehlerquote",
-     "gate": "Eval-Schranke",
-     "evaluatedUtc": "Geprüft"
-    },
-    "runs": "{{finished}} von {{minimum}} abgeschlossenen Läufen",
-    "minutes": "{{elapsed}} von {{minimum}} Minuten",
-    "errorRate": "{{rate}}: {{failed}} von {{finished}} Läufen fehlgeschlagen oder abgelaufen (Grenzwert {{limit}})",
-    "noRunsYet": "In diesem Schritt ist noch kein Lauf des Kandidaten abgeschlossen (Grenzwert {{limit}}).",
-    "gateNotStarted": "Garrison startet einen Eval-Lauf des Kandidaten, sobald Läufe und Minuten erreicht sind.",
-    "evalRun": "Eval-Lauf: {{status}}",
-    "evalScore": "Bewertung {{score}}, benötigt {{minimum}}",
-    "waiting": {
-     "Runs": "Wartet darauf, dass in diesem Schritt weitere Läufe des Kandidaten abgeschlossen werden.",
-     "Minutes": "Wartet, bis die Mindestzeit des Schritts vergangen ist.",
-     "EvalRun": "Wartet auf die Eval-Schranke: Ein Eval-Lauf des Kandidaten muss bestehen.",
-     "NextSweep": "Nichts hält diesen Schritt auf. Der nächste Wartungsdurchlauf schaltet ihn weiter, übernimmt den Kandidaten oder setzt die Freigabe zurück."
     }
    }
   }
@@ -11006,6 +10946,84 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
      "body": "Jedes Feld ist eine Einheit mit ihrer Leitung und ihren Mitgliedern. Eine durchgezogene Linie führt von einer Einheit nach unten zu jeder Einheit, die ihr berichtet. Gepunktete Linien sind Querverbindungen, über die zwei Einheiten einander direkt Nachrichten senden können."
     }
    }
+  }
+ }
+});
+
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "components": {
+  "filters": {
+   "searchQuestion": "Fragen durchsuchen",
+   "searchSubject": "Betreffzeilen durchsuchen",
+   "searchTitle": "Titel durchsuchen"
+  },
+  "organizationPicker": {
+   "hint": "Wählen Sie eine Organisation, um sie zu öffnen."
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} Einheit mit einem fehlgeschlagenen Lauf",
+   "failedRuns_other": "{{count}} Einheiten mit einem fehlgeschlagenen Lauf",
+   "failedRunsCount_one": "{{count}} Lauf ist in der letzten Stunde fehlgeschlagen oder abgelaufen.",
+   "failedRunsCount_other": "{{count}} Läufe sind in der letzten Stunde fehlgeschlagen oder abgelaufen.",
+   "lastFailedRun": "Neuesten öffnen"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "Fehlgeschlagene Läufe (1 Std.)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "Einheit sperren"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "Fortschritt von Schritt {{step}}",
+    "met": "Erfüllt",
+    "notYet": "Noch nicht",
+    "underLimit": "Unter dem Grenzwert",
+    "overLimit": "Über dem Grenzwert",
+    "fields": {
+     "runs": "Abgeschlossene Läufe",
+     "minutes": "Zeit im Schritt",
+     "errorRate": "Fehlerquote",
+     "gate": "Eval-Schranke",
+     "evaluatedUtc": "Geprüft"
+    },
+    "runs": "{{finished}} von {{minimum}} abgeschlossenen Läufen",
+    "minutes": "{{elapsed}} von {{minimum}} Minuten",
+    "errorRate": "{{rate}}: {{failed}} von {{finished}} Läufen fehlgeschlagen oder abgelaufen (Grenzwert {{limit}})",
+    "noRunsYet": "In diesem Schritt ist noch kein Lauf des Kandidaten abgeschlossen (Grenzwert {{limit}}).",
+    "gateNotStarted": "Garrison startet einen Eval-Lauf des Kandidaten, sobald Läufe und Minuten erreicht sind.",
+    "evalRun": "Eval-Lauf: {{status}}",
+    "evalScore": "Bewertung {{score}}, benötigt {{minimum}}",
+    "waiting": {
+     "Runs": "Wartet darauf, dass in diesem Schritt weitere Läufe des Kandidaten abgeschlossen werden.",
+     "Minutes": "Wartet, bis die Mindestzeit des Schritts vergangen ist.",
+     "EvalRun": "Wartet auf die Eval-Schranke: Ein Eval-Lauf des Kandidaten muss bestehen.",
+     "NextSweep": "Nichts hält diesen Schritt auf. Der nächste Wartungsdurchlauf schaltet ihn weiter, übernimmt den Kandidaten oder setzt die Freigabe zurück."
+    }
+   }
+  }
+ },
  "memory": {
   "off": {
    "title": "Das Agentengedächtnis ist auf diesem Server ausgeschaltet.",

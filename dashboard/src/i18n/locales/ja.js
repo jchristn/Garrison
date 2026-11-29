@@ -10667,10 +10667,6 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
-// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
-// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
-// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
-// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10703,62 +10699,6 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
    "steps": {
     "trail": {
      "body": "トレイルは、リクエストがすべてのエージェントを通って返答に戻るまでを追います。この実行のトレイルを下に開いています。表示の切り替えはリクエストを追うツアーで説明しています。"
- "components": {
-  "filters": {
-   "searchQuestion": "質問を検索",
-   "searchSubject": "件名を検索",
-   "searchTitle": "タイトルを検索"
-  },
-  "organizationPicker": {
-   "hint": "開く組織を選んでください。"
-  }
- },
- "board": {
-  "attention": {
-   "failedRuns_one": "失敗した実行がある組織単位 {{count}} 個",
-   "failedRuns_other": "失敗した実行がある組織単位 {{count}} 個",
-   "failedRunsCount_one": "直近 1 時間に {{count}} 件の実行が失敗またはタイムアウトしました。",
-   "failedRunsCount_other": "直近 1 時間に {{count}} 件の実行が失敗またはタイムアウトしました。",
-   "lastFailedRun": "最新のものを開く"
-  },
-  "chart": {
-   "columns": {
-    "failedRuns": "失敗した実行 (1 時間)"
-   }
-  }
- },
- "freezes": {
-  "actions": {
-   "freezeUnit": "組織単位を凍結"
-  }
- },
- "evals": {
-  "canaryDetail": {
-   "progress": {
-    "title": "ステップ {{step}} の進捗",
-    "met": "達成",
-    "notYet": "未達",
-    "underLimit": "上限未満",
-    "overLimit": "上限超過",
-    "fields": {
-     "runs": "完了した実行",
-     "minutes": "ステップの経過時間",
-     "errorRate": "エラー率",
-     "gate": "評価ゲート",
-     "evaluatedUtc": "確認日時"
-    },
-    "runs": "完了した実行 {{finished}} / {{minimum}}",
-    "minutes": "{{elapsed}} / {{minimum}} 分",
-    "errorRate": "{{rate}}: {{finished}} 件中 {{failed}} 件が失敗またはタイムアウト (上限 {{limit}})",
-    "noRunsYet": "このステップでは候補の実行がまだ 1 件も完了していません (上限 {{limit}})。",
-    "gateNotStarted": "実行数と時間の条件を満たすと、Garrison が候補の評価実行を開始します。",
-    "evalRun": "評価実行: {{status}}",
-    "evalScore": "スコア {{score}}、必要 {{minimum}}",
-    "waiting": {
-     "Runs": "このステップで候補の実行がさらに完了するのを待っています。",
-     "Minutes": "ステップの最短時間が経過するのを待っています。",
-     "EvalRun": "評価ゲートを待っています。候補の評価実行が合格する必要があります。",
-     "NextSweep": "このステップを止めているものはありません。次のメンテナンス処理でステップを進めるか、候補を昇格させるか、リリースをロールバックします。"
     }
    }
   }
@@ -10912,6 +10852,84 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
      "body": "各ボックスがユニットで、リーダーとメンバーが表示されます。実線は、ユニットからそのユニットに報告する各ユニットへ下に伸びます。点線はピアラインで、2 つのユニットが直接メッセージをやり取りできます。"
     }
    }
+  }
+ }
+});
+
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "components": {
+  "filters": {
+   "searchQuestion": "質問を検索",
+   "searchSubject": "件名を検索",
+   "searchTitle": "タイトルを検索"
+  },
+  "organizationPicker": {
+   "hint": "開く組織を選んでください。"
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "失敗した実行がある組織単位 {{count}} 個",
+   "failedRuns_other": "失敗した実行がある組織単位 {{count}} 個",
+   "failedRunsCount_one": "直近 1 時間に {{count}} 件の実行が失敗またはタイムアウトしました。",
+   "failedRunsCount_other": "直近 1 時間に {{count}} 件の実行が失敗またはタイムアウトしました。",
+   "lastFailedRun": "最新のものを開く"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "失敗した実行 (1 時間)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "組織単位を凍結"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "ステップ {{step}} の進捗",
+    "met": "達成",
+    "notYet": "未達",
+    "underLimit": "上限未満",
+    "overLimit": "上限超過",
+    "fields": {
+     "runs": "完了した実行",
+     "minutes": "ステップの経過時間",
+     "errorRate": "エラー率",
+     "gate": "評価ゲート",
+     "evaluatedUtc": "確認日時"
+    },
+    "runs": "完了した実行 {{finished}} / {{minimum}}",
+    "minutes": "{{elapsed}} / {{minimum}} 分",
+    "errorRate": "{{rate}}: {{finished}} 件中 {{failed}} 件が失敗またはタイムアウト (上限 {{limit}})",
+    "noRunsYet": "このステップでは候補の実行がまだ 1 件も完了していません (上限 {{limit}})。",
+    "gateNotStarted": "実行数と時間の条件を満たすと、Garrison が候補の評価実行を開始します。",
+    "evalRun": "評価実行: {{status}}",
+    "evalScore": "スコア {{score}}、必要 {{minimum}}",
+    "waiting": {
+     "Runs": "このステップで候補の実行がさらに完了するのを待っています。",
+     "Minutes": "ステップの最短時間が経過するのを待っています。",
+     "EvalRun": "評価ゲートを待っています。候補の評価実行が合格する必要があります。",
+     "NextSweep": "このステップを止めているものはありません。次のメンテナンス処理でステップを進めるか、候補を昇格させるか、リリースをロールバックします。"
+    }
+   }
+  }
+ },
  "memory": {
   "off": {
    "title": "このサーバーではエージェントメモリーがオフになっています。",

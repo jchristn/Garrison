@@ -619,7 +619,8 @@ describe('LP6.5 runs list fixes (UX pass 2)', () => {
     mount(<div>{caller.render({ id: 'run_e', kind: 'Eval', callerName: 'eval:evr_mx16rztz_aM8CQbegcK54HLmGafJ' })}</div>);
     const cut = q('.truncate-text.truncate-caller');
     expect(cut).not.toBeNull();
-    expect(cut.textContent).toBe('eval:evr_mx16rztz_aM8CQbegcK54HLmGafJ');
+    // UXP2-202 shows a readable caller; the cut keeps it to one line whatever its length (UXP2-201).
+    expect(cut.textContent).toBe('Eval run');
     expect(columnWidthClass({ key: 'agentName' })).toBe('col-short');
     const harness = runsConfig.filters.find((f) => f.name === 'harnessType');
     expect(harness.optionLabel('Generic', t)).toBe('Generic (fake harness and custom connections)');

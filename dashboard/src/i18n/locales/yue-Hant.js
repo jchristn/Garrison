@@ -10667,10 +10667,6 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
-// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
-// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
-// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
-// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10703,62 +10699,6 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
    "steps": {
     "trail": {
      "body": "軌跡會跟住個請求行過每個代理程式，一直到回覆。呢次執行嘅軌跡已經喺下面打開咗。跟住一個請求導覽會講佢嘅各種檢視。"
- "components": {
-  "filters": {
-   "searchQuestion": "搜尋問題",
-   "searchSubject": "搜尋主旨",
-   "searchTitle": "搜尋標題"
-  },
-  "organizationPicker": {
-   "hint": "揀一個組織嚟打開。"
-  }
- },
- "board": {
-  "attention": {
-   "failedRuns_one": "{{count}} 個單位有失敗咗嘅執行",
-   "failedRuns_other": "{{count}} 個單位有失敗咗嘅執行",
-   "failedRunsCount_one": "過去一個鐘有 {{count}} 次執行失敗或者逾時。",
-   "failedRunsCount_other": "過去一個鐘有 {{count}} 次執行失敗或者逾時。",
-   "lastFailedRun": "打開最新嗰次"
-  },
-  "chart": {
-   "columns": {
-    "failedRuns": "失敗咗嘅執行 (1 個鐘)"
-   }
-  }
- },
- "freezes": {
-  "actions": {
-   "freezeUnit": "凍結單位"
-  }
- },
- "evals": {
-  "canaryDetail": {
-   "progress": {
-    "title": "第 {{step}} 步嘅進度",
-    "met": "已達到",
-    "notYet": "未達到",
-    "underLimit": "低過上限",
-    "overLimit": "超過上限",
-    "fields": {
-     "runs": "完成咗嘅執行",
-     "minutes": "呢一步用咗嘅時間",
-     "errorRate": "錯誤率",
-     "gate": "評估關卡",
-     "evaluatedUtc": "檢查時間"
-    },
-    "runs": "完成咗 {{finished}} / {{minimum}} 次執行",
-    "minutes": "{{elapsed}} / {{minimum}} 分鐘",
-    "errorRate": "{{rate}}：{{finished}} 次執行之中有 {{failed}} 次失敗或者逾時 (上限 {{limit}})",
-    "noRunsYet": "呢一步入面候選版本仲未完成任何執行 (上限 {{limit}})。",
-    "gateNotStarted": "執行次數同時間達到之後，Garrison 會開始幫候選版本做一次評估執行。",
-    "evalRun": "評估執行：{{status}}",
-    "evalScore": "分數 {{score}}，要 {{minimum}}",
-    "waiting": {
-     "Runs": "等緊呢一步入面候選版本完成多啲執行。",
-     "Minutes": "等緊呢一步嘅最短時間過去。",
-     "EvalRun": "等緊評估關卡：候選版本嘅一次評估執行要通過。",
-     "NextSweep": "冇嘢阻住呢一步。下一次維護程序會推進呢一步、提升候選版本，或者還原今次發布。"
     }
    }
   }
@@ -10912,6 +10852,84 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
      "body": "每個方框係一個單位，顯示負責人同成員。實線由一個單位向下連去每個向佢匯報嘅單位。虛線係同級連線，等兩個單位可以直接互傳訊息。"
     }
    }
+  }
+ }
+});
+
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+ "components": {
+  "filters": {
+   "searchQuestion": "搜尋問題",
+   "searchSubject": "搜尋主旨",
+   "searchTitle": "搜尋標題"
+  },
+  "organizationPicker": {
+   "hint": "揀一個組織嚟打開。"
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} 個單位有失敗咗嘅執行",
+   "failedRuns_other": "{{count}} 個單位有失敗咗嘅執行",
+   "failedRunsCount_one": "過去一個鐘有 {{count}} 次執行失敗或者逾時。",
+   "failedRunsCount_other": "過去一個鐘有 {{count}} 次執行失敗或者逾時。",
+   "lastFailedRun": "打開最新嗰次"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "失敗咗嘅執行 (1 個鐘)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "凍結單位"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "第 {{step}} 步嘅進度",
+    "met": "已達到",
+    "notYet": "未達到",
+    "underLimit": "低過上限",
+    "overLimit": "超過上限",
+    "fields": {
+     "runs": "完成咗嘅執行",
+     "minutes": "呢一步用咗嘅時間",
+     "errorRate": "錯誤率",
+     "gate": "評估關卡",
+     "evaluatedUtc": "檢查時間"
+    },
+    "runs": "完成咗 {{finished}} / {{minimum}} 次執行",
+    "minutes": "{{elapsed}} / {{minimum}} 分鐘",
+    "errorRate": "{{rate}}：{{finished}} 次執行之中有 {{failed}} 次失敗或者逾時 (上限 {{limit}})",
+    "noRunsYet": "呢一步入面候選版本仲未完成任何執行 (上限 {{limit}})。",
+    "gateNotStarted": "執行次數同時間達到之後，Garrison 會開始幫候選版本做一次評估執行。",
+    "evalRun": "評估執行：{{status}}",
+    "evalScore": "分數 {{score}}，要 {{minimum}}",
+    "waiting": {
+     "Runs": "等緊呢一步入面候選版本完成多啲執行。",
+     "Minutes": "等緊呢一步嘅最短時間過去。",
+     "EvalRun": "等緊評估關卡：候選版本嘅一次評估執行要通過。",
+     "NextSweep": "冇嘢阻住呢一步。下一次維護程序會推進呢一步、提升候選版本，或者還原今次發布。"
+    }
+   }
+  }
+ },
  "memory": {
   "off": {
    "title": "呢部伺服器嘅代理程式記憶已經熄咗。",

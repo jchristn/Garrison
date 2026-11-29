@@ -10668,10 +10668,6 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
-// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
-// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
-// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
-// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10704,62 +10700,6 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
    "steps": {
     "trail": {
      "body": "轨迹会跟踪请求经过每个智能体，直到回复。此次运行的轨迹已在下方打开。跟踪一个请求教程会介绍它的各种视图。"
- "components": {
-  "filters": {
-   "searchQuestion": "搜索问题",
-   "searchSubject": "搜索主题",
-   "searchTitle": "搜索标题"
-  },
-  "organizationPicker": {
-   "hint": "选择一个组织将其打开。"
-  }
- },
- "board": {
-  "attention": {
-   "failedRuns_one": "{{count}} 个单元有失败的运行",
-   "failedRuns_other": "{{count}} 个单元有失败的运行",
-   "failedRunsCount_one": "过去一小时内有 {{count}} 次运行失败或超时。",
-   "failedRunsCount_other": "过去一小时内有 {{count}} 次运行失败或超时。",
-   "lastFailedRun": "打开最新的一次"
-  },
-  "chart": {
-   "columns": {
-    "failedRuns": "失败的运行 (1 小时)"
-   }
-  }
- },
- "freezes": {
-  "actions": {
-   "freezeUnit": "冻结单元"
-  }
- },
- "evals": {
-  "canaryDetail": {
-   "progress": {
-    "title": "第 {{step}} 步的进度",
-    "met": "已满足",
-    "notYet": "尚未满足",
-    "underLimit": "低于上限",
-    "overLimit": "超过上限",
-    "fields": {
-     "runs": "已完成的运行",
-     "minutes": "本步已用时间",
-     "errorRate": "错误率",
-     "gate": "评估关卡",
-     "evaluatedUtc": "检查时间"
-    },
-    "runs": "已完成 {{finished}} / {{minimum}} 次运行",
-    "minutes": "{{elapsed}} / {{minimum}} 分钟",
-    "errorRate": "{{rate}}：{{finished}} 次运行中有 {{failed}} 次失败或超时 (上限 {{limit}})",
-    "noRunsYet": "本步中候选版本还没有完成任何运行 (上限 {{limit}})。",
-    "gateNotStarted": "运行次数和时间满足后，Garrison 会开始对候选版本进行一次评估运行。",
-    "evalRun": "评估运行：{{status}}",
-    "evalScore": "得分 {{score}}，需要 {{minimum}}",
-    "waiting": {
-     "Runs": "正在等待本步中候选版本完成更多运行。",
-     "Minutes": "正在等待本步的最短时间过去。",
-     "EvalRun": "正在等待评估关卡：候选版本的一次评估运行必须通过。",
-     "NextSweep": "没有什么阻挡这一步。下一次维护过程会推进这一步、提升候选版本，或回滚这次发布。"
     }
    }
   }
@@ -10913,6 +10853,84 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
      "body": "每个方框是一个单元，显示负责人和成员。实线从一个单元向下连到每个向它汇报的单元。虚线是同级连线，让两个单元可以直接互发消息。"
     }
    }
+  }
+ }
+});
+
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+ "components": {
+  "filters": {
+   "searchQuestion": "搜索问题",
+   "searchSubject": "搜索主题",
+   "searchTitle": "搜索标题"
+  },
+  "organizationPicker": {
+   "hint": "选择一个组织将其打开。"
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} 个单元有失败的运行",
+   "failedRuns_other": "{{count}} 个单元有失败的运行",
+   "failedRunsCount_one": "过去一小时内有 {{count}} 次运行失败或超时。",
+   "failedRunsCount_other": "过去一小时内有 {{count}} 次运行失败或超时。",
+   "lastFailedRun": "打开最新的一次"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "失败的运行 (1 小时)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "冻结单元"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "第 {{step}} 步的进度",
+    "met": "已满足",
+    "notYet": "尚未满足",
+    "underLimit": "低于上限",
+    "overLimit": "超过上限",
+    "fields": {
+     "runs": "已完成的运行",
+     "minutes": "本步已用时间",
+     "errorRate": "错误率",
+     "gate": "评估关卡",
+     "evaluatedUtc": "检查时间"
+    },
+    "runs": "已完成 {{finished}} / {{minimum}} 次运行",
+    "minutes": "{{elapsed}} / {{minimum}} 分钟",
+    "errorRate": "{{rate}}：{{finished}} 次运行中有 {{failed}} 次失败或超时 (上限 {{limit}})",
+    "noRunsYet": "本步中候选版本还没有完成任何运行 (上限 {{limit}})。",
+    "gateNotStarted": "运行次数和时间满足后，Garrison 会开始对候选版本进行一次评估运行。",
+    "evalRun": "评估运行：{{status}}",
+    "evalScore": "得分 {{score}}，需要 {{minimum}}",
+    "waiting": {
+     "Runs": "正在等待本步中候选版本完成更多运行。",
+     "Minutes": "正在等待本步的最短时间过去。",
+     "EvalRun": "正在等待评估关卡：候选版本的一次评估运行必须通过。",
+     "NextSweep": "没有什么阻挡这一步。下一次维护过程会推进这一步、提升候选版本，或回滚这次发布。"
+    }
+   }
+  }
+ },
  "memory": {
   "off": {
    "title": "此服务器上的智能体记忆已关闭。",

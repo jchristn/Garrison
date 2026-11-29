@@ -158,7 +158,7 @@ export const changeRulesConfig = {
       col(t, 'expiresUtc', (r) => (r.expiresUtc ? when(r.expiresUtc, lng) : <span className="text-muted">{t(`resources.${ID}.noExpiry`)}</span>), { cellClass: 'nowrap', csv: (r) => r.expiresUtc || '' }),
       col(t, 'createdByName', (r) => r.createdByName || '-', { defaultHidden: true, csv: (r) => r.createdByName || '' }),
       col(t, 'description', (r) => (r.description ? <span {...tip(r.description)}>{truncate(r.description, 80)}</span> : '-'), { defaultHidden: true, csv: (r) => r.description || '' }),
-      col(t, 'createdUtc', (r) => when(r.createdUtc, lng), { sortable: true, cellClass: 'nowrap', csv: (r) => r.createdUtc || '' }),
+      col(t, 'createdUtc', (r) => when(r.createdUtc, lng), { sortable: true, defaultHidden: true, cellClass: 'nowrap', csv: (r) => r.createdUtc || '' }),
       col(t, 'id', (r) => <CopyableId value={r.id} />, { cellClass: 'cell-id', defaultHidden: true })
     ];
   },
