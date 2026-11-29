@@ -10688,6 +10688,10 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10726,6 +10730,62 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
    "steps": {
     "trail": {
      "body": "Trail follows the request through every agent and back to the reply. This run's trail is open below. The Follow a request tour explains its views."
+ "components": {
+  "filters": {
+   "searchQuestion": "Search questions",
+   "searchSubject": "Search subjects",
+   "searchTitle": "Search titles"
+  },
+  "organizationPicker": {
+   "hint": "Choose an organization to open it."
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} unit with a failed run",
+   "failedRuns_other": "{{count}} units with a failed run",
+   "failedRunsCount_one": "{{count}} run failed or timed out in the last hour.",
+   "failedRunsCount_other": "{{count}} runs failed or timed out in the last hour.",
+   "lastFailedRun": "Open the newest"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "Failed runs (1 h)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "Freeze unit"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "Step {{step}} progress",
+    "met": "Met",
+    "notYet": "Not yet",
+    "underLimit": "Under the limit",
+    "overLimit": "Over the limit",
+    "fields": {
+     "runs": "Finished runs",
+     "minutes": "Time in step",
+     "errorRate": "Error rate",
+     "gate": "Eval gate",
+     "evaluatedUtc": "Checked"
+    },
+    "runs": "{{finished}} of {{minimum}} finished runs",
+    "minutes": "{{elapsed}} of {{minimum}} minutes",
+    "errorRate": "{{rate}}: {{failed}} of {{finished}} runs failed or timed out (limit {{limit}})",
+    "noRunsYet": "No candidate run has finished in this step yet (limit {{limit}}).",
+    "gateNotStarted": "Garrison starts an eval run of the candidate once the runs and minutes are met.",
+    "evalRun": "Eval run: {{status}}",
+    "evalScore": "score {{score}}, needs {{minimum}}",
+    "waiting": {
+     "Runs": "Waiting for more candidate runs to finish in this step.",
+     "Minutes": "Waiting for the step's minimum time to pass.",
+     "EvalRun": "Waiting for the eval gate: an eval run of the candidate has to pass.",
+     "NextSweep": "Nothing holds this step. The next maintenance pass advances it, promotes the candidate, or rolls the release back."
     }
    }
   }
@@ -10950,6 +11010,129 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
     "canvas": {
      "body": "Each box is a unit, with its lead and members. A solid line runs down from a unit to each unit that reports to it. Dotted lines are peer lines, which let two units message each other directly."
     }
+ "memory": {
+  "off": {
+   "title": "Agent memory is turned off on this server.",
+   "body": "Agents cannot save or recall anything, so a keeper tick that says it recorded something did not.",
+   "howTo": "To turn it on, restart the server with",
+   "compose": "On Docker Compose, add",
+   "emptyTitle": "Agent memory is off",
+   "emptyBody": "Nothing can be saved while memory is turned off on this server. Turn it on and restart the server; entries show here by scope once an agent writes one."
+  }
+ },
+ "runCaller": {
+  "keeper": "Keeper {{name}}",
+  "eval": "Eval run",
+  "evalNamed": "Eval run {{name}}",
+  "setVersion": "{{name}} v{{version}}",
+  "shadow": "Shadow trial",
+  "trigger": "Trigger {{name}}",
+  "escalation": "Escalation answer"
+ },
+ "views": {
+  "keeperDetail": {
+   "unreported": "The last tick's run ended without reporting an outcome, so Garrison recorded Not reported. A keeper reports by calling",
+   "unreportedFix": "A model does that when the keeper's objective asks it to. The fake harness does not unless its script calls the tool, so a sample keeper on it shows Not reported after every tick."
+  }
+ },
+ "resources": {
+  "changeRules": {
+   "fields": {
+    "gateEvalSet": "Eval gate",
+    "gateThreshold": "Gate score"
+   },
+   "hints": {
+    "gateEvalSet": "Optional. Holds back {{classes}} changes until the draft passed this eval set; the rule's other classes apply at once. Only a set a person approved can gate.",
+    "gateThreshold": "A score from 0 to 1 the draft's eval run must reach. Empty means 1, every case."
+   },
+   "columns": {
+    "gate": "Eval gate"
+   },
+   "noGate": "None",
+   "noGateOption": "No eval gate",
+   "gateNotApproved": "{{name}} (not approved yet)"
+  }
+ },
+ "changeRules": {
+  "gate": {
+   "text": "{{set}} at {{score}}%"
+  },
+  "errors": {
+   "GateClassRequired": "An eval gate holds back Add worker and Model change only. Add one of those classes, or choose No eval gate.",
+   "GateSetRequired": "A gate score needs an eval set. Choose one, or clear the score.",
+   "EvalSetNotFound": "There is no eval set with that name in this tenant.",
+   "EvalSetNotApproved": "No version of that eval set was approved by a person. Approve it on Evaluations first."
+  },
+  "form": {
+   "errors": {
+    "gateThreshold": "Enter a score from 0 to 1."
+   }
+  }
+ },
+ "explainers": {
+  "freezes": {
+   "p2": "Freeze from an agent, deployment, keeper, or app page, from a unit on its board or in a trail step, or here with Freeze something, which can also freeze a unit or a whole organization. Lifting a freeze accepts runs again; a frozen keeper becomes active with its next wake spread over a short window."
+  },
+  "keepers": {
+   "p1": "A keeper is an agent with a standing job, its mandate. It wakes on a schedule, checks how things stand, acts within what it may do on its own, and reports a short outcome each time with garrison_keeper_complete_tick; a tick that ends without that call shows Not reported. Each wake is a tick, and each tick is one run of the keeper's deployment."
+  }
+ },
+ "tips": {
+  "components": {
+   "filters": {
+    "searchQuestion": "Finds escalations whose question contains this text, ignoring case.",
+    "searchSubject": "Finds messages whose subject contains this text, ignoring case.",
+    "searchTitle": "Finds records whose title contains this text, ignoring case."
+   }
+  },
+  "board": {
+   "attention": {
+    "title": "What waits for the board: open escalations, reports from the last 7 days that are degraded or unhealthy, units with a run that failed or timed out in the last hour, and units at a budget cap.",
+    "openFailedRun": "Open the newest run of this unit that failed or timed out.",
+    "freezeUnit": "Freeze this unit and every unit below it, so no new run starts there until a person lifts the freeze. Asks for confirmation."
+   },
+   "chart": {
+    "needsPerson": "Open escalations, a run that failed or timed out in the last hour, or a budget cap wait for a person in this unit. Health comes only from the unit's reports, so it can read Unknown or Healthy while this waits.",
+    "columns": {
+     "failedRuns": "Runs of the unit's lead and members that failed or timed out in the last hour. Eval, shadow, and playground runs are not counted. Select the number to open the newest."
+    }
+   }
+  },
+  "freezes": {
+   "actions": {
+    "freezeUnit": "Freeze this unit and its subtree: new runs of its lead and members are refused until a person lifts the freeze. Asks for confirmation first."
+   }
+  },
+  "evals": {
+   "canaryDetail": {
+    "progress": {
+     "title": "How far the current step has got. Garrison works it out each time the page refreshes; the maintenance pass acts on it.",
+     "runs": "Candidate runs that finished since the step started, against the step's minimum. Shadow, eval, cancelled, and refused runs are not counted.",
+     "minutes": "Minutes since the step started, against the step's minimum.",
+     "errorRate": "The share of finished runs that failed or timed out. Once the step has its minimum runs, a rate above the limit rolls the release back.",
+     "gate": "The eval run that decides the step's gate, and its score. The step advances only when the score reaches the release's minimum.",
+     "evaluatedUtc": "When this progress was worked out.",
+     "openEvalRun": "Open the eval run that decides this step's gate."
+    }
+   }
+  },
+  "runCaller": {
+   "keeper": "A tick of this keeper started the run ({{caller}}). Select it to open the keeper.",
+   "eval": "A case of this eval run started the run ({{caller}}). Select it to open the eval run.",
+   "shadow": "A shadow trial's judge started the run ({{caller}}). Select it to open the trial.",
+   "trigger": "This trigger fired and started the run ({{caller}}). Select it to find the trigger.",
+   "escalation": "An answer to an escalation woke the agent ({{caller}}). Select it to open the escalation."
+  },
+  "resources": {
+   "changeRules": {
+    "gateEvalSet": "The eval set an executive's draft must pass before this rule covers hiring (Add worker) or a model change. Approve the set on Evaluations first.",
+    "gateThreshold": "The lowest score, from 0 to 1, the draft's eval run must reach on the gate's set. Default 1.",
+    "gate": "The eval set and score a draft must pass before this rule covers its Add worker and Model change changes."
+   }
+  },
+  "enums": {
+   "tickOutcome": {
+    "Unreported": "The tick's run ended without calling garrison_keeper_complete_tick, so it reported no outcome. A model reports when the objective asks it to; the fake harness does not unless its script calls the tool."
    }
   }
  }

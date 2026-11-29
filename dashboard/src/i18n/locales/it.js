@@ -10714,6 +10714,10 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10746,6 +10750,62 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
    "steps": {
     "trail": {
      "body": "Percorso segue la richiesta attraverso ogni agente fino alla risposta. Il percorso di questa esecuzione è aperto qui sotto. Il tour Seguire una richiesta ne spiega le viste."
+ "components": {
+  "filters": {
+   "searchQuestion": "Cerca nelle domande",
+   "searchSubject": "Cerca negli oggetti",
+   "searchTitle": "Cerca nei titoli"
+  },
+  "organizationPicker": {
+   "hint": "Scegli un'organizzazione per aprirla."
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} unità con un'esecuzione non riuscita",
+   "failedRuns_other": "{{count}} unità con un'esecuzione non riuscita",
+   "failedRunsCount_one": "{{count}} esecuzione non riuscita o scaduta nell'ultima ora.",
+   "failedRunsCount_other": "{{count}} esecuzioni non riuscite o scadute nell'ultima ora.",
+   "lastFailedRun": "Apri la più recente"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "Esecuzioni non riuscite (1 h)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "Blocca unità"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "Avanzamento del passo {{step}}",
+    "met": "Raggiunto",
+    "notYet": "Non ancora",
+    "underLimit": "Sotto il limite",
+    "overLimit": "Sopra il limite",
+    "fields": {
+     "runs": "Esecuzioni terminate",
+     "minutes": "Tempo nel passo",
+     "errorRate": "Tasso di errore",
+     "gate": "Requisito di valutazione",
+     "evaluatedUtc": "Controllato"
+    },
+    "runs": "{{finished}} di {{minimum}} esecuzioni terminate",
+    "minutes": "{{elapsed}} di {{minimum}} minuti",
+    "errorRate": "{{rate}}: {{failed}} di {{finished}} esecuzioni non riuscite o scadute (limite {{limit}})",
+    "noRunsYet": "In questo passo non è ancora terminata nessuna esecuzione della candidata (limite {{limit}}).",
+    "gateNotStarted": "Garrison avvia un'esecuzione di valutazione della candidata quando esecuzioni e minuti sono raggiunti.",
+    "evalRun": "Esecuzione di valutazione: {{status}}",
+    "evalScore": "punteggio {{score}}, serve {{minimum}}",
+    "waiting": {
+     "Runs": "In attesa che terminino altre esecuzioni della candidata in questo passo.",
+     "Minutes": "In attesa che passi il tempo minimo del passo.",
+     "EvalRun": "In attesa del requisito di valutazione: un'esecuzione di valutazione della candidata deve essere superata.",
+     "NextSweep": "Niente trattiene questo passo. Il prossimo passaggio di manutenzione lo fa avanzare, promuove la candidata o annulla il rilascio."
     }
    }
   }
@@ -10898,6 +10958,130 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
     "canvas": {
      "body": "Ogni riquadro è un'unità, con responsabile e membri. Una linea continua scende da un'unità a ogni unità che le riporta. Le linee tratteggiate sono collegamenti tra pari, con cui due unità si scrivono direttamente."
     }
+   }
+ "memory": {
+  "off": {
+   "title": "La memoria degli agenti è disattivata su questo server.",
+   "body": "Gli agenti non possono salvare né richiamare nulla, quindi un ciclo di custode che dice di aver registrato qualcosa non l'ha fatto.",
+   "howTo": "Per attivarla, riavvia il server con",
+   "compose": "Con Docker Compose, aggiungi",
+   "emptyTitle": "La memoria degli agenti è disattivata",
+   "emptyBody": "Non si può salvare nulla finché la memoria è disattivata su questo server. Attivala e riavvia il server; le voci compaiono qui per ambito non appena un agente ne scrive una."
+  }
+ },
+ "runCaller": {
+  "keeper": "Custode {{name}}",
+  "eval": "Esecuzione di valutazione",
+  "evalNamed": "Esecuzione di valutazione {{name}}",
+  "setVersion": "{{name}} v{{version}}",
+  "shadow": "Prova in ombra",
+  "trigger": "Attivatore {{name}}",
+  "escalation": "Risposta a un'escalation"
+ },
+ "views": {
+  "keeperDetail": {
+   "unreported": "L'esecuzione dell'ultimo ciclo è terminata senza riportare un esito, quindi Garrison ha registrato Non riportato. Un custode riporta chiamando",
+   "unreportedFix": "Un modello lo fa quando l'obiettivo del custode lo chiede. L'harness di prova non lo fa a meno che il suo script non chiami lo strumento, quindi un custode di esempio su di esso mostra Non riportato dopo ogni ciclo."
+  }
+ },
+ "resources": {
+  "changeRules": {
+   "fields": {
+    "gateEvalSet": "Requisito di valutazione",
+    "gateThreshold": "Punteggio del requisito"
+   },
+   "hints": {
+    "gateEvalSet": "Facoltativo. Trattiene le modifiche di tipo {{classes}} finché la bozza non supera questo set di valutazione; le altre classi della regola si applicano subito. Solo un set approvato da una persona può fare da requisito.",
+    "gateThreshold": "Un punteggio da 0 a 1 che l'esecuzione di valutazione della bozza deve raggiungere. Vuoto significa 1, ogni caso."
+   },
+   "columns": {
+    "gate": "Requisito di valutazione"
+   },
+   "noGate": "Nessuno",
+   "noGateOption": "Nessun requisito di valutazione",
+   "gateNotApproved": "{{name}} (non ancora approvato)"
+  }
+ },
+ "changeRules": {
+  "gate": {
+   "text": "{{set}} al {{score}}%"
+  },
+  "errors": {
+   "GateClassRequired": "Un requisito di valutazione trattiene solo Aggiungi membro e Cambio di modello. Aggiungi una di queste classi o scegli Nessun requisito di valutazione.",
+   "GateSetRequired": "Un punteggio di requisito richiede un set di valutazione. Scegline uno o cancella il punteggio.",
+   "EvalSetNotFound": "In questo tenant non esiste un set di valutazione con questo nome.",
+   "EvalSetNotApproved": "Nessuna versione di questo set di valutazione è stata approvata da una persona. Approvalo prima in Valutazioni."
+  },
+  "form": {
+   "errors": {
+    "gateThreshold": "Inserisci un punteggio da 0 a 1."
+   }
+  }
+ },
+ "explainers": {
+  "freezes": {
+   "p2": "Blocca dalla pagina di un agente, di una distribuzione, di un custode o di un'app, da un'unità nella sua bacheca o in un passo della traccia, oppure qui con Blocca qualcosa, che può bloccare anche un'unità o un'intera organizzazione. Rimuovere un blocco accetta di nuovo le esecuzioni; un custode bloccato torna attivo e il suo prossimo risveglio viene distribuito su una breve finestra."
+  },
+  "keepers": {
+   "p1": "Un custode è un agente con un incarico permanente, il suo mandato. Si sveglia secondo una pianificazione, controlla come stanno le cose, agisce entro ciò che può fare da solo e riporta ogni volta un breve esito con garrison_keeper_complete_tick; un ciclo che termina senza questa chiamata mostra Non riportato. Ogni risveglio è un ciclo, e ogni ciclo è un'esecuzione della distribuzione del custode."
+  }
+ },
+ "tips": {
+  "components": {
+   "filters": {
+    "searchQuestion": "Trova le escalation la cui domanda contiene questo testo, senza distinguere maiuscole e minuscole.",
+    "searchSubject": "Trova i messaggi il cui oggetto contiene questo testo, senza distinguere maiuscole e minuscole.",
+    "searchTitle": "Trova i record il cui titolo contiene questo testo, senza distinguere maiuscole e minuscole."
+   }
+  },
+  "board": {
+   "attention": {
+    "title": "Ciò che attende il consiglio: escalation aperte, report degli ultimi 7 giorni degradati o non sani, unità con un'esecuzione non riuscita o scaduta nell'ultima ora e unità al limite di budget.",
+    "openFailedRun": "Apri l'esecuzione più recente di questa unità non riuscita o scaduta.",
+    "freezeUnit": "Blocca questa unità e tutte quelle sottostanti, così nessuna nuova esecuzione parte finché una persona non rimuove il blocco. Chiede conferma."
+   },
+   "chart": {
+    "needsPerson": "In questa unità escalation aperte, un'esecuzione non riuscita o scaduta nell'ultima ora o un limite di budget attendono una persona. Lo stato deriva solo dai report dell'unità, quindi può indicare Sconosciuta o Sana mentre questo attende.",
+    "columns": {
+     "failedRuns": "Esecuzioni del responsabile e dei membri dell'unità non riuscite o scadute nell'ultima ora. Le esecuzioni di valutazione, in ombra e di prova non contano. Scegli il numero per aprire la più recente."
+    }
+   }
+  },
+  "freezes": {
+   "actions": {
+    "freezeUnit": "Blocca questa unità e il suo sottoalbero: le nuove esecuzioni del responsabile e dei membri vengono rifiutate finché una persona non rimuove il blocco. Chiede prima conferma."
+   }
+  },
+  "evals": {
+   "canaryDetail": {
+    "progress": {
+     "title": "A che punto è il passo corrente. Garrison lo calcola a ogni aggiornamento della pagina; il passaggio di manutenzione agisce di conseguenza.",
+     "runs": "Esecuzioni della candidata terminate dall'inizio del passo, rispetto al minimo del passo. Le esecuzioni in ombra, di valutazione, annullate e rifiutate non contano.",
+     "minutes": "Minuti dall'inizio del passo, rispetto al minimo del passo.",
+     "errorRate": "La quota di esecuzioni terminate non riuscite o scadute. Quando il passo ha le sue esecuzioni minime, un tasso sopra il limite annulla il rilascio.",
+     "gate": "L'esecuzione di valutazione che decide il requisito del passo, e il suo punteggio. Il passo avanza solo quando il punteggio raggiunge il minimo del rilascio.",
+     "evaluatedUtc": "Quando è stato calcolato questo avanzamento.",
+     "openEvalRun": "Apri l'esecuzione di valutazione che decide il requisito di questo passo."
+    }
+   }
+  },
+  "runCaller": {
+   "keeper": "Un ciclo di questo custode ha avviato l'esecuzione ({{caller}}). Selezionalo per aprire il custode.",
+   "eval": "Un caso di questa esecuzione di valutazione ha avviato l'esecuzione ({{caller}}). Selezionalo per aprire l'esecuzione di valutazione.",
+   "shadow": "Il giudice di una prova in ombra ha avviato l'esecuzione ({{caller}}). Selezionalo per aprire la prova.",
+   "trigger": "Questo attivatore è scattato e ha avviato l'esecuzione ({{caller}}). Selezionalo per trovare l'attivatore.",
+   "escalation": "Una risposta a un'escalation ha risvegliato l'agente ({{caller}}). Selezionala per aprire l'escalation."
+  },
+  "resources": {
+   "changeRules": {
+    "gateEvalSet": "Il set di valutazione che la bozza di un dirigente deve superare prima che questa regola copra un'assunzione (Aggiungi membro) o un cambio di modello. Approva prima il set in Valutazioni.",
+    "gateThreshold": "Il punteggio più basso, da 0 a 1, che l'esecuzione di valutazione della bozza deve raggiungere sul set del requisito. Predefinito 1.",
+    "gate": "Il set di valutazione e il punteggio che una bozza deve superare prima che questa regola copra le sue modifiche di tipo Aggiungi membro e Cambio di modello."
+   }
+  },
+  "enums": {
+   "tickOutcome": {
+    "Unreported": "L'esecuzione del ciclo è terminata senza chiamare garrison_keeper_complete_tick, quindi non ha riportato alcun esito. Un modello riporta quando l'obiettivo lo chiede; l'harness di prova non lo fa a meno che il suo script non chiami lo strumento."
    }
   }
  }

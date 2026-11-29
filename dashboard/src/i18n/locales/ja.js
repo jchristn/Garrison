@@ -10667,6 +10667,10 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10699,6 +10703,62 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
    "steps": {
     "trail": {
      "body": "トレイルは、リクエストがすべてのエージェントを通って返答に戻るまでを追います。この実行のトレイルを下に開いています。表示の切り替えはリクエストを追うツアーで説明しています。"
+ "components": {
+  "filters": {
+   "searchQuestion": "質問を検索",
+   "searchSubject": "件名を検索",
+   "searchTitle": "タイトルを検索"
+  },
+  "organizationPicker": {
+   "hint": "開く組織を選んでください。"
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "失敗した実行がある組織単位 {{count}} 個",
+   "failedRuns_other": "失敗した実行がある組織単位 {{count}} 個",
+   "failedRunsCount_one": "直近 1 時間に {{count}} 件の実行が失敗またはタイムアウトしました。",
+   "failedRunsCount_other": "直近 1 時間に {{count}} 件の実行が失敗またはタイムアウトしました。",
+   "lastFailedRun": "最新のものを開く"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "失敗した実行 (1 時間)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "組織単位を凍結"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "ステップ {{step}} の進捗",
+    "met": "達成",
+    "notYet": "未達",
+    "underLimit": "上限未満",
+    "overLimit": "上限超過",
+    "fields": {
+     "runs": "完了した実行",
+     "minutes": "ステップの経過時間",
+     "errorRate": "エラー率",
+     "gate": "評価ゲート",
+     "evaluatedUtc": "確認日時"
+    },
+    "runs": "完了した実行 {{finished}} / {{minimum}}",
+    "minutes": "{{elapsed}} / {{minimum}} 分",
+    "errorRate": "{{rate}}: {{finished}} 件中 {{failed}} 件が失敗またはタイムアウト (上限 {{limit}})",
+    "noRunsYet": "このステップでは候補の実行がまだ 1 件も完了していません (上限 {{limit}})。",
+    "gateNotStarted": "実行数と時間の条件を満たすと、Garrison が候補の評価実行を開始します。",
+    "evalRun": "評価実行: {{status}}",
+    "evalScore": "スコア {{score}}、必要 {{minimum}}",
+    "waiting": {
+     "Runs": "このステップで候補の実行がさらに完了するのを待っています。",
+     "Minutes": "ステップの最短時間が経過するのを待っています。",
+     "EvalRun": "評価ゲートを待っています。候補の評価実行が合格する必要があります。",
+     "NextSweep": "このステップを止めているものはありません。次のメンテナンス処理でステップを進めるか、候補を昇格させるか、リリースをロールバックします。"
     }
    }
   }
@@ -10851,6 +10911,130 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
     "canvas": {
      "body": "各ボックスがユニットで、リーダーとメンバーが表示されます。実線は、ユニットからそのユニットに報告する各ユニットへ下に伸びます。点線はピアラインで、2 つのユニットが直接メッセージをやり取りできます。"
     }
+   }
+ "memory": {
+  "off": {
+   "title": "このサーバーではエージェントメモリーがオフになっています。",
+   "body": "エージェントは何も保存も想起もできません。何かを記録したと言うキーパーのティックも、実際には記録していません。",
+   "howTo": "オンにするには、次の設定でサーバーを再起動してください:",
+   "compose": "Docker Compose では次を追加します:",
+   "emptyTitle": "エージェントメモリーはオフです",
+   "emptyBody": "このサーバーでメモリーがオフの間は何も保存できません。オンにしてサーバーを再起動すると、エージェントが書き込んだエントリーがスコープ別にここに表示されます。"
+  }
+ },
+ "runCaller": {
+  "keeper": "キーパー {{name}}",
+  "eval": "評価実行",
+  "evalNamed": "評価実行 {{name}}",
+  "setVersion": "{{name}} v{{version}}",
+  "shadow": "シャドートライアル",
+  "trigger": "トリガー {{name}}",
+  "escalation": "エスカレーションへの回答"
+ },
+ "views": {
+  "keeperDetail": {
+   "unreported": "前回のティックの実行は結果を報告せずに終了したため、Garrison は未報告として記録しました。キーパーは次のツールを呼んで報告します:",
+   "unreportedFix": "キーパーの目的が求めていれば、モデルはこれを呼びます。フェイクハーネスはスクリプトがこのツールを呼ばない限り呼ばないため、そこで動くサンプルのキーパーは毎回のティックの後に未報告と表示されます。"
+  }
+ },
+ "resources": {
+  "changeRules": {
+   "fields": {
+    "gateEvalSet": "評価ゲート",
+    "gateThreshold": "ゲートのスコア"
+   },
+   "hints": {
+    "gateEvalSet": "任意。ドラフトがこの評価セットに合格するまで {{classes}} の変更を保留します。ルールのほかの種別はすぐに適用されます。ゲートにできるのは人が承認したセットだけです。",
+    "gateThreshold": "ドラフトの評価実行が達成すべき 0 から 1 のスコア。空欄は 1 (すべてのケース) です。"
+   },
+   "columns": {
+    "gate": "評価ゲート"
+   },
+   "noGate": "なし",
+   "noGateOption": "評価ゲートなし",
+   "gateNotApproved": "{{name}} (未承認)"
+  }
+ },
+ "changeRules": {
+  "gate": {
+   "text": "{{set}} でスコア {{score}}%"
+  },
+  "errors": {
+   "GateClassRequired": "評価ゲートが保留するのはワーカーの追加とモデルの変更だけです。どちらかの種別を加えるか、評価ゲートなしを選んでください。",
+   "GateSetRequired": "ゲートのスコアには評価セットが必要です。セットを選ぶか、スコアを消してください。",
+   "EvalSetNotFound": "このテナントにはその名前の評価セットがありません。",
+   "EvalSetNotApproved": "その評価セットには人が承認したバージョンがありません。先に評価で承認してください。"
+  },
+  "form": {
+   "errors": {
+    "gateThreshold": "0 から 1 のスコアを入力してください。"
+   }
+  }
+ },
+ "explainers": {
+  "freezes": {
+   "p2": "エージェント、デプロイメント、キーパー、アプリのページ、ボードやトレイルのステップに表示された組織単位、またはここの「対象を選んで凍結」から凍結します。ここでは組織単位や組織全体も凍結できます。凍結を解除すると実行は再び受け付けられ、凍結されていたキーパーは有効に戻り、次の起動は短い時間幅に分散されます。"
+  },
+  "keepers": {
+   "p1": "キーパーは、常設の職務 を持つエージェントです。スケジュールで起動して状況を確認し、自分の判断で許された範囲で対応し、そのたびに garrison_keeper_complete_tick で短い結果を報告します。この呼び出しなしで終わったティックは未報告と表示されます。起動 1 回が 1 ティックで、1 ティックはキーパーのデプロイメントの 1 回の実行です。"
+  }
+ },
+ "tips": {
+  "components": {
+   "filters": {
+    "searchQuestion": "質問にこのテキストを含むエスカレーションを探します。大文字と小文字は区別しません。",
+    "searchSubject": "件名にこのテキストを含むメッセージを探します。大文字と小文字は区別しません。",
+    "searchTitle": "タイトルにこのテキストを含むレコードを探します。大文字と小文字は区別しません。"
+   }
+  },
+  "board": {
+   "attention": {
+    "title": "ボードの対応を待っているもの: 未解決のエスカレーション、直近 7 日間の低下または異常のレポート、直近 1 時間に実行が失敗またはタイムアウトした組織単位、予算上限に達した組織単位。",
+    "openFailedRun": "この組織単位で失敗またはタイムアウトした最新の実行を開きます。",
+    "freezeUnit": "この組織単位と配下のすべての組織単位を凍結し、人が解除するまで新しい実行を始めないようにします。確認を求めます。"
+   },
+   "chart": {
+    "needsPerson": "この組織単位では、未解決のエスカレーション、直近 1 時間に失敗またはタイムアウトした実行、または予算上限が人の対応を待っています。健全性は組織単位のレポートだけから決まるため、この間も不明や正常と表示されることがあります。",
+    "columns": {
+     "failedRuns": "組織単位のリードとメンバーの実行のうち、直近 1 時間に失敗またはタイムアウトしたもの。評価、シャドー、プレイグラウンドの実行は数えません。数字を選ぶと最新のものが開きます。"
+    }
+   }
+  },
+  "freezes": {
+   "actions": {
+    "freezeUnit": "この組織単位とその配下を凍結します。人が凍結を解除するまで、リードとメンバーの新しい実行は拒否されます。先に確認を求めます。"
+   }
+  },
+  "evals": {
+   "canaryDetail": {
+    "progress": {
+     "title": "現在のステップの進み具合。ページを更新するたびに Garrison が計算し、メンテナンス処理がそれに基づいて動きます。",
+     "runs": "ステップ開始後に完了した候補の実行数と、ステップの最小値。シャドー、評価、キャンセル、拒否された実行は数えません。",
+     "minutes": "ステップ開始からの分数と、ステップの最小値。",
+     "errorRate": "完了した実行のうち失敗またはタイムアウトした割合。ステップが最小実行数に達した後は、上限を超える率でリリースがロールバックされます。",
+     "gate": "ステップのゲートを決める評価実行とそのスコア。スコアがリリースの最小値に達したときだけステップが進みます。",
+     "evaluatedUtc": "この進捗を計算した日時。",
+     "openEvalRun": "このステップのゲートを決める評価実行を開きます。"
+    }
+   }
+  },
+  "runCaller": {
+   "keeper": "このキーパーのティックが実行を開始しました ({{caller}})。選ぶとキーパーが開きます。",
+   "eval": "この評価実行のケースが実行を開始しました ({{caller}})。選ぶと評価実行が開きます。",
+   "shadow": "シャドートライアルの判定が実行を開始しました ({{caller}})。選ぶとトライアルが開きます。",
+   "trigger": "このトリガーが発火して実行を開始しました ({{caller}})。選ぶとトリガーを探せます。",
+   "escalation": "エスカレーションへの回答がエージェントを起動しました ({{caller}})。選ぶとエスカレーションが開きます。"
+  },
+  "resources": {
+   "changeRules": {
+    "gateEvalSet": "このルールが採用 (ワーカーの追加) やモデルの変更を対象にする前に、エグゼクティブのドラフトが合格すべき評価セット。先に評価でセットを承認してください。",
+    "gateThreshold": "ドラフトの評価実行がゲートのセットで達成すべき最低スコア (0 から 1)。既定は 1。",
+    "gate": "このルールがドラフトのワーカーの追加とモデルの変更を対象にする前に、ドラフトが合格すべき評価セットとスコア。"
+   }
+  },
+  "enums": {
+   "tickOutcome": {
+    "Unreported": "ティックの実行は garrison_keeper_complete_tick を呼ばずに終了したため、結果を報告していません。目的が求めればモデルは報告します。フェイクハーネスはスクリプトがこのツールを呼ばない限り報告しません。"
    }
   }
  }

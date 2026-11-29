@@ -221,6 +221,12 @@ namespace Garrison.Sdk.Models
         public string? CreatedByName { get; set; } = null;
 
         /// <summary>
+        /// How far the current step has got: runs, minutes, error rate, and the eval gate. Set on a running release read
+        /// alone (Get); null in lists and on a release that is no longer running. Ignored on create.
+        /// </summary>
+        public CanaryStepProgress? Progress { get; set; } = null;
+
+        /// <summary>
         /// Creation time (UTC).
         /// </summary>
         public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;

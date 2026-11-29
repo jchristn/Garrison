@@ -88,6 +88,7 @@ namespace Garrison.Server.Routes
             info.ExpectedReplicas = _Context.Settings.Cluster.ExpectedReplicas;
             info.TelemetryEnabled = _Context.Telemetry.Active;
             info.RequestHistoryEnabled = _Capture.Enabled();
+            info.AgentMemoryEnabled = _Context.Settings.AgentMemory.Enabled;
             info.RouteCount = _Context.Scopes.All().Count;
             info.RepositoryUrl = Constants.RepositoryUrl;
             info.StartedUtc = _StartedUtc;
@@ -95,6 +96,7 @@ namespace Garrison.Server.Routes
             info.Features.Add("a2a");
             info.Features.Add("request-history");
             if (_Context.Telemetry.Active) info.Features.Add("telemetry");
+            if (_Context.Settings.AgentMemory.Enabled) info.Features.Add("agent-memory");
             info.Observability = _Context.Get<ObservabilityService>().Info();
             await RouteHelpers.JsonAsync(context, 200, info).ConfigureAwait(false);
         }

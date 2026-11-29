@@ -89,6 +89,9 @@ export const messagesConfig = {
   explainer: 'messages',
   autoRefresh: 15,
   search: true,
+  // UXP2-207: the server matches the search against the message's subject.
+  searchPlaceholder: (t) => t('components.filters.searchSubject'),
+  searchTip: (t) => t('tips.components.filters.searchSubject'),
   urlFilters: ['status', 'urgency', 'reason', 'sender', 'recipient', 'agent', 'thread', 'deliveredRunId', 'from', 'to'],
   lookupsEvents: [MESSAGES_CHANGED_EVENT],
   api: {

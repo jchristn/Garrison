@@ -10668,6 +10668,10 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10700,6 +10704,62 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
    "steps": {
     "trail": {
      "body": "轨迹会跟踪请求经过每个智能体，直到回复。此次运行的轨迹已在下方打开。跟踪一个请求教程会介绍它的各种视图。"
+ "components": {
+  "filters": {
+   "searchQuestion": "搜索问题",
+   "searchSubject": "搜索主题",
+   "searchTitle": "搜索标题"
+  },
+  "organizationPicker": {
+   "hint": "选择一个组织将其打开。"
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} 个单元有失败的运行",
+   "failedRuns_other": "{{count}} 个单元有失败的运行",
+   "failedRunsCount_one": "过去一小时内有 {{count}} 次运行失败或超时。",
+   "failedRunsCount_other": "过去一小时内有 {{count}} 次运行失败或超时。",
+   "lastFailedRun": "打开最新的一次"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "失败的运行 (1 小时)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "冻结单元"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "第 {{step}} 步的进度",
+    "met": "已满足",
+    "notYet": "尚未满足",
+    "underLimit": "低于上限",
+    "overLimit": "超过上限",
+    "fields": {
+     "runs": "已完成的运行",
+     "minutes": "本步已用时间",
+     "errorRate": "错误率",
+     "gate": "评估关卡",
+     "evaluatedUtc": "检查时间"
+    },
+    "runs": "已完成 {{finished}} / {{minimum}} 次运行",
+    "minutes": "{{elapsed}} / {{minimum}} 分钟",
+    "errorRate": "{{rate}}：{{finished}} 次运行中有 {{failed}} 次失败或超时 (上限 {{limit}})",
+    "noRunsYet": "本步中候选版本还没有完成任何运行 (上限 {{limit}})。",
+    "gateNotStarted": "运行次数和时间满足后，Garrison 会开始对候选版本进行一次评估运行。",
+    "evalRun": "评估运行：{{status}}",
+    "evalScore": "得分 {{score}}，需要 {{minimum}}",
+    "waiting": {
+     "Runs": "正在等待本步中候选版本完成更多运行。",
+     "Minutes": "正在等待本步的最短时间过去。",
+     "EvalRun": "正在等待评估关卡：候选版本的一次评估运行必须通过。",
+     "NextSweep": "没有什么阻挡这一步。下一次维护过程会推进这一步、提升候选版本，或回滚这次发布。"
     }
    }
   }
@@ -10852,6 +10912,130 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
     "canvas": {
      "body": "每个方框是一个单元，显示负责人和成员。实线从一个单元向下连到每个向它汇报的单元。虚线是同级连线，让两个单元可以直接互发消息。"
     }
+   }
+ "memory": {
+  "off": {
+   "title": "此服务器上的智能体记忆已关闭。",
+   "body": "智能体无法保存或回忆任何内容，所以声称记录了某件事的守护者巡检其实并没有记录。",
+   "howTo": "要开启它，请用以下设置重启服务器：",
+   "compose": "在 Docker Compose 中，添加",
+   "emptyTitle": "智能体记忆已关闭",
+   "emptyBody": "此服务器关闭记忆期间无法保存任何内容。开启记忆并重启服务器后，智能体写入的条目会按范围显示在这里。"
+  }
+ },
+ "runCaller": {
+  "keeper": "守护者 {{name}}",
+  "eval": "评估运行",
+  "evalNamed": "评估运行 {{name}}",
+  "setVersion": "{{name}} v{{version}}",
+  "shadow": "影子试验",
+  "trigger": "触发器 {{name}}",
+  "escalation": "上报的答复"
+ },
+ "views": {
+  "keeperDetail": {
+   "unreported": "上一次巡检的运行结束时没有报告结果，所以 Garrison 记录为未报告。守护者通过调用以下工具来报告：",
+   "unreportedFix": "当守护者的目标要求时，模型会这样做。模拟 harness 只有在其脚本调用这个工具时才会报告，所以在它上面运行的示例守护者每次巡检后都显示未报告。"
+  }
+ },
+ "resources": {
+  "changeRules": {
+   "fields": {
+    "gateEvalSet": "评估关卡",
+    "gateThreshold": "关卡得分"
+   },
+   "hints": {
+    "gateEvalSet": "可选。在草稿通过此评估集之前，暂缓 {{classes}} 类变更；规则中的其他类别立即生效。只有经人批准的评估集才能作为关卡。",
+    "gateThreshold": "草稿的评估运行必须达到的 0 到 1 的得分。留空表示 1，即所有用例。"
+   },
+   "columns": {
+    "gate": "评估关卡"
+   },
+   "noGate": "无",
+   "noGateOption": "无评估关卡",
+   "gateNotApproved": "{{name}} (尚未批准)"
+  }
+ },
+ "changeRules": {
+  "gate": {
+   "text": "{{set}}，得分 {{score}}%"
+  },
+  "errors": {
+   "GateClassRequired": "评估关卡只会暂缓添加成员和模型变更。请加入其中一个类别，或选择无评估关卡。",
+   "GateSetRequired": "关卡得分需要一个评估集。请选择一个，或清空得分。",
+   "EvalSetNotFound": "此租户中没有这个名称的评估集。",
+   "EvalSetNotApproved": "这个评估集没有经人批准的版本。请先在评估中批准它。"
+  },
+  "form": {
+   "errors": {
+    "gateThreshold": "请输入 0 到 1 的得分。"
+   }
+  }
+ },
+ "explainers": {
+  "freezes": {
+   "p2": "可以在智能体、部署、守护者或应用的页面上冻结，可以在看板或轨迹步骤中显示的单元上冻结，也可以在这里使用“选择对象并冻结”，它也能冻结一个单元或整个组织。解除冻结后，运行会重新被接受；被冻结的守护者会重新启用，下一次唤醒会分散在一个短时间窗口内。"
+  },
+  "keepers": {
+   "p1": "守护者是承担长期职责的智能体。它按计划唤醒，查看事情的进展，在自己可以处理的范围内采取行动，并在每次结束时用 garrison_keeper_complete_tick 汇报一个简短的结果；没有这次调用就结束的巡检会显示为未报告。每次唤醒称为一次巡检，每次巡检就是守护者所在部署的一次运行。"
+  }
+ },
+ "tips": {
+  "components": {
+   "filters": {
+    "searchQuestion": "查找问题中包含此文本的上报，不区分大小写。",
+    "searchSubject": "查找主题中包含此文本的消息，不区分大小写。",
+    "searchTitle": "查找标题中包含此文本的记录，不区分大小写。"
+   }
+  },
+  "board": {
+   "attention": {
+    "title": "等待委员会处理的事项：未关闭的上报、过去 7 天内降级或不健康的报告、过去一小时内有运行失败或超时的单元，以及达到预算上限的单元。",
+    "openFailedRun": "打开这个单元最新一次失败或超时的运行。",
+    "freezeUnit": "冻结这个单元及其下所有单元，在有人解除冻结之前，那里不会开始新的运行。会先请求确认。"
+   },
+   "chart": {
+    "needsPerson": "这个单元中有未关闭的上报、过去一小时内失败或超时的运行，或预算上限在等人处理。健康状况只来自单元的报告，所以在等待期间它可能显示为未知或健康。",
+    "columns": {
+     "failedRuns": "单元负责人和成员在过去一小时内失败或超时的运行。不计入评估、影子和试用场运行。选择数字可打开最新的一次。"
+    }
+   }
+  },
+  "freezes": {
+   "actions": {
+    "freezeUnit": "冻结这个单元及其子树：在有人解除冻结之前，其负责人和成员的新运行都会被拒绝。会先请求确认。"
+   }
+  },
+  "evals": {
+   "canaryDetail": {
+    "progress": {
+     "title": "当前这一步的进展。页面每次刷新时 Garrison 都会重新计算；维护过程据此采取行动。",
+     "runs": "本步开始以来候选版本完成的运行，与本步的最小值对比。不计入影子、评估、已取消和被拒绝的运行。",
+     "minutes": "本步开始以来的分钟数，与本步的最小值对比。",
+     "errorRate": "已完成运行中失败或超时的比例。本步达到最少运行次数后，超过上限的错误率会回滚这次发布。",
+     "gate": "决定本步关卡的评估运行及其得分。只有得分达到发布的最低要求时，这一步才会推进。",
+     "evaluatedUtc": "计算这个进度的时间。",
+     "openEvalRun": "打开决定本步关卡的评估运行。"
+    }
+   }
+  },
+  "runCaller": {
+   "keeper": "这个守护者的一次巡检启动了这次运行 ({{caller}})。选择它可打开守护者。",
+   "eval": "这次评估运行的一个用例启动了这次运行 ({{caller}})。选择它可打开评估运行。",
+   "shadow": "影子试验的评判启动了这次运行 ({{caller}})。选择它可打开试验。",
+   "trigger": "这个触发器触发并启动了这次运行 ({{caller}})。选择它可找到触发器。",
+   "escalation": "对一个上报的答复唤醒了智能体 ({{caller}})。选择它可打开上报。"
+  },
+  "resources": {
+   "changeRules": {
+    "gateEvalSet": "在这条规则涵盖招聘 (添加成员) 或模型变更之前，高管的草稿必须通过的评估集。请先在评估中批准该评估集。",
+    "gateThreshold": "草稿的评估运行在关卡评估集上必须达到的最低得分，范围 0 到 1。默认 1。",
+    "gate": "在这条规则涵盖草稿的添加成员和模型变更之前，草稿必须通过的评估集和得分。"
+   }
+  },
+  "enums": {
+   "tickOutcome": {
+    "Unreported": "巡检的运行结束时没有调用 garrison_keeper_complete_tick，所以没有报告结果。目标要求时模型会报告；模拟 harness 只有在其脚本调用这个工具时才会报告。"
    }
   }
  }

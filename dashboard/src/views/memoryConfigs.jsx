@@ -47,6 +47,20 @@ export function openContent(ctx, entry) {
   ctx.setExtraModal(<MemoryContentModal entry={entry} names={ctx.lookups?.names || {}} agents={ctx.lookups?.agents || {}} deleteDenied={denied} onDelete={(shown) => openDelete(ctx, shown)} onClose={close} />);
 }
 
+/**
+ * Agent memory is turned off on this server (UXP2-206): nothing can be saved or recalled, so a keeper tick that says it
+ * recorded something did not. Says how to turn memory on.
+ */
+function MemoryOffBanner({ t }) {
+  return (
+    <div className="warning-banner" role="status" data-testid="memory-off">
+      <span>
+        <strong>{t('memory.off.title')}</strong> {t('memory.off.body')} {t('memory.off.howTo')} <code>GARRISON_AGENT_MEMORY_ENABLE=true</code>, <code>GARRISON_AGENT_MEMORY_ROOT</code>. {t('memory.off.compose')} <code>compose.agent-memory.yaml</code>.
+      </span>
+    </div>
+  );
+}
+
 /** Copy an entry's ID and say whether the browser allowed it. */
 async function copyId(ctx, id) {
   const ok = await copyToClipboard(id);
@@ -89,10 +103,11 @@ export const memoryConfig = {
   ],
   // The scopes (for the list and the scope names), agent names (writer filter and column), and the caller's permissions.
   loadLookups: async ({ apiClient, tenantId, principal }) => {
-    const [scopes, agents, permissions] = await Promise.all([
+    const [scopes, agents, permissions, info] = await Promise.all([
       apiClient.listMemoryScopes(tenantId).catch((e) => ({ error: e })),
       safeList(apiClient.listAgents(tenantId, { pageNumber: 1, pageSize: 1000 })),
-      loadCallerPermissions(apiClient, tenantId, principal)
+      loadCallerPermissions(apiClient, tenantId, principal),
+      apiClient.getServerInfo ? apiClient.getServerInfo().catch(() => null) : Promise.resolve(null)
     ]);
     const failed = !Array.isArray(scopes);
     return {
@@ -100,17 +115,24 @@ export const memoryConfig = {
       scopesError: failed ? scopes?.error || true : null,
       names: failed ? {} : scopeNames(scopes),
       agents: Object.fromEntries(agents.map((a) => [a.id, agentSelectLabel(a)])),
-      permissions
+      permissions,
+      // UXP2-206: a server that sends agentMemoryEnabled false has memory turned off; an older server sends nothing.
+      memoryOff: info?.agentMemoryEnabled === false
     };
   },
+  // With memory off the empty state says so instead of "No memory yet".
+  labels: (lookups) => (lookups?.memoryOff ? { emptyTitle: 'memory.off.emptyTitle', emptyBody: 'memory.off.emptyBody' } : null),
   intro: (ctx) => (
-    <MemoryScopeList
+    <>
+      {ctx.lookups?.memoryOff && <MemoryOffBanner t={ctx.t} />}
+      <MemoryScopeList
       scopes={ctx.lookups?.scopes || (ctx.lookups?.scopesError ? [] : null)}
       error={ctx.lookups?.scopesError || null}
       selected={{ scopeKind: ctx.filters?.scopeKind, scopeId: ctx.filters?.scopeId }}
       onSelect={(kind, id) => ctx.setFilters?.((prev) => ({ ...prev, scopeKind: kind, scopeId: id }))}
       onRetry={ctx.reloadLookups}
-    />
+      />
+    </>
   ),
   canDuplicate: false,
   bulkDelete: false,

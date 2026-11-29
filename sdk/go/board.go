@@ -64,7 +64,13 @@ type BoardUnitHealth struct {
 	OpenEscalations int     `json:"openEscalations"`
 	Frozen          bool    `json:"frozen"`
 	OverBudget      bool    `json:"overBudget"`
-	// NeedsAttention is true when the unit has open escalations or a spent budget, whatever its report says.
+	// FailedRuns counts the unit's runs that failed or timed out in the last hour (eval, shadow, and playground runs
+	// left out); LastFailedRunID and LastFailedRunUTC name the newest.
+	FailedRuns       int     `json:"failedRuns"`
+	LastFailedRunID  *string `json:"lastFailedRunId"`
+	LastFailedRunUTC *string `json:"lastFailedRunUtc"`
+	// NeedsAttention is true when the unit has open escalations, a recent failed run, or a spent budget, whatever its
+	// report says.
 	NeedsAttention bool `json:"needsAttention"`
 }
 

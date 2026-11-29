@@ -1200,6 +1200,7 @@ EVAL_RUN_TARGETS = ("AgentRevision", "Deployment")
 EVAL_RUN_INPUT_MODES = ("Cases", "RecentInputs")
 SHADOW_TRIAL_STATUSES = ("Running", "Completed", "Stopped", "Failed")
 CANARY_STATUSES = ("Running", "Promoted", "RolledBack", "Aborted")
+CANARY_WAITS = ("Runs", "Minutes", "EvalRun", "NextSweep")
 EVALUATION_RESOURCE_TYPES = ("EvalSet", "EvalRun", "ShadowTrial", "CanaryRelease")
 NOTIFICATION_DELIVERY_STATUSES = ("Pending", "Delivering", "Succeeded", "Failed")
 WEBHOOK_SIGNATURE_HEADER = "X-Garrison-Signature"
@@ -1736,8 +1737,9 @@ class BoardCeo(TypedDict, total=False):
 class BoardUnitHealth(TypedDict, total=False):
     """Board["unitHealth"] item, one per chart unit. health is one of REPORT_HEALTHS (Unknown when the unit has no
     report); frozen is True when an active freeze covers the unit or organization; overBudget is True when a spend row
-    for the unit has reached its budget; needsAttention is True when openEscalations is above 0 or overBudget is True,
-    whatever the report says."""
+    for the unit has reached its budget; failedRuns counts the unit's runs that failed or timed out in the last hour
+    (lastFailedRunId is the newest); needsAttention is True when openEscalations or failedRuns is above 0 or overBudget
+    is True, whatever the report says."""
     unitId: str
     unitName: str
     health: str
@@ -1746,6 +1748,9 @@ class BoardUnitHealth(TypedDict, total=False):
     openEscalations: int
     frozen: bool
     overBudget: bool
+    failedRuns: int
+    lastFailedRunId: Optional[str]
+    lastFailedRunUtc: Optional[str]
     needsAttention: bool
 
 
@@ -2122,6 +2127,29 @@ class CanaryReleaseStep(TypedDict, total=False):
     minimumMinutes: int
 
 
+class CanaryStepProgress(TypedDict, total=False):
+    """How far the current step of a running canary release has got, worked out when one release is read (never
+    stored). stepNumber counts from 1; finishedRuns and failedRuns count the candidate's real traffic since the step
+    started; errorRatePercent is None before any run finished; evalRunId, evalRunStatus, and evalScore describe the eval
+    run that decides the gate. waitingFor is one of CANARY_WAITS; summary is one sentence from the server."""
+    stepNumber: int
+    stepStartedUtc: str
+    evaluatedUtc: str
+    finishedRuns: int
+    failedRuns: int
+    minimumRuns: int
+    elapsedMinutes: float
+    minimumMinutes: int
+    errorRatePercent: Optional[float]
+    maxErrorRatePercent: float
+    evalGated: bool
+    evalRunId: Optional[str]
+    evalRunStatus: Optional[str]
+    evalScore: Optional[float]
+    waitingFor: str
+    summary: str
+
+
 class CanaryRelease(TypedDict, total=False):
     """A canary release that moves an agent's traffic from the baseline deployment to the candidate in steps, rolling
     back when the candidate's error rate passes maxErrorRatePercent (0 to 100, default 5) or its latest eval score on
@@ -2146,6 +2174,7 @@ class CanaryRelease(TypedDict, total=False):
     createdByType: str
     createdById: Optional[str]
     createdByName: Optional[str]
+    progress: Optional[CanaryStepProgress]
     warnings: Optional[List[FieldWarning]]
     createdUtc: str
     completedUtc: Optional[str]

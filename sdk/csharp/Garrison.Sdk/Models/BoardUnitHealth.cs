@@ -49,7 +49,24 @@ namespace Garrison.Sdk.Models
         public bool OverBudget { get; set; } = false;
 
         /// <summary>
-        /// True when the unit has open escalations or a spent budget, whatever its report says. The server derives it.
+        /// Runs of the unit's lead and members that failed or timed out in the last hour (the server's failed run window).
+        /// Eval, shadow, and playground runs are not counted.
+        /// </summary>
+        public int FailedRuns { get; set; } = 0;
+
+        /// <summary>
+        /// The newest of those runs, or null when FailedRuns is 0.
+        /// </summary>
+        public string? LastFailedRunId { get; set; } = null;
+
+        /// <summary>
+        /// When the newest of those runs ended (UTC), or null.
+        /// </summary>
+        public DateTime? LastFailedRunUtc { get; set; } = null;
+
+        /// <summary>
+        /// True when the unit has open escalations, a run that failed or timed out in the last hour, or a spent budget,
+        /// whatever its report says. The server derives it.
         /// </summary>
         public bool NeedsAttention { get; set; } = false;
     }

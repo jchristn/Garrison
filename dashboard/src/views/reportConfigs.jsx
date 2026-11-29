@@ -57,6 +57,9 @@ export const reportsConfig = {
   explainer: 'reports',
   autoRefresh: 30,
   search: true,
+  // UXP2-207: the server matches the search against the report's title.
+  searchPlaceholder: (t) => t('components.filters.searchTitle'),
+  searchTip: (t) => t('tips.components.filters.searchTitle'),
   urlFilters: ['author', 'kind', 'health', 'app', 'from', 'to', 'runId', 'unit'],
   lookupsEvents: [REPORTS_CHANGED_EVENT],
   api: {

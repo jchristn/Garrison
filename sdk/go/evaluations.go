@@ -72,6 +72,38 @@ const (
 	CanaryStatusAborted    = "Aborted"
 )
 
+// What the current step of a running canary release waits for (CanaryStepProgress.WaitingFor), in the order the step
+// checks them. NextSweep means nothing holds it: the next maintenance pass advances, promotes, or rolls back.
+const (
+	CanaryWaitRuns      = "Runs"
+	CanaryWaitMinutes   = "Minutes"
+	CanaryWaitEvalRun   = "EvalRun"
+	CanaryWaitNextSweep = "NextSweep"
+)
+
+// CanaryStepProgress is how far the current step of a running canary release has got, worked out when one release is
+// read (never stored). StepNumber counts from 1; FinishedRuns and FailedRuns count the candidate's real traffic since
+// the step started; ErrorRatePercent is nil before any run finished; EvalRunID, EvalRunStatus, and EvalScore describe
+// the eval run that decides the gate. WaitingFor is a CanaryWait constant; Summary is one sentence from the server.
+type CanaryStepProgress struct {
+	StepNumber          int      `json:"stepNumber"`
+	StepStartedUTC      string   `json:"stepStartedUtc"`
+	EvaluatedUTC        string   `json:"evaluatedUtc"`
+	FinishedRuns        int64    `json:"finishedRuns"`
+	FailedRuns          int64    `json:"failedRuns"`
+	MinimumRuns         int      `json:"minimumRuns"`
+	ElapsedMinutes      float64  `json:"elapsedMinutes"`
+	MinimumMinutes      int      `json:"minimumMinutes"`
+	ErrorRatePercent    *float64 `json:"errorRatePercent"`
+	MaxErrorRatePercent float64  `json:"maxErrorRatePercent"`
+	EvalGated           bool     `json:"evalGated"`
+	EvalRunID           *string  `json:"evalRunId"`
+	EvalRunStatus       *string  `json:"evalRunStatus"`
+	EvalScore           *float64 `json:"evalScore"`
+	WaitingFor          string   `json:"waitingFor"`
+	Summary             string   `json:"summary"`
+}
+
 // Resource type names of the evaluation resources in permissions and the operation scope map.
 const (
 	ResourceTypeEvalSet       = "EvalSet"
@@ -344,10 +376,12 @@ type CanaryRelease struct {
 	CreatedByType          string              `json:"createdByType,omitempty"`
 	CreatedByID            *string             `json:"createdById,omitempty"`
 	CreatedByName          *string             `json:"createdByName,omitempty"`
-	Warnings               []FieldWarning      `json:"warnings,omitempty"`
-	CreatedUTC             string              `json:"createdUtc,omitempty"`
-	CompletedUTC           *string             `json:"completedUtc,omitempty"`
-	LastUpdateUTC          string              `json:"lastUpdateUtc,omitempty"`
+	// Progress is set on a running release read alone (Get); nil in lists and once it stops running.
+	Progress      *CanaryStepProgress `json:"progress,omitempty"`
+	Warnings      []FieldWarning      `json:"warnings,omitempty"`
+	CreatedUTC    string              `json:"createdUtc,omitempty"`
+	CompletedUTC  *string             `json:"completedUtc,omitempty"`
+	LastUpdateUTC string              `json:"lastUpdateUtc,omitempty"`
 }
 
 // CanaryReleaseFilter filters CanaryReleases.List; empty fields are not sent. Status is a CanaryStatus constant.

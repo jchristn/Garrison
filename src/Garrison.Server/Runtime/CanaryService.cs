@@ -162,6 +162,86 @@ namespace Garrison.Server.Runtime
         }
 
         /// <summary>
+        /// Read a release of the tenant with the progress of its current step (UXP2-205) when it is running: the
+        /// candidate's finished and failed runs since the step started, the minutes, the error rate, and the eval gate's
+        /// state. Reading never starts an eval run or changes the release; the maintenance pass does that.
+        /// </summary>
+        /// <param name="tenantId">Tenant identifier.</param>
+        /// <param name="id">Release identifier.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Release, with <see cref="CanaryRelease.Progress"/> set while it is running.</returns>
+        /// <exception cref="NotFoundException">Thrown when the tenant has no such release (another tenant's included).</exception>
+        public async Task<CanaryRelease> ReadWithProgressAsync(string tenantId, string? id, CancellationToken token = default)
+        {
+            CanaryRelease release = await ReadAsync(tenantId, id, token).ConfigureAwait(false);
+            release.Progress = await ProgressAsync(release, token).ConfigureAwait(false);
+            return release;
+        }
+
+        /// <summary>
+        /// Work out how far a running release's current step has got, without acting on it (UXP2-205).
+        /// </summary>
+        /// <param name="release">Release with its steps.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Progress, or null when the release is not running or has no step at its current index.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when release is null.</exception>
+        public async Task<CanaryStepProgress?> ProgressAsync(CanaryRelease release, CancellationToken token = default)
+        {
+            if (release == null) throw new ArgumentNullException(nameof(release));
+            if (release.Status != CanaryStatusEnum.Running || release.CurrentStepIndex < 0 || release.CurrentStepIndex >= release.Steps.Count) return null;
+            DateTime now = _Clock.GetUtcNow().UtcDateTime;
+            DateTime from = release.StepStartedUtc ?? release.CreatedUtc;
+            CanaryReleaseStep step = release.Steps[release.CurrentStepIndex];
+            CanaryWindowCount window = await CountWindowAsync(release, from, token).ConfigureAwait(false);
+
+            CanaryStepProgress progress = new CanaryStepProgress();
+            progress.StepNumber = release.CurrentStepIndex + 1;
+            progress.StepStartedUtc = from;
+            progress.EvaluatedUtc = now;
+            progress.FinishedRuns = window.Finished;
+            progress.FailedRuns = Math.Min(window.Failed, window.Finished);
+            progress.MinimumRuns = step.MinimumRuns;
+            progress.ElapsedMinutes = (now - from).TotalMinutes;
+            progress.MinimumMinutes = step.MinimumMinutes;
+            progress.ErrorRatePercent = window.Finished > 0 ? Math.Round(progress.FailedRuns * 100.0 / window.Finished, 2) : null;
+            progress.MaxErrorRatePercent = release.MaxErrorRatePercent;
+            progress.EvalGated = release.MinEvalScore.HasValue && !String.IsNullOrEmpty(release.EvalSetId);
+
+            double? score = null;
+            if (progress.EvalGated)
+            {
+                List<EvalRun> live = (await StepEvalRunsAsync(release, from, token).ConfigureAwait(false)).Where(r => r.Status != EvalRunStatusEnum.Cancelled).ToList();
+                EvalRun? deciding = live.Where(r => r.Status == EvalRunStatusEnum.Completed && r.Score.HasValue).OrderByDescending(r => r.CompletedUtc ?? r.CreatedUtc).FirstOrDefault()
+                    ?? live.Where(r => r.Status == EvalRunStatusEnum.Pending || r.Status == EvalRunStatusEnum.Running).OrderBy(r => r.CreatedUtc).ThenBy(r => r.Id, StringComparer.Ordinal).FirstOrDefault()
+                    ?? live.OrderByDescending(r => r.CreatedUtc).FirstOrDefault();
+                if (deciding != null)
+                {
+                    progress.EvalRunId = deciding.Id;
+                    progress.EvalRunStatus = deciding.Status;
+                    progress.EvalScore = deciding.Status == EvalRunStatusEnum.Completed ? deciding.Score : null;
+                    score = progress.EvalScore;
+                }
+            }
+
+            CanaryStepDecision decision = CanaryStepEvaluator.Evaluate(release, window.Finished, window.Failed, score, now);
+            bool runsMet = window.Finished >= step.MinimumRuns;
+            bool minutesMet = progress.ElapsedMinutes >= step.MinimumMinutes;
+            if (decision.Decision != CanaryDecisionEnum.Wait) progress.WaitingFor = CanaryWaitEnum.NextSweep;
+            else if (!runsMet) progress.WaitingFor = CanaryWaitEnum.Runs;
+            else if (!minutesMet) progress.WaitingFor = CanaryWaitEnum.Minutes;
+            else progress.WaitingFor = CanaryWaitEnum.EvalRun;
+            if (decision.Decision == CanaryDecisionEnum.Wait && progress.EvalGated && runsMet && minutesMet && progress.EvalRunStatus.HasValue && progress.EvalRunStatus != EvalRunStatusEnum.Pending && progress.EvalRunStatus != EvalRunStatusEnum.Running)
+            {
+                // Every eval run of the step ended without a score: the next pass rolls the release back.
+                progress.WaitingFor = CanaryWaitEnum.NextSweep;
+                progress.Summary = "On the next maintenance pass: eval run " + progress.EvalRunId + " of the candidate ended " + progress.EvalRunStatus + " without a score, so the eval gate cannot pass and the release rolls back.";
+                return progress;
+            }
+            progress.Summary = decision.Decision == CanaryDecisionEnum.Wait ? decision.Reason : "On the next maintenance pass: " + decision.Reason;
+            return progress;
+        }
+
+        /// <summary>
         /// Start a release: record both deployments' weights and apply step one's. Only people start releases, and the
         /// caller must be allowed to update both deployments, since the release changes their weights.
         /// </summary>

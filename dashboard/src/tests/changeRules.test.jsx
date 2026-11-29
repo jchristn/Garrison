@@ -22,6 +22,7 @@ import {
   changeRuleFormErrors,
   changeRuleFormToBody,
   changeRuleToForm,
+  gateText,
   limitText,
   proposalDecision,
   ruleStatus,
@@ -120,6 +121,25 @@ describe('change rule helpers', () => {
       ]
     });
     expect(changeRuleFormErrors(form, t)).toEqual({});
+  });
+
+  it('UXP2-104 carries the eval gate through the form and checks it', () => {
+    const gated = changeRuleToForm({ ...changeRule(1), classes: [{ class: 'AddWorker' }], limits: [], gateEvalSet: 'dependency-triage', gateThreshold: 0.9 });
+    expect(gated).toMatchObject({ gateEvalSet: 'dependency-triage', gateThreshold: 0.9 });
+    expect(changeRuleFormToBody(gated)).toMatchObject({ gateEvalSet: 'dependency-triage', gateThreshold: 0.9, classes: [{ class: 'AddWorker' }] });
+    // An empty score means 1; no set leaves both fields out, which removes a gate on update.
+    expect(changeRuleFormToBody({ ...gated, gateThreshold: null }).gateThreshold).toBe(1);
+    const ungated = changeRuleFormToBody({ ...gated, gateEvalSet: '', gateThreshold: 0.5 });
+    expect('gateEvalSet' in ungated || 'gateThreshold' in ungated).toBe(false);
+    expect(changeRuleFormErrors(gated, t)).toEqual({});
+    // A gate holds back AddWorker and ModelChange only, and its score is 0 to 1.
+    expect(changeRuleFormErrors({ ...gated, classes: ['WakeTuning'] }, t).gateEvalSet).toBe(t('changeRules.errors.GateClassRequired'));
+    expect(changeRuleFormErrors({ ...gated, gateThreshold: 1.5 }, t).gateThreshold).toBe(t('changeRules.form.errors.gateThreshold'));
+    expect(CHANGE_RULE_ERROR_CODES).toEqual(expect.arrayContaining(['GateClassRequired', 'GateSetRequired', 'EvalSetNotFound', 'EvalSetNotApproved']));
+    expect(gateText(t, { gateEvalSet: 'dependency-triage', gateThreshold: 0.9 }, 'en')).toBe('dependency-triage at 90%');
+    // The form offers the gate fields.
+    const names = changeRulesConfig.fields(gated, { t, options: { evalSets: [{ name: 'dependency-triage', approved: true }, { name: 'draft-set', approved: false }] }, mode: 'create' }).map((f) => f.name);
+    expect(names).toEqual(expect.arrayContaining(['gateEvalSet', 'gateThreshold']));
   });
 
   it('checks a rule like the server does', () => {

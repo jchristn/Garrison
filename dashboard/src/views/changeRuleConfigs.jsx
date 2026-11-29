@@ -13,7 +13,7 @@ import { enumLabel } from '../utils/enums';
 import { resourceTip, optionalText } from '../utils/tips';
 import { treeOrder } from '../utils/organizations';
 import { deniedReasonFor, permissionsLookup } from '../utils/permissions';
-import { blankChangeRule, blankLimit, changeRuleFieldError, changeRuleFormErrors, changeRuleFormToBody, changeRuleToForm, limitLabel, limitNamesFor, limitText, ruleStatus } from '../utils/changeRules';
+import { GATED_CHANGE_CLASSES, blankChangeRule, blankLimit, changeRuleFieldError, changeRuleFormErrors, changeRuleFormToBody, changeRuleToForm, gateText, limitLabel, limitNamesFor, limitText, ruleStatus } from '../utils/changeRules';
 
 const ID = 'changeRules';
 
@@ -38,6 +38,28 @@ const classNames = (t, r) => (r.classes || []).map((c) => enumLabel(t, 'changeCl
 async function copyId(ctx, id) {
   const ok = await copyToClipboard(id);
   ctx.addToast?.({ type: ok ? 'success' : 'error', message: ctx.t(ok ? 'changeRules.toasts.copied' : 'tips.copy.failed') });
+}
+
+/**
+ * Eval set names for the gate picker (UXP2-104), one per name: { name, approved }. A set gates only once a person
+ * approved a version of it (EvalSetNotApproved otherwise), so approved sets come first.
+ */
+function gateSetOptions(versions) {
+  const byName = new Map();
+  for (const v of versions || []) {
+    if (!v?.name) continue;
+    const approved = v.state === 'Approved' && !!v.approvedById;
+    const seen = byName.get(v.name);
+    byName.set(v.name, { name: v.name, approved: !!seen?.approved || approved });
+  }
+  return [...byName.values()].sort((a, b) => Number(b.approved) - Number(a.approved) || a.name.localeCompare(b.name));
+}
+
+/** Options of the gate picker: approved sets by name, sets with no approved version marked, and a stored gate kept. */
+function gateSelectOptions(t, sets, current) {
+  const list = (sets || []).map((s) => ({ value: s.name, label: s.approved ? s.name : t(`resources.${ID}.gateNotApproved`, { name: s.name }) }));
+  if (current && !list.some((o) => o.value === current)) list.push({ value: current, label: current });
+  return list;
 }
 
 /** The units of the organization a form picked, root first, indented under their parents. */
@@ -82,11 +104,14 @@ export const changeRulesConfig = {
   },
   // UT-03: Add rule, Edit, Duplicate, and Delete stay disabled with the reason for callers without the permission.
   deniedReason: deniedReasonFor('ChangeRule'),
-  // Organizations with their units, for the organization and unit pickers.
+  // Organizations with their units, for the organization and unit pickers, and the eval sets a gate can name (UXP2-104).
   loadOptions: async ({ apiClient, tenantId }) => {
-    const organizations = await safeList(apiClient.listOrganizations(tenantId, { pageNumber: 1, pageSize: 1000 }));
+    const [organizations, evalSets] = await Promise.all([
+      safeList(apiClient.listOrganizations(tenantId, { pageNumber: 1, pageSize: 1000 })),
+      apiClient.listEvalSets ? safeList(apiClient.listEvalSets(tenantId, { pageNumber: 1, pageSize: 1000 })) : Promise.resolve([])
+    ]);
     const full = await Promise.all(organizations.slice(0, 200).map((o) => apiClient.getOrganization(tenantId, o.id).catch(() => ({ ...o, units: [] }))));
-    return { organizations: full };
+    return { organizations: full, evalSets: gateSetOptions(evalSets) };
   },
   canDuplicate: true,
   bulkDelete: false,
@@ -129,6 +154,7 @@ export const changeRulesConfig = {
           ),
         { csv: (r) => (r.limits || []).map((l) => limitText(t, l, lng)).join('; ') }
       ),
+      col(t, 'gate', (r) => (r.gateEvalSet ? gateText(t, r, lng) : <span className="text-muted">{t(`resources.${ID}.noGate`)}</span>), { csv: (r) => gateText(t, r, lng) }),
       col(t, 'expiresUtc', (r) => (r.expiresUtc ? when(r.expiresUtc, lng) : <span className="text-muted">{t(`resources.${ID}.noExpiry`)}</span>), { cellClass: 'nowrap', csv: (r) => r.expiresUtc || '' }),
       col(t, 'createdByName', (r) => r.createdByName || '-', { defaultHidden: true, csv: (r) => r.createdByName || '' }),
       col(t, 'description', (r) => (r.description ? <span {...tip(r.description)}>{truncate(r.description, 80)}</span> : '-'), { defaultHidden: true, csv: (r) => r.description || '' }),
@@ -162,6 +188,13 @@ export const changeRulesConfig = {
         // A new class keeps the limit name only when that class accepts it.
         rowAdjust: (next, previous) => (previous && next.class !== previous.class && !limitNamesFor(next.class).includes(next.name) ? { ...next, name: 'count' } : next)
       }),
+      // UXP2-104: the eval gate that holds back hiring and model changes until the draft passed an approved eval set.
+      field(t, 'gateEvalSet', 'select', {
+        options: gateSelectOptions(t, options?.evalSets, d?.gateEvalSet),
+        noneLabel: t(`resources.${ID}.noGateOption`),
+        hintValues: { classes: GATED_CHANGE_CLASSES.map((c) => enumLabel(t, 'changeClass', c)).join(', ') }
+      }),
+      field(t, 'gateThreshold', 'number', { min: 0, max: 1, step: 0.05, placeholder: '1', readOnly: !d?.gateEvalSet }),
       field(t, 'active', 'checkbox'),
       field(t, 'expiresUtc', 'datetime', { futureOnly: true })
     ];

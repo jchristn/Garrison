@@ -17,7 +17,7 @@ import { PAGE_VIEWS, DETAIL_VIEWS } from '../views/hubs/hubPanels';
 import { findPage, pathFor } from '../config/navConfig';
 import { ENUMS } from '../utils/constants';
 import ApiClient from '../utils/api';
-import { BOARD_ERROR_CODES, attentionCount, capHits, ceoUnavailable, directionBody, directionErrors, groupEscalations, healthMap, messageBody, organizationFreeze, proposalPending, spendByUnit, unitAttention } from '../utils/board';
+import { BOARD_ERROR_CODES, attentionCount, capHits, ceoUnavailable, directionBody, directionErrors, failedRunUnits, groupEscalations, healthMap, messageBody, organizationFreeze, proposalPending, spendByUnit, unitAttention } from '../utils/board';
 import { board, boardConversations, orgProposal, organization } from '../../tests/e2e/mocks.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -304,6 +304,11 @@ describe('BoardView', () => {
     // The server's needsAttention wins when it is sent; without it the dashboard works it out.
     expect(unitAttention({ openEscalations: 0, overBudget: false, needsAttention: true }).needs).toBe(true);
     expect(unitAttention({ openEscalations: 2, needsAttention: false }).needs).toBe(false);
+    // UXP2-115: a run that failed or timed out in the last hour needs a person too.
+    expect(unitAttention({ openEscalations: 0, overBudget: false, failedRuns: 1 })).toMatchObject({ failed: 1, needs: true });
+    const failing = { unitHealth: [{ unitId: 'u1', failedRuns: 0 }, { unitId: 'u2', failedRuns: 2, lastFailedRunId: 'run_x' }], escalations: [], unhealthyReports: [] };
+    expect(failedRunUnits(failing).map((h) => h.unitId)).toEqual(['u2']);
+    expect(attentionCount(failing)).toBe(1);
     expect(t('board.attention.reports', { count: 3 })).toBe('3 degraded or unhealthy reports');
     const groups = groupEscalations([
       { id: 'e1', agentId: 'a1', question: 'Is the probe down?', createdUtc: '2026-11-28T01:00:00Z' },

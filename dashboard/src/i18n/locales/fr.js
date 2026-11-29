@@ -10714,6 +10714,10 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
 // the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
 // keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
 // (UXP2-213).
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
 (function mergeCatalog(target, source) {
   for (const [key, value] of Object.entries(source)) {
     if (value && typeof value === 'object') {
@@ -10746,6 +10750,62 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
    "steps": {
     "trail": {
      "body": "Parcours suit la requête à travers chaque agent jusqu'à la réponse. Le parcours de cette exécution est ouvert ci-dessous. La visite Suivre une requête présente ses vues."
+ "components": {
+  "filters": {
+   "searchQuestion": "Rechercher dans les questions",
+   "searchSubject": "Rechercher dans les objets",
+   "searchTitle": "Rechercher dans les titres"
+  },
+  "organizationPicker": {
+   "hint": "Choisissez une organisation pour l'ouvrir."
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} unité avec une exécution en échec",
+   "failedRuns_other": "{{count}} unités avec une exécution en échec",
+   "failedRunsCount_one": "{{count}} exécution a échoué ou expiré dans la dernière heure.",
+   "failedRunsCount_other": "{{count}} exécutions ont échoué ou expiré dans la dernière heure.",
+   "lastFailedRun": "Ouvrir la plus récente"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "Exécutions en échec (1 h)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "Geler l'unité"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "Avancement de l'étape {{step}}",
+    "met": "Atteint",
+    "notYet": "Pas encore",
+    "underLimit": "Sous la limite",
+    "overLimit": "Au-dessus de la limite",
+    "fields": {
+     "runs": "Exécutions terminées",
+     "minutes": "Temps dans l'étape",
+     "errorRate": "Taux d'erreur",
+     "gate": "Condition d'évaluation",
+     "evaluatedUtc": "Vérifié"
+    },
+    "runs": "{{finished}} exécutions terminées sur {{minimum}}",
+    "minutes": "{{elapsed}} minutes sur {{minimum}}",
+    "errorRate": "{{rate}} : {{failed}} exécutions sur {{finished}} ont échoué ou expiré (limite {{limit}})",
+    "noRunsYet": "Aucune exécution du candidat ne s'est encore terminée dans cette étape (limite {{limit}}).",
+    "gateNotStarted": "Garrison lance une exécution d'évaluation du candidat dès que les exécutions et les minutes sont atteintes.",
+    "evalRun": "Exécution d'évaluation : {{status}}",
+    "evalScore": "score {{score}}, il faut {{minimum}}",
+    "waiting": {
+     "Runs": "En attente que d'autres exécutions du candidat se terminent dans cette étape.",
+     "Minutes": "En attente de la durée minimale de l'étape.",
+     "EvalRun": "En attente de la condition d'évaluation : une exécution d'évaluation du candidat doit réussir.",
+     "NextSweep": "Rien ne retient cette étape. Le prochain passage de maintenance la fait avancer, promeut le candidat ou annule le déploiement progressif."
     }
    }
   }
@@ -10898,6 +10958,130 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
     "canvas": {
      "body": "Chaque case est une unité, avec son responsable et ses membres. Un trait plein descend d'une unité vers chaque unité qui lui rend compte. Les traits pointillés sont des liens entre pairs, qui permettent à deux unités de s'écrire directement."
     }
+   }
+ "memory": {
+  "off": {
+   "title": "La mémoire des agents est désactivée sur ce serveur.",
+   "body": "Les agents ne peuvent rien enregistrer ni retrouver : un cycle de gardien qui dit avoir noté quelque chose ne l'a pas fait.",
+   "howTo": "Pour l'activer, redémarrez le serveur avec",
+   "compose": "Avec Docker Compose, ajoutez",
+   "emptyTitle": "La mémoire des agents est désactivée",
+   "emptyBody": "Rien ne peut être enregistré tant que la mémoire est désactivée sur ce serveur. Activez-la et redémarrez le serveur ; les entrées apparaissent ici par portée dès qu'un agent en écrit une."
+  }
+ },
+ "runCaller": {
+  "keeper": "Gardien {{name}}",
+  "eval": "Exécution d'évaluation",
+  "evalNamed": "Exécution d'évaluation {{name}}",
+  "setVersion": "{{name}} v{{version}}",
+  "shadow": "Essai fantôme",
+  "trigger": "Déclencheur {{name}}",
+  "escalation": "Réponse à une escalade"
+ },
+ "views": {
+  "keeperDetail": {
+   "unreported": "L'exécution du dernier cycle s'est terminée sans rapporter de résultat, Garrison a donc enregistré Non rapporté. Un gardien rapporte en appelant",
+   "unreportedFix": "Un modèle le fait quand l'objectif du gardien le demande. Le harness factice ne le fait que si son script appelle l'outil ; un gardien d'exemple sur ce harness affiche donc Non rapporté après chaque cycle."
+  }
+ },
+ "resources": {
+  "changeRules": {
+   "fields": {
+    "gateEvalSet": "Condition d'évaluation",
+    "gateThreshold": "Score de la condition"
+   },
+   "hints": {
+    "gateEvalSet": "Facultatif. Retient les changements de type {{classes}} jusqu'à ce que le brouillon réussisse ce jeu d'évaluation ; les autres classes de la règle s'appliquent tout de suite. Seul un jeu approuvé par une personne peut servir de condition.",
+    "gateThreshold": "Un score de 0 à 1 que l'exécution d'évaluation du brouillon doit atteindre. Vide signifie 1, chaque cas."
+   },
+   "columns": {
+    "gate": "Condition d'évaluation"
+   },
+   "noGate": "Aucune",
+   "noGateOption": "Aucune condition d'évaluation",
+   "gateNotApproved": "{{name}} (pas encore approuvé)"
+  }
+ },
+ "changeRules": {
+  "gate": {
+   "text": "{{set}} à {{score}} %"
+  },
+  "errors": {
+   "GateClassRequired": "Une condition d'évaluation ne retient que Ajout d'un membre et Changement de modèle. Ajoutez l'une de ces classes ou choisissez Aucune condition d'évaluation.",
+   "GateSetRequired": "Un score de condition a besoin d'un jeu d'évaluation. Choisissez-en un ou effacez le score.",
+   "EvalSetNotFound": "Aucun jeu d'évaluation de ce nom n'existe dans ce locataire.",
+   "EvalSetNotApproved": "Aucune version de ce jeu d'évaluation n'a été approuvée par une personne. Approuvez-le d'abord dans Évaluations."
+  },
+  "form": {
+   "errors": {
+    "gateThreshold": "Saisissez un score de 0 à 1."
+   }
+  }
+ },
+ "explainers": {
+  "freezes": {
+   "p2": "Gelez depuis la page d'un agent, d'un déploiement, d'un gardien ou d'une application, depuis une unité sur son tableau de bord ou dans une étape de la piste, ou ici avec Geler quelque chose, qui peut aussi geler une unité ou une organisation entière. Lever un gel accepte de nouveau les exécutions ; un gardien gelé redevient actif et son prochain réveil est réparti sur une courte fenêtre."
+  },
+  "keepers": {
+   "p1": "Un gardien est un agent qui a une mission permanente, son mandat. Il se réveille selon un calendrier, vérifie où en sont les choses, agit dans les limites de ce qu'il peut faire seul et rapporte un bref résultat à chaque fois avec garrison_keeper_complete_tick ; un cycle qui se termine sans cet appel affiche Non rapporté. Chaque réveil est un cycle, et chaque cycle est une exécution du déploiement du gardien."
+  }
+ },
+ "tips": {
+  "components": {
+   "filters": {
+    "searchQuestion": "Trouve les escalades dont la question contient ce texte, sans tenir compte de la casse.",
+    "searchSubject": "Trouve les messages dont l'objet contient ce texte, sans tenir compte de la casse.",
+    "searchTitle": "Trouve les enregistrements dont le titre contient ce texte, sans tenir compte de la casse."
+   }
+  },
+  "board": {
+   "attention": {
+    "title": "Ce qui attend le comité : escalades ouvertes, rapports des 7 derniers jours dégradés ou en mauvais état, unités dont une exécution a échoué ou expiré dans la dernière heure, et unités au plafond de budget.",
+    "openFailedRun": "Ouvre l'exécution la plus récente de cette unité qui a échoué ou expiré.",
+    "freezeUnit": "Gèle cette unité et toutes les unités en dessous, pour qu'aucune nouvelle exécution n'y démarre avant qu'une personne lève le gel. Demande une confirmation."
+   },
+   "chart": {
+    "needsPerson": "Des escalades ouvertes, une exécution qui a échoué ou expiré dans la dernière heure, ou un plafond de budget attendent une personne dans cette unité. L'état vient uniquement des rapports de l'unité ; il peut donc indiquer Inconnue ou Bonne pendant ce temps.",
+    "columns": {
+     "failedRuns": "Exécutions du responsable et des membres de l'unité qui ont échoué ou expiré dans la dernière heure. Les exécutions d'évaluation, fantômes et du bac à sable ne comptent pas. Choisissez le nombre pour ouvrir la plus récente."
+    }
+   }
+  },
+  "freezes": {
+   "actions": {
+    "freezeUnit": "Gèle cette unité et son sous-arbre : les nouvelles exécutions de son responsable et de ses membres sont refusées jusqu'à ce qu'une personne lève le gel. Demande d'abord une confirmation."
+   }
+  },
+  "evals": {
+   "canaryDetail": {
+    "progress": {
+     "title": "Où en est l'étape en cours. Garrison le calcule à chaque actualisation de la page ; le passage de maintenance agit en conséquence.",
+     "runs": "Exécutions du candidat terminées depuis le début de l'étape, comparées au minimum de l'étape. Les exécutions fantômes, d'évaluation, annulées et refusées ne comptent pas.",
+     "minutes": "Minutes depuis le début de l'étape, comparées au minimum de l'étape.",
+     "errorRate": "La part des exécutions terminées qui ont échoué ou expiré. Une fois que l'étape a son minimum d'exécutions, un taux au-dessus de la limite annule le déploiement progressif.",
+     "gate": "L'exécution d'évaluation qui décide de la condition de l'étape, et son score. L'étape n'avance que lorsque le score atteint le minimum du déploiement progressif.",
+     "evaluatedUtc": "Quand cet avancement a été calculé.",
+     "openEvalRun": "Ouvre l'exécution d'évaluation qui décide de la condition de cette étape."
+    }
+   }
+  },
+  "runCaller": {
+   "keeper": "Un cycle de ce gardien a lancé l'exécution ({{caller}}). Sélectionnez-le pour ouvrir le gardien.",
+   "eval": "Un cas de cette exécution d'évaluation a lancé l'exécution ({{caller}}). Sélectionnez-le pour ouvrir l'exécution d'évaluation.",
+   "shadow": "Le juge d'un essai fantôme a lancé l'exécution ({{caller}}). Sélectionnez-le pour ouvrir l'essai.",
+   "trigger": "Ce déclencheur s'est activé et a lancé l'exécution ({{caller}}). Sélectionnez-le pour trouver le déclencheur.",
+   "escalation": "Une réponse à une escalade a réveillé l'agent ({{caller}}). Sélectionnez-la pour ouvrir l'escalade."
+  },
+  "resources": {
+   "changeRules": {
+    "gateEvalSet": "Le jeu d'évaluation que le brouillon d'un dirigeant doit réussir avant que cette règle couvre une embauche (Ajout d'un membre) ou un changement de modèle. Approuvez d'abord le jeu dans Évaluations.",
+    "gateThreshold": "Le score le plus bas, de 0 à 1, que l'exécution d'évaluation du brouillon doit atteindre sur le jeu de la condition. Par défaut 1.",
+    "gate": "Le jeu d'évaluation et le score qu'un brouillon doit réussir avant que cette règle couvre ses changements de type Ajout d'un membre et Changement de modèle."
+   }
+  },
+  "enums": {
+   "tickOutcome": {
+    "Unreported": "L'exécution du cycle s'est terminée sans appeler garrison_keeper_complete_tick : elle n'a rapporté aucun résultat. Un modèle rapporte quand l'objectif le demande ; le harness factice ne le fait que si son script appelle l'outil."
    }
   }
  }

@@ -19,6 +19,8 @@ import { tip } from '../components/Tooltip';
 import { turnSessionMode, turnSessionTone } from '../utils/conversations';
 import NamedId from '../components/NamedId';
 import TruncateText from '../components/TruncateText';
+import RunCaller from '../components/RunCaller';
+import { callerEvalRunId, evalRunLabel } from '../utils/runCaller';
 import ApprovalDecideModal from '../components/ApprovalDecideModal';
 import { ApprovalStatusBadge, ApprovalDecisionBadge, AwaitingApprovalBadge } from '../components/ApprovalBadges';
 import { truncate } from '../i18n/formatters';
@@ -99,6 +101,9 @@ export function conversationTitle(t, c) {
 
 export const conversationsConfig = {
   id: 'conversations',
+  // UXP2-207: the server matches the search against the conversation's title.
+  searchPlaceholder: (t) => t('components.filters.searchTitle'),
+  searchTip: (t) => t('tips.components.filters.searchTitle'),
   explainer: 'conversations',
   autoRefresh: 15,
   urlFilters: ['agentId', 'contextId', 'callerId'],
@@ -187,14 +192,6 @@ function RunRequestCell({ run, t, navigate }) {
   );
 }
 
-/** Who started a run. A run woken by a message names its caller "message:<id>", shown as "A message" with the ID as tip. */
-function RunCaller({ run, t }) {
-  const name = run.callerName || run.callerId || '';
-  if (!name) return '-';
-  if (name.startsWith('message:')) return <span {...tip(t('tips.resources.runs.callerMessage', { id: name.slice(8) }))}>{t('resources.runs.callerMessage')}</span>;
-  return <span>{name}</span>;
-}
-
 export const runsConfig = {
   id: 'runs',
   explainer: 'runs',
@@ -210,12 +207,21 @@ export const runsConfig = {
   searchTip: (t) => t('tips.resources.runs.search'),
   urlFilters: ['status', 'agentId', 'outcome', 'kind', 'hasHops', 'deploymentId', 'nodeId', 'harnessType', 'fromUtc', 'toUtc', 'parentRunId', 'rootRunId', 'conversationId', 'pipelineRunId', 'triggerId', 'mandateId', 'callerId', 'shadowTrialId'],
   // Agent names for the agent filter; an agent named in the URL stays selectable even before the names load.
+  // UXP2-202: recent eval runs, so an eval case's caller reads "Eval run <set> v<version>".
   loadLookups: async ({ apiClient, tenantId }) => {
-    const agents = await apiClient
-      .listAgents(tenantId, { pageNumber: 1, pageSize: 1000 })
-      .then((r) => r.items || [])
-      .catch(() => []);
-    return { agents: Object.fromEntries(agents.map((a) => [a.id, a.displayName || a.name])) };
+    const [agents, evalRuns] = await Promise.all([
+      apiClient
+        .listAgents(tenantId, { pageNumber: 1, pageSize: 1000 })
+        .then((r) => r.items || [])
+        .catch(() => []),
+      apiClient.listEvalRuns
+        ? apiClient
+            .listEvalRuns(tenantId, { pageNumber: 1, pageSize: 200 })
+            .then((r) => r.items || [])
+            .catch(() => [])
+        : Promise.resolve([])
+    ]);
+    return { agents: Object.fromEntries(agents.map((a) => [a.id, a.displayName || a.name])), evalRuns: Object.fromEntries(evalRuns.map((e) => [e.id, e])) };
   },
   api: {
     list: (c, tenant, p) => c.listRuns(tenant, p),
@@ -257,7 +263,7 @@ export const runsConfig = {
   ],
   canDelete: (r) => TERMINAL_RUN_STATUSES.includes(r.status),
   canDuplicate: false,
-  columns: ({ t, i18n, navigate }) => [
+  columns: ({ t, i18n, navigate, lookups }) => [
     // UXP1-V016: 14 characters keep the prefix and the time part of the ID, which tell runs apart; the full ID is in
     // the tooltip and the copy button. With the Caller column the table then fits 1280 in German.
     col('runs', t, 'id', (r) => <CopyableId value={r.id} max={14} />, { pinned: true, cellClass: 'cell-id' }),
@@ -272,7 +278,7 @@ export const runsConfig = {
     ), { csv: (r) => r.kind || '' }),
     // UXP2-201: a long caller (one unbreakable token) is cut to one line with its full text as the tooltip, so it can
     // never widen the column past the screen.
-    col('runs', t, 'callerName', (r) => <TruncateText className="truncate-caller"><RunCaller run={r} t={t} /></TruncateText>, { csv: (r) => r.callerName || r.callerId || '' }),
+    col('runs', t, 'callerName', (r) => <TruncateText className="truncate-caller"><RunCaller run={r} evalRunLabel={evalRunLabel(t, lookups?.evalRuns?.[callerEvalRunId(r)])} /></TruncateText>, { csv: (r) => r.callerName || r.callerId || '' }),
     col('runs', t, 'status', (r) => (
       <>
         <RunStatus status={r.status} t={t} />
@@ -617,6 +623,8 @@ function nodeFields(t) {
 
 export const auditConfig = {
   id: 'audit',
+  // UXP2-207: the audit list has no text search on the server; its filters narrow it instead.
+  search: false,
   explainer: 'audit',
   api: {
     list: (c, tenant, p) => c.listAudit(tenant, p),

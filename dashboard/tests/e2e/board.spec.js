@@ -43,8 +43,8 @@ test('picks an organization from the Board tab and opens the board from the orga
   await login(page);
   await page.goto('/dashboard/autonomy?tab=board');
   await expect(page.getByTestId('board-picker')).toBeVisible();
-  await page.getByTestId('board-picker-select').selectOption('org_0001');
-  await page.getByTestId('board-picker-open').click();
+  // UXP2-217: the Board and Performance tabs pick an organization the same way, from a list of links.
+  await page.getByTestId('board-picker-link-org_0001').click();
   await expect(page).toHaveURL(/\/dashboard\/board\/org_0001$/);
   await expect(page.getByTestId('board')).toContainText('Board of Refund operations');
 

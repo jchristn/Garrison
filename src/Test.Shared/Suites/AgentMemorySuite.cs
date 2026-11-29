@@ -11,6 +11,7 @@ namespace Test.Shared.Suites
     using Garrison.Core.Memory;
     using Garrison.Core.Models;
     using Garrison.Core.Requests;
+    using Garrison.Core.Responses;
     using Garrison.Core.Security;
     using Test.Shared.Infrastructure;
     using Touchstone.Core;
@@ -34,7 +35,7 @@ namespace Test.Shared.Suites
                 suites.Add(new TestSuiteDescriptor(id, "Memory MCP", new List<TestCaseDescriptor>
                 {
                     new TestCaseDescriptor(id, "mcp-roundtrip", "Opt-in MCP memory persists across sessions, isolates agents and accepts an interface replacement", ct => McpAsync(provider, ct)),
-                    new TestCaseDescriptor(id, "disabled-discovery", "Disabled optional memory is hidden and fails closed", ct => DisabledAsync(provider, ct))
+                    new TestCaseDescriptor(id, "disabled-discovery", "Disabled optional memory is hidden, fails closed, and server info says it is off (UXP2-206)", ct => DisabledAsync(provider, ct))
                 }));
             }
             return suites;
@@ -96,6 +97,8 @@ namespace Test.Shared.Suites
                 {
                     Agent agent = await host.Server.Context.Database.Agents.CreateAsync(new Agent { TenantId = host.TenantId, Name = "memory-agent" }, token).ConfigureAwait(false);
                     Agent other = await host.Server.Context.Database.Agents.CreateAsync(new Agent { TenantId = host.TenantId, Name = "memory-other" }, token).ConfigureAwait(false);
+                    ServerInfoResponse info = await HttpTestHelpers.SendAsync<ServerInfoResponse>(host.AdminClient, HttpMethod.Get, "/v1.0/api/server-info", null, 200, token).ConfigureAwait(false);
+                    Assert.True(info.AgentMemoryEnabled && info.Features.Contains("agent-memory"), "UXP2-206: server info says memory is on");
                     using (TestMcpClient client = new TestMcpClient())
                     {
                         await client.ConnectAsync(host, null, token).ConfigureAwait(false);
@@ -151,6 +154,8 @@ namespace Test.Shared.Suites
             await using (TestServerHost host = await TestServerHost.StartAsync(provider, null, token).ConfigureAwait(false))
             using (TestMcpClient client = new TestMcpClient())
             {
+                ServerInfoResponse info = await HttpTestHelpers.SendAsync<ServerInfoResponse>(host.AdminClient, HttpMethod.Get, "/v1.0/api/server-info", null, 200, token).ConfigureAwait(false);
+                Assert.True(!info.AgentMemoryEnabled && !info.Features.Contains("agent-memory"), "Server info says memory is off");
                 await client.ConnectAsync(host, null, token).ConfigureAwait(false);
                 Assert.True(!(await client.ToolsAsync(token).ConfigureAwait(false)).Tools.Any(t => t.Name.StartsWith("garrison_memory_", StringComparison.Ordinal)), "disabled tools hidden");
                 await client.ExpectErrorAsync("garrison_memory_read", new { agent = "unknown", key = "x" }, "MemoryDisabled", token).ConfigureAwait(false);

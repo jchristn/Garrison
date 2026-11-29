@@ -2934,6 +2934,9 @@ export const SHADOW_TRIAL_STATUSES: readonly ShadowTrialStatus[] = ["Running", "
 /** Status of a canary release. RolledBack means a threshold was crossed; Aborted means a person stopped it. */
 export type CanaryStatus = "Running" | "Promoted" | "RolledBack" | "Aborted";
 export const CANARY_STATUSES: readonly CanaryStatus[] = ["Running", "Promoted", "RolledBack", "Aborted"] as const;
+/** What the current step of a running canary release waits for, in the order the step checks them. NextSweep: nothing holds it; the next maintenance pass advances, promotes, or rolls back. */
+export type CanaryWait = "Runs" | "Minutes" | "EvalRun" | "NextSweep";
+export const CANARY_WAITS: readonly CanaryWait[] = ["Runs", "Minutes", "EvalRun", "NextSweep"] as const;
 /** Resource type name of eval sets in permissions and the operation scope map. */
 export const EVAL_SET_RESOURCE_TYPE = "EvalSet";
 /** Resource type name of eval runs in permissions and the operation scope map. */
@@ -3025,6 +3028,17 @@ export interface ShadowTrialFilter { source?: string; candidate?: string; status
  */
 export interface CanaryReleaseStep { weightPercent: number; minimumRuns?: number; minimumMinutes?: number; warnings?: FieldWarning[] | null; }
 /**
+ * How far the current step of a running canary release has got, worked out when one release is read (never stored).
+ * stepNumber counts from 1; finishedRuns and failedRuns count the candidate's real traffic since the step started;
+ * errorRatePercent is null before any run finished; evalRunId, evalRunStatus, and evalScore describe the eval run that
+ * decides the gate (null without a gate or before it starts). summary is one sentence from the server.
+ */
+export interface CanaryStepProgress {
+  stepNumber: number; stepStartedUtc: string; evaluatedUtc: string; finishedRuns: number; failedRuns: number; minimumRuns: number;
+  elapsedMinutes: number; minimumMinutes: number; errorRatePercent?: number | null; maxErrorRatePercent: number; evalGated: boolean;
+  evalRunId?: string | null; evalRunStatus?: EvalRunStatus | null; evalScore?: number | null; waitingFor: CanaryWait; summary: string;
+}
+/**
  * A canary release moves an agent's traffic from the baseline deployment to the candidate in steps, rolling back when
  * the candidate's error rate passes maxErrorRatePercent (0 to 100, default 5) or its latest eval score on evalSetId
  * falls below minEvalScore (0 to 1; both or neither). id has the prefix cnr_. The initial weights are restored on abort
@@ -3035,6 +3049,8 @@ export interface CanaryRelease extends Json {
   baselineInitialWeight?: number; candidateInitialWeight?: number; steps: CanaryReleaseStep[]; currentStepIndex?: number;
   stepStartedUtc?: string | null; maxErrorRatePercent?: number; minEvalScore?: number | null; evalSetId?: string | null;
   status?: CanaryStatus; rollbackReason?: string | null; createdByType?: string; createdById?: string | null; createdByName?: string | null;
+  /** The current step's progress: set on a running release read alone, null in lists and once it stops running. */
+  progress?: CanaryStepProgress | null;
   warnings?: FieldWarning[] | null; createdUtc?: string; completedUtc?: string | null; lastUpdateUtc?: string;
 }
 /** Filter for {@link CanaryReleases.list}. agent is an agent identifier. */
@@ -3140,7 +3156,11 @@ export interface BoardUnitHealth extends Json {
   frozen: boolean;
   /** A spend row for the unit has reached its budget. */
   overBudget: boolean;
-  /** A person should look at the unit whatever its report says: openEscalations above 0 or overBudget. */
+  /** Runs of the unit's lead and members that failed or timed out in the last hour (eval, shadow, and playground runs left out). */
+  failedRuns?: number;
+  /** The newest of those runs and when it ended, or null. */
+  lastFailedRunId?: string | null; lastFailedRunUtc?: string | null;
+  /** A person should look at the unit whatever its report says: openEscalations or failedRuns above 0, or overBudget. */
   needsAttention: boolean;
 }
 /**

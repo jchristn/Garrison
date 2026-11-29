@@ -4,7 +4,7 @@ import { EmptyNote } from '../States';
 import { ChangeRuleStatusBadge } from '../ChangeRuleBadges';
 import { PlusIcon } from '../Icons';
 import { enumLabel } from '../../utils/enums';
-import { limitText, ruleStatus } from '../../utils/changeRules';
+import { gateText, limitText, ruleStatus } from '../../utils/changeRules';
 import { deniedProps } from '../../utils/permissions';
 
 /**
@@ -46,6 +46,11 @@ export default function OrgRulesTab({ unit, rules = [], loading = false, readOnl
               <div className="text-muted">
                 {(r.classes || []).map((c) => enumLabel(t, 'changeClass', c.class)).join(', ') || '-'}
               </div>
+              {r.gateEvalSet && (
+                <div className="text-muted" data-testid={`org-rules-gate-${r.name}`}>
+                  {gateText(t, r, lng)}
+                </div>
+              )}
               {(r.limits || []).length > 0 && (
                 <ul className="change-rule-limits">
                   {r.limits.map((l) => (
