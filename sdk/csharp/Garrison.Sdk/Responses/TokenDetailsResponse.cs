@@ -94,5 +94,10 @@ namespace Garrison.Sdk.Responses
         /// administrator. Always false for access keys and run tokens.
         /// </summary>
         public bool PasswordIsDefault { get; set; } = false;
+
+        /// <summary>
+        /// Names of the roles a signed-in user holds in the tenant, sorted. Empty for access keys and run tokens.
+        /// </summary>
+        public List<string> RoleNames { get; set; } = new List<string>();
     }
 }

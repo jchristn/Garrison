@@ -2675,6 +2675,8 @@ export type MessageStatus = "Queued" | "Delivered" | "Acknowledged" | "Expired" 
 export const MESSAGE_STATUSES: readonly MessageStatus[] = ["Queued", "Delivered", "Acknowledged", "Expired", "Rejected"] as const;
 /** Why a message was refused when it was sent. A refused POST answers 409 with this as its code. */
 export type MessageRejection = "HopLimit" | "LineRate" | "ThreadBudget" | "NoLine" | "Frozen";
+/** Why an urgent message did not wake its recipient and waits in the inbox; cleared on delivery. */
+export type MessageWaitReason = "KillSwitch" | "WakeLimit" | "KeeperInactive" | "RecipientMissing" | "CallerNotPermitted" | "Frozen" | "BudgetExhausted" | "NoActiveDeployment" | "AgentInactive" | "RunRefused" | "WakeFailed";
 export const MESSAGE_REJECTIONS: readonly MessageRejection[] = ["HopLimit", "LineRate", "ThreadBudget", "NoLine", "Frozen"] as const;
 
 /** A run artifact attached to a message by reference. */
@@ -2685,7 +2687,7 @@ export interface AgentMessage extends Json {
   senderAgentId?: string | null; senderAgentName?: string | null; senderRunId?: string | null; senderPrincipalType?: string; senderPrincipalId?: string | null; senderName?: string | null;
   recipientAgentId: string; recipientAgentName?: string | null; urgency: MessageUrgency; subject: string; body?: string;
   artifacts: AgentMessageArtifact[]; status: MessageStatus; rejectionReason?: MessageRejection | null; rejectionDetail?: string | null; escalationId?: string | null;
-  wokeRecipient?: boolean; deliveredRunId?: string | null; deliveredUtc?: string | null; acknowledgedUtc?: string | null; expiresUtc?: string | null; createdUtc?: string; lastUpdateUtc?: string;
+  wokeRecipient?: boolean; waitReason?: MessageWaitReason | null; waitDetail?: string | null; waitReasonUtc?: string | null; deliveredRunId?: string | null; deliveredUtc?: string | null; acknowledgedUtc?: string | null; expiresUtc?: string | null; createdUtc?: string; lastUpdateUtc?: string;
 }
 /** Filter for listing messages, newest first. sender, recipient, and agent (to or from) take an identifier or name. */
 export interface AgentMessageFilter { sender?: string; recipient?: string; agent?: string; status?: MessageStatus; urgency?: MessageUrgency; reason?: MessageRejection; thread?: string; deliveredRunId?: string; from?: string; to?: string; search?: string; maxResults?: number; skip?: number; }

@@ -120,6 +120,21 @@ namespace Garrison.Sdk.Models
         public bool WokeRecipient { get; set; } = false;
 
         /// <summary>
+        /// Why the latest urgent wake did not wake the recipient, so the message waits, or null. Null for a Normal message.
+        /// </summary>
+        public MessageWaitReasonEnum? WaitReason { get; set; } = null;
+
+        /// <summary>
+        /// A server sentence explaining the wait reason, or null.
+        /// </summary>
+        public string? WaitDetail { get; set; } = null;
+
+        /// <summary>
+        /// When the wait reason was recorded (UTC), or null.
+        /// </summary>
+        public DateTime? WaitReasonUtc { get; set; } = null;
+
+        /// <summary>
         /// The run it was delivered to, or null.
         /// </summary>
         public string? DeliveredRunId { get; set; } = null;

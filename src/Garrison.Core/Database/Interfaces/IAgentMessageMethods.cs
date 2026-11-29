@@ -5,6 +5,7 @@ namespace Garrison.Core.Database.Interfaces
     using System.Threading;
     using System.Threading.Tasks;
     using Garrison.Core.Enumeration;
+    using Garrison.Core.Enums;
     using Garrison.Core.Models;
     using Garrison.Core.Requests;
 
@@ -172,6 +173,20 @@ namespace Garrison.Core.Database.Interfaces
         /// <returns>Task.</returns>
         /// <exception cref="ArgumentNullException">Thrown when tenantId or id is null or empty.</exception>
         Task SetWokeAsync(string tenantId, string id, CancellationToken token = default);
+
+        /// <summary>
+        /// Record why an urgent message did not wake its recipient (UXP2-111). Only a Queued message is updated; delivery
+        /// and a later wake clear the reason.
+        /// </summary>
+        /// <param name="tenantId">Tenant identifier.</param>
+        /// <param name="id">Message identifier.</param>
+        /// <param name="reason">Wait reason.</param>
+        /// <param name="detail">A server sentence explaining it, or null. Truncated to 1024 characters.</param>
+        /// <param name="nowUtc">When the reason was recorded (UTC).</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when tenantId or id is null or empty.</exception>
+        Task SetWaitReasonAsync(string tenantId, string id, MessageWaitReasonEnum reason, string? detail, DateTime nowUtc, CancellationToken token = default);
 
         /// <summary>
         /// Acknowledge a delivered message on behalf of its recipient.

@@ -477,6 +477,12 @@ namespace Garrison.Core.Database.Ado
             v65.BuildVersion65();
             migrations.Add(new SchemaMigration(65, "Node run failure streak and internal artifact name index", v65._Statements, v65._Columns));
 
+            // UXP2-111: why an urgent message did not wake its recipient (a code, a server sentence, and when), cleared on
+            // delivery, so the console can say why a queued message waits.
+            SchemaBuilder v66 = new SchemaBuilder(catalog, dialect);
+            v66.BuildVersion66();
+            migrations.Add(new SchemaMigration(66, "Message wait reason", v66._Statements, v66._Columns));
+
             return migrations;
         }
 
@@ -546,6 +552,14 @@ namespace Garrison.Core.Database.Ado
         {
             SqlDialect d = _Dialect;
             Column("organizations", "budgetfreezemarginpercent", d.TypeInt);
+        }
+
+        private void BuildVersion66()
+        {
+            SqlDialect d = _Dialect;
+            Column("agent_messages", "waitreason", "VARCHAR(32)");
+            Column("agent_messages", "waitdetail", "VARCHAR(1024)");
+            Column("agent_messages", "waitreasonutc", d.TypeTimestamp);
         }
 
         private void BuildVersion65()

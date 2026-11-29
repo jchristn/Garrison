@@ -287,7 +287,7 @@ curl -s -X GET "http://127.0.0.1:8700/v1.0/token" \
 
 #### `GET /v1.0/token/details`
 
-Describe the authenticated principal. `tenantName` is the name of the principal's tenant, so a person who may not read tenants still sees it. `passwordIsDefault` is true while a signed-in user's password is still the default the documentation publishes (`password`); the dashboard then asks them to change it. Only that true or false answer is returned, never the password or its hash, and it is always false for access keys and run tokens.
+Describe the authenticated principal. `tenantName` is the name of the principal's tenant, so a person who may not read tenants still sees it. `passwordIsDefault` is true while a signed-in user's password is still the default the documentation publishes (`password`); the dashboard then asks them to change it. Only that true or false answer is returned, never the password or its hash, and it is always false for access keys and run tokens. `roleNames` lists, sorted, the roles a signed-in user holds in the tenant through active assignments (for example `["Editor"]`), so the dashboard can name the person's role; it is empty for access keys, run tokens, and a user with no assignment.
 
 | | |
 |---|---|
@@ -7634,6 +7634,7 @@ A standing job an agent keeps on a wake schedule (AA1). See [docs/KEEPERS.md](do
 | `rejectionReason`, `rejectionDetail` | `MessageRejectionEnum?`, `string?` | Why a `Rejected` message was refused. |
 | `escalationId` | `string?` | The escalation this message carries to its agent target. |
 | `wokeRecipient` | `bool` | `true` when this urgent message woke its recipient. |
+| `waitReason`, `waitDetail`, `waitReasonUtc` | `MessageWaitReasonEnum?`, `string?`, `DateTime?` | Why the latest urgent wake did not wake the recipient, so the message waits in the inbox, a server sentence explaining it, and when it was recorded. One of `KillSwitch`, `WakeLimit`, `KeeperInactive`, `RecipientMissing`, `CallerNotPermitted`, `Frozen`, `BudgetExhausted`, `NoActiveDeployment`, `AgentInactive`, `RunRefused`, `WakeFailed`. Cleared when the message is delivered or wakes its recipient; always null for a `Normal` message, which waits by design. |
 | `deliveredRunId`, `deliveredUtc` | `string?`, `DateTime?` | The run it was delivered to, and when. |
 | `acknowledgedUtc` | `DateTime?` | When the recipient acknowledged it. |
 | `expiresUtc` | `DateTime?` | When an undelivered message expires; `null` for never. |
