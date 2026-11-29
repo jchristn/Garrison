@@ -5601,3 +5601,28 @@ tips.views.studio.discardPending = "Diesen Entwurf nach Bestätigung dauerhaft l
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "orgDesigner": {
+  "templates": {
+   "productDevelopment": "Das Beispiel Produktentwicklung: eine Produktleitung mit Wächtern für Forschung, Entwicklung und Qualität, Budgets und einer Querverbindung.",
+   "customerSupport": "Das Beispiel Kundensupport: eine Supportleitung, Wächter für Triage, zweite Ebene und Wissensdatenbank sowie ein Speicherkurator.",
+   "securityOperations": "Das Beispiel Sicherheitsbetrieb: eine Sicherheitsleitung und drei Wächter, die vor jeder Eindämmung einen Menschen fragen.",
+   "releaseEngineering": "Das Beispiel Release Engineering: ein Release-Manager mit Wächtern für CI-Zustand, Bereitschaft und Deployments.",
+   "dataQuality": "Das Beispiel Datenqualität: eine Datenplattformleitung mit Wächtern für Aktualität der Pipelines, Schemaabweichungen und Datenqualität.",
+   "contentMarketing": "Das Beispiel Content-Marketing: eine Marketingleitung und Wächter, die Inhalte entwerfen, aber nie veröffentlichen.",
+   "financeOperations": "Das Beispiel Finanzbetrieb: eine Finanzleitung und Wächter, die Kosten und Rechnungen beobachten und bei Zahlungen einen Menschen fragen."
+  }
+ }
+});

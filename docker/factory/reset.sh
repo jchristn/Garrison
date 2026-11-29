@@ -5,7 +5,7 @@
 #  DESTRUCTIVE: removes the containers and every named volume (the Postgres
 #  database with all agents, runs, secrets, and users, the worker
 #  workspaces, and the observability data: Prometheus, Loki, Tempo, Grafana,
-#  and Alloy), then rebuilds the images and starts a fresh stack that seeds
+#  and Alloy), then pulls the images and starts a fresh stack that seeds
 #  tenant default, admin@garrison, and the sample agents again. Keys,
 #  passwords, and seeded credentials missing from docker/.env are generated
 #  with random values (env-secrets.sh --fresh); values already there are kept.
@@ -57,13 +57,13 @@ env "${PLACEHOLDERS[@]}" docker compose -f compose.yaml --profile observability 
 
 if [ "${START}" = "0" ]; then
   echo
-  echo "Factory reset complete. Start the stack with: ${DOCKER_DIR}/update.sh (add --observability for Grafana and friends)"
+  echo "Factory reset complete. Start the stack with: ${DOCKER_DIR}/update.sh"
   exit 0
 fi
 
 echo
-echo "[2/3] Building images and starting a fresh stack..."
-docker compose build
+echo "[2/3] Pulling images and starting a fresh stack..."
+docker compose pull
 docker compose up -d
 
 echo

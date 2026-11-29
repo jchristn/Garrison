@@ -5598,3 +5598,28 @@ tips.views.studio.discardPending = "Elimina permanentemente este borrador tras c
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "orgDesigner": {
+  "templates": {
+   "productDevelopment": "El ejemplo de desarrollo de producto: un líder de producto con guardianes de investigación, ingeniería y calidad, presupuestos y una línea entre pares.",
+   "customerSupport": "El ejemplo de atención al cliente: un líder de soporte, guardianes de clasificación, segundo nivel y base de conocimiento, y un curador de memoria.",
+   "securityOperations": "El ejemplo de operaciones de seguridad: un líder de seguridad y tres guardianes que consultan a una persona antes de contener nada.",
+   "releaseEngineering": "El ejemplo de ingeniería de versiones: un gestor de versiones con guardianes de salud de CI, preparación y despliegues.",
+   "dataQuality": "El ejemplo de calidad de datos: un líder de plataforma de datos con guardianes de frescura, deriva de esquemas y calidad.",
+   "contentMarketing": "El ejemplo de marketing de contenidos: un líder de marketing y guardianes que redactan contenido pero nunca lo publican.",
+   "financeOperations": "El ejemplo de operaciones financieras: un líder financiero y guardianes que vigilan el gasto y las facturas y consultan a una persona sobre los pagos."
+  }
+ }
+});

@@ -1,0 +1,109 @@
+# The data quality organization on the scripted fake harness. It needs no model and no credentials.
+# Apply it together with org.yaml.
+#
+# Each keeper's tick calls the Garrison MCP tools in its deployment's step1 to step4 parameters, so one round of ticks
+# plays a short story; README.md walks through it. The autonomy-script profile is the same document as in the other
+# autonomy examples, so applying several of them into one tenant leaves it unchanged.
+apiVersion: garrison/v1
+kind: HarnessProfile
+metadata:
+  name: autonomy-script
+  description: The fake harness, calling the Garrison MCP tools named in deployment parameters step1 to step4 in order
+spec:
+  harnessType: Generic
+  executable: garrison-fake-harness
+  promptDelivery: Stdin
+  mcpConfigFormat: ClaudeJson
+  mcpConfigFileName: mcp.json
+  outputParser: ClaudeStreamJson
+  resultSource: ParserFinalEvent
+  defaultTimeoutSeconds: 300
+  files:
+    - baseDirectory: Config
+      pathTemplate: mcp.json
+      contentTemplate: "{{> builtin/claude-code-mcp-config}}"
+      isSecret: true
+      condition: "{{resources.hasMcpServers}}"
+      mode: "600"
+  arguments:
+    - template: --format
+    - template: claude
+    - template: --mcp-config
+      condition: "{{resources.hasMcpServers}}"
+    - template: $GARRISON_CONFIG_DIR/mcp.json
+      condition: "{{resources.hasMcpServers}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step1}}"
+    - template: "{{deployment.parameters.step1}}"
+      condition: "{{deployment.parameters.step1}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step2}}"
+    - template: "{{deployment.parameters.step2}}"
+      condition: "{{deployment.parameters.step2}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step3}}"
+    - template: "{{deployment.parameters.step3}}"
+      condition: "{{deployment.parameters.step3}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step4}}"
+    - template: "{{deployment.parameters.step4}}"
+      condition: "{{deployment.parameters.step4}}"
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: data-platform-lead
+spec:
+  agent: data-platform-lead
+  harnessProfile: autonomy-script
+  managementAccess: OrgSubtree
+  timeoutSeconds: 120
+  prompts:
+    System: data-lead-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Daily data brief","kind":"Brief","audience":"Board","health":"Degraded","body":"orders_daily is six hours late, so today''s revenue dashboard is short. The CRM export renamed customer_id to client_id, and schema asked the on-call person whether to map it or pause the load. Null rates and row counts elsewhere are in range.","metrics":[{"name":"late_tables","value":1},{"name":"spend_percent_of_budget","value":18,"unit":"percent"}],"decisions":[{"text":"Add a banner to the revenue dashboard until orders_daily lands."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Read the freshness, schema, and quality reports and briefed the board."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: data-freshness-keeper
+spec:
+  agent: data-freshness-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: data-keeper-system
+  parameters:
+    step1: 'garrison,garrison_send_message,{"recipient":"data-quality-keeper","subject":"orders_daily is six hours late","body":"orders_daily has not landed today''s partition; the upstream export is six hours late. Expect low row counts on anything built from it until it lands.","urgency":"Urgent"}'
+    step2: 'garrison,garrison_file_report,{"title":"orders_daily late","kind":"Status","health":"Degraded","body":"orders_daily is six hours past its target because the upstream export has not arrived. Warned the quality keeper.","metrics":[{"name":"hours_late","value":6,"unit":"hours"},{"name":"late_tables","value":1}]}'
+    step3: 'garrison,garrison_keeper_complete_tick,{"outcome":"Attention","summary":"orders_daily six hours late. Warned the quality keeper and reported it."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: data-schema-keeper
+spec:
+  agent: data-schema-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: data-keeper-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"CRM export renamed customer_id","kind":"Incident","health":"Degraded","body":"The CRM export renamed customer_id to client_id in last night''s file. The loader writes nulls into customer_id, so 12,400 new rows have no customer.","metrics":[{"name":"rows_without_customer","value":12400}],"issues":[{"severity":"High","text":"crm_accounts.customer_id is null for every new row."}]}'
+    step2: 'garrison,garrison_escalate,{"question":"The CRM export renamed customer_id to client_id. Map client_id to customer_id in the loader, or pause the CRM load until the source owner confirms the change?","severity":"Warning","options":[{"key":"map","label":"Map the new name"},{"key":"pause","label":"Pause the CRM load"}]}'
+    step3: 'garrison,garrison_keeper_complete_tick,{"outcome":"Escalated","summary":"CRM export renamed customer_id. Reported it and asked the on-call role whether to map it or pause the load."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: data-quality-keeper
+spec:
+  agent: data-quality-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: data-keeper-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Key tables in range","kind":"Status","health":"Healthy","body":"Null rates and row counts are inside their bands on every key table except those built from orders_daily, which is late. I will check those again once it lands.","metrics":[{"name":"tables_checked","value":18},{"name":"tables_out_of_band","value":0}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Quiet","summary":"Checked 18 key tables; all in range, orders_daily tables deferred until it lands."}'

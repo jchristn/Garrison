@@ -7,12 +7,12 @@ REM
 REM DESTRUCTIVE: removes the containers and every named volume (the Postgres
 REM database with all agents, runs, secrets, and users, the worker
 REM workspaces, and the observability data: Prometheus, Loki, Tempo, Grafana,
-REM and Alloy), then rebuilds the images and starts a fresh stack that seeds
+REM and Alloy), then pulls the images and starts a fresh stack that seeds
 REM tenant default, admin@garrison, and the sample agents again. Keys,
 REM passwords, and seeded credentials missing from docker\.env are generated
 REM with random values (env-secrets.ps1 -Fresh); values already there are kept.
 REM
-REM Usage:   reset.bat             reset, rebuild, and start
+REM Usage:   reset.bat             reset, pull, and start
 REM          reset.bat --no-start  reset only; start later with update.bat
 REM ==========================================================================
 
@@ -60,8 +60,8 @@ if "%START%"=="0" (
   exit /b 0
 )
 
-echo [2/3] Building images and starting a fresh stack...
-docker compose build || goto :fail
+echo [2/3] Pulling images and starting a fresh stack...
+docker compose pull || goto :fail
 docker compose up -d || goto :fail
 
 echo [3/3] Container status:

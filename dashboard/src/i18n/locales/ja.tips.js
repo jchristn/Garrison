@@ -5596,3 +5596,28 @@ tips.views.studio.discardPending = "確認後、この下書きを完全に削�
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "orgDesigner": {
+  "templates": {
+   "productDevelopment": "プロダクト開発のサンプル: プロダクト責任者と、リサーチ、エンジニアリング、品質のキーパー、予算、ピアラインです。",
+   "customerSupport": "カスタマーサポートのサンプル: サポート責任者、トリアージ、二次対応、ナレッジベースのキーパー、メモリーキュレーターです。",
+   "securityOperations": "セキュリティ運用のサンプル: セキュリティ責任者と、封じ込めの前に必ず人に確認する 3 つのキーパーです。",
+   "releaseEngineering": "リリースエンジニアリングのサンプル: リリースマネージャーと、CI の健全性、準備、デプロイ監視のキーパーです。",
+   "dataQuality": "データ品質のサンプル: データ基盤責任者と、パイプラインの鮮度、スキーマの変化、データ品質のキーパーです。",
+   "contentMarketing": "コンテンツマーケティングのサンプル: マーケティング責任者と、下書きはしても公開はしないキーパーです。",
+   "financeOperations": "財務オペレーションのサンプル: 財務責任者と、支出と請求書を見守り、支払いは人に確認するキーパーです。"
+  }
+ }
+});

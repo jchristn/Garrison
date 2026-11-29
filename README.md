@@ -42,11 +42,12 @@ In the dashboard, Agents > Agents > Agent wizard walks you from a description of
 
 ## Studio quickstart
 
-This path uses the fake harness, so it needs no model credentials. Start the Compose stack from a fresh clone (the first build downloads harnesses and takes a while; later runs reuse the layers):
+This path uses the fake harness, so it needs no model credentials. Start the Compose stack from a fresh clone (the first pull downloads the worker image with its harnesses, so it takes a while):
 
 ```bash
 git clone https://github.com/jchristn/Garrison && cd Garrison/docker
-./update.sh               # generates keys into .env, builds the images, starts the stack; Windows: update.bat
+./env-secrets.sh          # first install only: generates keys and passwords into .env
+./update.sh               # pulls the v0.3.0 images and starts the stack; Windows: update.bat
 cd ..
 ```
 
@@ -195,14 +196,15 @@ Harness credentials are optional at this point. Bootstrap creates three sample a
 
 ### Docker Compose
 
-You need Docker with Compose v2, at least 10 GB of free disk for images, build cache and telemetry retention, and 8 GB of memory allocated to Docker as a starting point. The default stack includes Prometheus, Grafana, Tempo, Loki and Alloy; larger harness workloads need more memory. The first build downloads the harnesses and build dependencies; build time depends on the host, network and cache. Subsequent builds can reuse those layers.
+You need Docker with Compose v2, at least 10 GB of free disk for images, build cache and telemetry retention, and 8 GB of memory allocated to Docker as a starting point. The default stack includes Prometheus, Grafana, Tempo, Loki and Alloy; larger harness workloads need more memory. The first pull downloads the worker image with its harnesses.
 
 ```bash
 git clone https://github.com/jchristn/Garrison && cd Garrison/docker
-./update.sh               # generates keys into .env, builds the images, starts the stack; Windows: update.bat
+./env-secrets.sh          # first install only: generates keys and passwords into .env
+./update.sh               # pulls the v0.3.0 images and starts the stack; Windows: update.bat
 ```
 
-Then open http://127.0.0.1:8080 and sign in to the dashboard as `admin@garrison` with the password `password` (it is `GARRISON_ADMIN_PASSWORD` in `docker/.env`), then change it. Optional harness credentials (Claude, Codex, Mux) and ports go in `docker/.env` too. Default application ports on 127.0.0.1 are 8700 (REST and A2A), 8701 (MCP), 8080 (dashboard, and app UIs under `/apps/{slug}/`), and 5433 (PostgreSQL). Observability also publishes Grafana 3000, Prometheus 9090, Loki 3100 and Tempo 3200. Set alternate host ports in `.env` when needed. The update script prechecks application/database port conflicts; also ensure the observability ports are available. [docs/DOCKER.md](docs/DOCKER.md) covers credentials, what a healthy stack looks like, and how to stop, update, and reset it.
+Then open http://127.0.0.1:8080 and sign in to the dashboard as `admin@garrison` with the password `password` (it is `GARRISON_ADMIN_PASSWORD` in `docker/.env`), then change it. Optional harness credentials (Claude, Codex, Mux) and ports go in `docker/.env` too. Default application ports on 127.0.0.1 are 8700 (REST and A2A), 8701 (MCP), 8080 (dashboard, and app UIs under `/apps/{slug}/`), and 5433 (PostgreSQL). Observability also publishes Grafana 3000, Prometheus 9090, Loki 3100 and Tempo 3200. Set alternate host ports in `.env` when needed. Compose reports a port conflict when one is taken. [docs/DOCKER.md](docs/DOCKER.md) covers credentials, what a healthy stack looks like, and how to stop, update, and reset it.
 
 Once you are signed in, see [your first run](#your-first-run) below.
 

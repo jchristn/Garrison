@@ -1,6 +1,6 @@
 // Copies the example manifests the organization templates apply (LP3.8) into src/utils/orgTemplateManifests.js.
 // The dashboard image is built from dashboard/ alone, so it cannot read examples/ at run time. Run this after
-// changing a file under examples/autonomous/gerbil or examples/autonomous/site-reliability-org:
+// changing a file under one of the examples/autonomous directories listed in TEMPLATE_FILES:
 //
 //   node scripts/sync-org-templates.mjs
 //
@@ -16,7 +16,14 @@ const examples = join(here, '..', '..', 'examples', 'autonomous');
 /** Each export: its name and the example files it joins, in apply order. */
 export const TEMPLATE_FILES = {
   GERBIL_MANIFEST: ['gerbil/gerbil.yaml', 'gerbil/fake-harness.yaml', 'gerbil/scenarios/healthy.yaml'],
-  SITE_RELIABILITY_MANIFEST: ['site-reliability-org/org.yaml', 'site-reliability-org/fake-harness.yaml']
+  SITE_RELIABILITY_MANIFEST: ['site-reliability-org/org.yaml', 'site-reliability-org/fake-harness.yaml'],
+  PRODUCT_DEVELOPMENT_MANIFEST: ['product-development/org.yaml', 'product-development/fake-harness.yaml'],
+  CUSTOMER_SUPPORT_MANIFEST: ['customer-support/org.yaml', 'customer-support/fake-harness.yaml'],
+  SECURITY_OPERATIONS_MANIFEST: ['security-operations/org.yaml', 'security-operations/fake-harness.yaml'],
+  RELEASE_ENGINEERING_MANIFEST: ['release-engineering/org.yaml', 'release-engineering/fake-harness.yaml'],
+  DATA_QUALITY_MANIFEST: ['data-quality/org.yaml', 'data-quality/fake-harness.yaml'],
+  CONTENT_MARKETING_MANIFEST: ['content-marketing/org.yaml', 'content-marketing/fake-harness.yaml'],
+  FINANCE_OPERATIONS_MANIFEST: ['finance-operations/org.yaml', 'finance-operations/fake-harness.yaml']
 };
 
 /** The files of one export joined as one multi-document manifest, the way the example READMEs apply them. */

@@ -74,7 +74,7 @@ The script starts minikube when it is not running (with `MINIKUBE_CPUS`, default
 
 The dashboard image is built from a staged copy of `dashboard/`, `app-ui/`, and `sdk/js/`, because `minikube image build` reads the repository's root `.dockerignore`, which leaves out the JavaScript SDK the app UI needs. If any of the three builds fails, the script stops before it applies anything and names the image and its build log. It checks the log and minikube's image store itself, because `minikube image build` can report success for a build that failed.
 
-If you already built the images with Docker (for example with `docker/update.sh` or `deploy-k3s.sh --build`), loading them is much faster than building inside minikube:
+If you already built the images with Docker (for example with `docker build`, `docker/update.sh` pulling the published tags, or `deploy-k3s.sh --build`), loading them is much faster than building inside minikube:
 
 ```bash
 minikube start --driver=docker --cpus=4 --memory=3g

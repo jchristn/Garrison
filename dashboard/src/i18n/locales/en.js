@@ -11302,3 +11302,51 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "productDevelopment": {
+     "name": "Product development",
+     "body": "A product lead over research, engineering, quality, and docs keepers, with peer lines from engineering to quality and docs."
+    },
+    "customerSupport": {
+     "name": "Customer support",
+     "body": "A support lead over triage, tier 2, and knowledge base keepers, with a memory curator for shared notes."
+    },
+    "securityOperations": {
+     "name": "Security operations",
+     "body": "A security lead over vulnerability, access review, and incident keepers. A person decides every containment action."
+    },
+    "releaseEngineering": {
+     "name": "Release engineering",
+     "body": "A release manager over CI health, release readiness, and deploy watch keepers."
+    },
+    "dataQuality": {
+     "name": "Data quality",
+     "body": "A data platform lead over freshness, schema drift, and quality keepers that watch your pipelines."
+    },
+    "contentMarketing": {
+     "name": "Content marketing",
+     "body": "A marketing lead over editorial, SEO, and community keepers. They draft; a person approves anything that publishes."
+    },
+    "financeOperations": {
+     "name": "Finance operations",
+     "body": "A finance lead over cloud spend, payables, and budget variance keepers. They never move money."
+    }
+   }
+  }
+ }
+});

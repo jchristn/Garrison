@@ -1,9 +1,19 @@
-// Organization templates (LP3.8): a new organization from Blank, Gerbil, or Site reliability. Gerbil and Site
-// reliability apply the example manifests through the existing manifest apply route (as the setup wizard applies its
+// Organization templates (LP3.8): a new organization from Blank or one of the examples under examples/autonomous. The
+// examples apply the example manifests through the existing manifest apply route (as the setup wizard applies its
 // sample), so the result is the same as following the example's README. Plain functions so Node tests import them.
 
 import { parseAllDocuments } from 'yaml';
-import { GERBIL_MANIFEST, SITE_RELIABILITY_MANIFEST } from './orgTemplateManifests';
+import {
+  CONTENT_MARKETING_MANIFEST,
+  CUSTOMER_SUPPORT_MANIFEST,
+  DATA_QUALITY_MANIFEST,
+  FINANCE_OPERATIONS_MANIFEST,
+  GERBIL_MANIFEST,
+  PRODUCT_DEVELOPMENT_MANIFEST,
+  RELEASE_ENGINEERING_MANIFEST,
+  SECURITY_OPERATIONS_MANIFEST,
+  SITE_RELIABILITY_MANIFEST
+} from './orgTemplateManifests';
 
 /**
  * The gerbil example has a keeper but no organization, so its template adds a one-unit organization led by the
@@ -32,7 +42,14 @@ export const GERBIL_ORGANIZATION = [
 export const ORG_TEMPLATES = [
   { id: 'blank', manifest: null, organization: null },
   { id: 'gerbil', manifest: `${GERBIL_MANIFEST}---\n${GERBIL_ORGANIZATION}`, organization: 'gerbil-org' },
-  { id: 'siteReliability', manifest: SITE_RELIABILITY_MANIFEST, organization: 'site-reliability-org' }
+  { id: 'siteReliability', manifest: SITE_RELIABILITY_MANIFEST, organization: 'site-reliability-org' },
+  { id: 'productDevelopment', manifest: PRODUCT_DEVELOPMENT_MANIFEST, organization: 'product-development-org' },
+  { id: 'customerSupport', manifest: CUSTOMER_SUPPORT_MANIFEST, organization: 'customer-support-org' },
+  { id: 'securityOperations', manifest: SECURITY_OPERATIONS_MANIFEST, organization: 'security-operations-org' },
+  { id: 'releaseEngineering', manifest: RELEASE_ENGINEERING_MANIFEST, organization: 'release-engineering-org' },
+  { id: 'dataQuality', manifest: DATA_QUALITY_MANIFEST, organization: 'data-quality-org' },
+  { id: 'contentMarketing', manifest: CONTENT_MARKETING_MANIFEST, organization: 'content-marketing-org' },
+  { id: 'financeOperations', manifest: FINANCE_OPERATIONS_MANIFEST, organization: 'finance-operations-org' }
 ];
 
 /** One template by ID, or null. */

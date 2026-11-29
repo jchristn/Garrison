@@ -1,0 +1,108 @@
+# The release engineering organization on the scripted fake harness. It needs no model and no credentials.
+# Apply it together with org.yaml.
+#
+# Each keeper's tick calls the Garrison MCP tools in its deployment's step1 to step4 parameters, so one round of ticks
+# plays a short story; README.md walks through it. The autonomy-script profile is the same document as in the other
+# autonomy examples, so applying several of them into one tenant leaves it unchanged.
+apiVersion: garrison/v1
+kind: HarnessProfile
+metadata:
+  name: autonomy-script
+  description: The fake harness, calling the Garrison MCP tools named in deployment parameters step1 to step4 in order
+spec:
+  harnessType: Generic
+  executable: garrison-fake-harness
+  promptDelivery: Stdin
+  mcpConfigFormat: ClaudeJson
+  mcpConfigFileName: mcp.json
+  outputParser: ClaudeStreamJson
+  resultSource: ParserFinalEvent
+  defaultTimeoutSeconds: 300
+  files:
+    - baseDirectory: Config
+      pathTemplate: mcp.json
+      contentTemplate: "{{> builtin/claude-code-mcp-config}}"
+      isSecret: true
+      condition: "{{resources.hasMcpServers}}"
+      mode: "600"
+  arguments:
+    - template: --format
+    - template: claude
+    - template: --mcp-config
+      condition: "{{resources.hasMcpServers}}"
+    - template: $GARRISON_CONFIG_DIR/mcp.json
+      condition: "{{resources.hasMcpServers}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step1}}"
+    - template: "{{deployment.parameters.step1}}"
+      condition: "{{deployment.parameters.step1}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step2}}"
+    - template: "{{deployment.parameters.step2}}"
+      condition: "{{deployment.parameters.step2}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step3}}"
+    - template: "{{deployment.parameters.step3}}"
+      condition: "{{deployment.parameters.step3}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step4}}"
+    - template: "{{deployment.parameters.step4}}"
+      condition: "{{deployment.parameters.step4}}"
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: rel-release-manager
+spec:
+  agent: rel-release-manager
+  harnessProfile: autonomy-script
+  managementAccess: OrgSubtree
+  timeoutSeconds: 120
+  prompts:
+    System: rel-lead-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Daily release brief","kind":"Brief","audience":"Board","health":"Degraded","body":"Release 3.2 has two blockers and four changes missing from the changelog. The integration suite is flaky at 85 percent. After this morning''s 3.1.4 deploy the error rate rose to 1.4 percent, and deploys asked the on-call person whether to roll back.","metrics":[{"name":"release_blockers","value":2},{"name":"post_deploy_error_rate","value":1.4,"unit":"percent"},{"name":"spend_percent_of_budget","value":22,"unit":"percent"}],"decisions":[{"text":"Keep the 3.2 date under review until the blockers clear."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Read the CI, readiness, and deploy reports and briefed the board."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: rel-ci-keeper
+spec:
+  agent: rel-ci-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: rel-keeper-system
+  parameters:
+    step1: 'garrison,garrison_send_message,{"recipient":"rel-readiness-keeper","subject":"Integration suite flaky: 3 of the last 20 runs","body":"The integration suite failed 3 of the last 20 runs, each time in payments_webhook_retry, and passed on rerun. Worth a line on the 3.2 checklist until it is fixed.","urgency":"Normal"}'
+    step2: 'garrison,garrison_file_report,{"title":"Integration suite flaky","kind":"Status","health":"Degraded","body":"The integration suite passes 85 percent of runs, down from 99. The main pipeline takes 13 minutes.","metrics":[{"name":"integration_pass_rate","value":85,"unit":"percent"},{"name":"main_pipeline_minutes","value":13,"unit":"minutes"}]}'
+    step3: 'garrison,garrison_keeper_complete_tick,{"outcome":"Attention","summary":"Integration suite flaky at 85 percent. Told the readiness keeper and reported it."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: rel-readiness-keeper
+spec:
+  agent: rel-readiness-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: rel-keeper-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Release 3.2 readiness","kind":"Status","health":"Degraded","body":"Two blockers are open for 3.2, due in four days. Four merged changes are missing from the changelog, and the CI keeper flagged a flaky integration suite.","metrics":[{"name":"open_blockers","value":2},{"name":"changelog_missing","value":4},{"name":"days_to_release","value":4,"unit":"days"}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Checked 3.2: two blockers, four missing changelog entries, one flaky suite. Reported it."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: rel-deploy-keeper
+spec:
+  agent: rel-deploy-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: rel-keeper-system
+  parameters:
+    step1: 'garrison,garrison_escalate,{"question":"The error rate rose from 0.2 to 1.4 percent within 10 minutes of the 3.1.4 deploy, mostly timeouts on the search endpoint. Roll back to 3.1.3, or hold and keep watching?","severity":"Urgent","options":[{"key":"rollback","label":"Roll back to 3.1.3"},{"key":"hold","label":"Hold and keep watching"}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Escalated","summary":"Error rate up 1.2 points after 3.1.4. Asked the on-call role whether to roll back."}'

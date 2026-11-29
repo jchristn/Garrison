@@ -18,7 +18,7 @@
 #  .env, otherwise the name in compose.yaml), so another project's volumes
 #  never count.
 #
-#  Usage:   ./env-secrets.sh            used by update.sh
+#  Usage:   ./env-secrets.sh            run once before the first update.sh
 #           ./env-secrets.sh --fresh    used by factory/reset.sh after the volumes are deleted
 #  Exit code 0 when .env is complete, 1 when values must be set by hand.
 # =============================================================================

@@ -16,6 +16,7 @@ Read these before you upgrade from 0.2.0.
 - **Empty answers fail.** A run the harness calls successful, but in which the model neither answered nor called a tool, now ends `HarnessFailed` with a message starting `EmptyResponse:`. Generic JSON and plain-text harnesses are unchanged.
 - **MCP tool calls are rate limited** to 100 per second per client by default (`Mcp.ToolCallsPerSecond`, 0 turns it off). Each run token counts as its own client.
 - **Every run gets a run token and the Garrison MCP server**, so any run can escalate. The endpoint is preflighted only when the run needs more than escalation.
+- **`docker/update.sh` pulls instead of building.** `docker/compose.yaml` has no build contexts any more: it runs the published `jchristn77/garrison-*:v0.3.0` images, and `update.sh` (`update.bat`) runs `docker compose pull`, `down`, `up -d`, and `docker ps -a`, nothing else. The `--pull` and `--observability` options and the port precheck are gone. On a first install run `docker/env-secrets.sh` once to generate the keys and passwords into `.env`. The factory reset pulls too. To run code from a checkout, publish it with `build-*.sh` first.
 - **Git mirrors are rebuilt.** The worker's git cache has a new layout, so existing mirrors are not reused and are evicted once idle.
 - The database schema moves from version 45 to 66. Sqlite and PostgreSQL migrate on startup.
 
@@ -39,7 +40,7 @@ Autonomy:
 Seeing what agents did:
 
 - **Activity trail.** Every run has a Trail tab that answers what happened to a request: where it started, every agent it reached, child runs, messages and the runs they woke, reports, escalations, approvals, state-changing tool calls, and the reply. It has sequence, graph, and list views and opens from any run in the chain with that run marked. Steps you may not read are redacted, and the trail never carries agent-written text. Runs also record how they came in (REST, MCP, A2A, app, trigger, keeper, message, and so on). See `docs/TRAILS.md`.
-- **Organization designer.** An organization's Design tab is a canvas: drag agents onto units, set leads, draw peer lines, attach keepers, set budgets, and see which change rules cover a unit. Publish checks run after every edit and mark units with problems, Undo and Redo work, and nothing is live until you publish. A new organization can start from the gerbil or site reliability example, and a validate route checks a working tree without publishing.
+- **Organization designer.** An organization's Design tab is a canvas: drag agents onto units, set leads, draw peer lines, attach keepers, set budgets, and see which change rules cover a unit. Publish checks run after every edit and mark units with problems, Undo and Redo work, and nothing is live until you publish. A new organization can start blank or from one of nine example templates (gerbil, site reliability, product development, customer support, security operations, release engineering, data quality, content marketing, and finance operations), and a validate route checks a working tree without publishing.
 - **Learn page and guided tours.** The Learn page explains Garrison in seven diagrams, from the runtime to brakes, each readable as a list, with a glossary. Seven tours walk through real pages on your own tenant, remember where you stopped, and offer to apply an example when a tour needs records you do not have.
 
 Apps, dashboard, and operations:
@@ -50,7 +51,7 @@ Apps, dashboard, and operations:
 - Home warns a person still on the default password, and the top bar shows the tenant name and your role.
 - An urgent message that has not woken its recipient says why: the kill switch, a wake limit, a freeze, a budget, or no deployment, on the message, its thread, and the agent inbox.
 - Settings says where a read-only settings file is managed and how to change it (`Cluster.SettingsFileHint`).
-- Examples: `examples/autonomous/gerbil` (one keeper watching a status page) and `examples/autonomous/site-reliability-org` (a small organization with an executive lead, change rules, and an eval gate), both runnable on the fake harness with `scripts/run-autonomy-example.sh`.
+- Examples: `examples/autonomous/gerbil` (one keeper watching a status page) and `examples/autonomous/site-reliability-org` (a small organization with an executive lead, change rules, and an eval gate), both runnable on the fake harness with `scripts/run-autonomy-example.sh`, plus seven more organizations on the fake harness: `product-development`, `customer-support`, `security-operations`, `release-engineering`, `data-quality`, `content-marketing`, and `finance-operations`.
 - A Grafana Autonomy dashboard, autonomy metrics, and benchmarks for the keeper scheduler, messaging, and memory (`benchmarks/RESULTS.md`).
 - Security and accessibility review addenda for 0.3.0 in `docs/SECURITY_REVIEW.md` and `docs/testing/ACCESSIBILITY_REVIEW.md`.
 

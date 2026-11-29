@@ -11203,3 +11203,51 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "productDevelopment": {
+     "name": "プロダクト開発",
+     "body": "プロダクト責任者の下に、リサーチ、エンジニアリング、品質、ドキュメントのキーパーがいます。エンジニアリングから品質とドキュメントへのピアラインがあります。"
+    },
+    "customerSupport": {
+     "name": "カスタマーサポート",
+     "body": "サポート責任者の下に、トリアージ、二次対応、ナレッジベースのキーパーと、共有メモを整理するメモリーキュレーターがいます。"
+    },
+    "securityOperations": {
+     "name": "セキュリティ運用",
+     "body": "セキュリティ責任者の下に、脆弱性、アクセスレビュー、インシデントのキーパーがいます。封じ込めは必ず人が決めます。"
+    },
+    "releaseEngineering": {
+     "name": "リリースエンジニアリング",
+     "body": "リリースマネージャーの下に、CI の健全性、リリース準備、デプロイ監視のキーパーがいます。"
+    },
+    "dataQuality": {
+     "name": "データ品質",
+     "body": "データ基盤責任者の下に、鮮度、スキーマの変化、品質を見守るキーパーがいます。"
+    },
+    "contentMarketing": {
+     "name": "コンテンツマーケティング",
+     "body": "マーケティング責任者の下に、編集、SEO、コミュニティのキーパーがいます。下書きまでを行い、公開は人が承認します。"
+    },
+    "financeOperations": {
+     "name": "財務オペレーション",
+     "body": "財務責任者の下に、クラウド支出、買掛金、予算差異のキーパーがいます。お金を動かすことはありません。"
+    }
+   }
+  }
+ }
+});

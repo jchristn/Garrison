@@ -5598,3 +5598,28 @@ tips.views.studio.discardPending = "Supprime définitivement ce brouillon après
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "orgDesigner": {
+  "templates": {
+   "productDevelopment": "L'exemple de développement produit : un responsable produit avec des gardiens recherche, ingénierie et qualité, des budgets et une ligne transversale.",
+   "customerSupport": "L'exemple de support client : un responsable support, des gardiens tri, niveau 2 et base de connaissances, et un conservateur de mémoire.",
+   "securityOperations": "L'exemple d'opérations de sécurité : un responsable sécurité et trois gardiens qui consultent une personne avant tout confinement.",
+   "releaseEngineering": "L'exemple d'ingénierie des versions : un responsable des versions avec des gardiens santé de la CI, préparation et déploiements.",
+   "dataQuality": "L'exemple de qualité des données : un responsable plateforme de données avec des gardiens fraîcheur, dérive de schéma et qualité.",
+   "contentMarketing": "L'exemple de marketing de contenu : un responsable marketing et des gardiens qui rédigent du contenu sans jamais le publier.",
+   "financeOperations": "L'exemple d'opérations financières : un responsable financier et des gardiens qui surveillent dépenses et factures et consultent une personne pour les paiements."
+  }
+ }
+});

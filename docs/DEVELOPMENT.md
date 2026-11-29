@@ -191,7 +191,7 @@ Most new CLIs need only a harness profile (see `docs/HARNESSES.md`). A new outpu
 ./build-server.sh v0.3.0     # and build-worker.sh, build-dashboard.sh, or build-all.sh
 ```
 
-These legacy `build-*.sh` scripts publish immediately through Docker Build Cloud and update both the supplied tag and `latest`; they are publishing commands, not local build commands. For local images use `docker build` with the relevant Dockerfile or `docker/update.sh`. For reviewable multi-architecture OCI archives without publishing, use `k8s/scripts/publish-images.sh`; publishing requires its explicit `--push` flag. See the [Kubernetes image workflow](KUBERNETES.md#build-and-publish-multi-architecture-images).
+These legacy `build-*.sh` scripts publish immediately through Docker Build Cloud and update both the supplied tag and `latest`; they are publishing commands, not local build commands. For local images use `docker build` with the relevant Dockerfile; `docker/update.sh` only pulls the published tags. For reviewable multi-architecture OCI archives without publishing, use `k8s/scripts/publish-images.sh`; publishing requires its explicit `--push` flag. See the [Kubernetes image workflow](KUBERNETES.md#build-and-publish-multi-architecture-images).
 
 ## Deployment features during development
 

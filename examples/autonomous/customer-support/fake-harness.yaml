@@ -1,0 +1,122 @@
+# The customer support organization on the scripted fake harness. It needs no model and no credentials.
+# Apply it together with org.yaml.
+#
+# Each keeper's tick calls the Garrison MCP tools in its deployment's step1 to step4 parameters, so one round of ticks
+# plays a short story; README.md walks through it. The autonomy-script profile is the same document as in the other
+# autonomy examples, so applying several of them into one tenant leaves it unchanged.
+apiVersion: garrison/v1
+kind: HarnessProfile
+metadata:
+  name: autonomy-script
+  description: The fake harness, calling the Garrison MCP tools named in deployment parameters step1 to step4 in order
+spec:
+  harnessType: Generic
+  executable: garrison-fake-harness
+  promptDelivery: Stdin
+  mcpConfigFormat: ClaudeJson
+  mcpConfigFileName: mcp.json
+  outputParser: ClaudeStreamJson
+  resultSource: ParserFinalEvent
+  defaultTimeoutSeconds: 300
+  files:
+    - baseDirectory: Config
+      pathTemplate: mcp.json
+      contentTemplate: "{{> builtin/claude-code-mcp-config}}"
+      isSecret: true
+      condition: "{{resources.hasMcpServers}}"
+      mode: "600"
+  arguments:
+    - template: --format
+    - template: claude
+    - template: --mcp-config
+      condition: "{{resources.hasMcpServers}}"
+    - template: $GARRISON_CONFIG_DIR/mcp.json
+      condition: "{{resources.hasMcpServers}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step1}}"
+    - template: "{{deployment.parameters.step1}}"
+      condition: "{{deployment.parameters.step1}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step2}}"
+    - template: "{{deployment.parameters.step2}}"
+      condition: "{{deployment.parameters.step2}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step3}}"
+    - template: "{{deployment.parameters.step3}}"
+      condition: "{{deployment.parameters.step3}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step4}}"
+    - template: "{{deployment.parameters.step4}}"
+      condition: "{{deployment.parameters.step4}}"
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: cs-support-lead
+spec:
+  agent: cs-support-lead
+  harnessProfile: autonomy-script
+  managementAccess: OrgSubtree
+  timeoutSeconds: 120
+  prompts:
+    System: cs-lead-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Daily support brief","kind":"Brief","audience":"Board","health":"Degraded","body":"The oldest ticket is 5.5 hours old against a 4 hour target, mostly SSO password resets the help center does not cover. Knowledge has drafted an article for review, and tier two is waiting on a person for a refund exception.","metrics":[{"name":"oldest_ticket_hours","value":5.5,"unit":"hours"},{"name":"spend_percent_of_budget","value":19,"unit":"percent"}],"decisions":[{"text":"Review and publish the SSO reset article today."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Read the triage, tier two, and knowledge reports and briefed the board."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: cs-triage-keeper
+spec:
+  agent: cs-triage-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: cs-keeper-system
+  parameters:
+    step1: 'garrison,garrison_send_message,{"recipient":"cs-knowledge-keeper","subject":"31 SSO password reset tickets today","body":"31 tickets today ask how to reset a password on an SSO account, and the help center only covers the email login. Can you draft an article for that case?","urgency":"Normal"}'
+    step2: 'garrison,garrison_file_report,{"title":"Queue past target","kind":"Status","health":"Degraded","body":"The oldest open ticket is 5.5 hours old against a 4 hour target. Most of the backlog is SSO password resets, handed to the knowledge keeper.","metrics":[{"name":"oldest_ticket_hours","value":5.5,"unit":"hours"},{"name":"tickets_past_target","value":7}]}'
+    step3: 'garrison,garrison_keeper_complete_tick,{"outcome":"Attention","summary":"Seven tickets past target, mostly SSO resets. Asked the knowledge keeper for an article and reported it."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: cs-tier2-keeper
+spec:
+  agent: cs-tier2-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: cs-keeper-system
+  parameters:
+    step1: 'garrison,garrison_escalate,{"question":"A customer on the annual plan asks for three months of credit after last week''s outage. The policy allows one month. Approve the exception, or offer the one month the policy allows?","severity":"Warning","options":[{"key":"approve","label":"Approve three months"},{"key":"policy","label":"Offer one month"}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Escalated","summary":"Asked the on-call role about a three-month credit exception after the outage."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: cs-knowledge-keeper
+spec:
+  agent: cs-knowledge-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: cs-keeper-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Drafted an SSO password reset article","kind":"Status","health":"Healthy","body":"Triage sent 31 tickets about SSO password resets. The help center only covers email logins, so I drafted ''Reset your password when you sign in with SSO'' for review.","decisions":[{"text":"Send the SSO reset draft for review."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Drafted an SSO password reset article for review."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: cs-memory-curator
+spec:
+  agent: cs-memory-curator
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: builtin/memory-curator-system
+  parameters:
+    step1: 'garrison,garrison_memory_list,{"scope":"OrgUnit","maxResults":100}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Quiet","summary":"Listed the support unit memory. No duplicates to merge."}'

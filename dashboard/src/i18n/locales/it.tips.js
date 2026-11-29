@@ -5598,3 +5598,28 @@ tips.views.studio.discardPending = "Elimina definitivamente questa bozza dopo la
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "orgDesigner": {
+  "templates": {
+   "productDevelopment": "L'esempio di sviluppo prodotto: un capo prodotto con custodi per ricerca, ingegneria e qualità, budget e una linea tra pari.",
+   "customerSupport": "L'esempio di assistenza clienti: un capo assistenza, custodi per smistamento, secondo livello e base di conoscenza, e un curatore della memoria.",
+   "securityOperations": "L'esempio di operazioni di sicurezza: un capo sicurezza e tre custodi che chiedono a una persona prima di qualsiasi contenimento.",
+   "releaseEngineering": "L'esempio di ingegneria dei rilasci: un responsabile dei rilasci con custodi per salute della CI, preparazione e deploy.",
+   "dataQuality": "L'esempio di qualità dei dati: un capo piattaforma dati con custodi per aggiornamento delle pipeline, deriva degli schemi e qualità.",
+   "contentMarketing": "L'esempio di marketing dei contenuti: un capo marketing e custodi che scrivono bozze ma non pubblicano mai.",
+   "financeOperations": "L'esempio di operazioni finanziarie: un capo finanza e custodi che sorvegliano spesa e fatture e chiedono a una persona per i pagamenti."
+  }
+ }
+});

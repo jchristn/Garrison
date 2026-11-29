@@ -1,31 +1,28 @@
 # Garrison on Docker Compose: one control-plane server, two workers, the dashboard, and Postgres.
 #
 #   cd docker
-#   ./update.sh                 # first run: writes random keys and passwords to .env, then builds and starts
+#   ./env-secrets.sh            # first run only: writes random keys and passwords to .env
+#   ./update.sh                 # pulls the images, then recreates and starts the stack
 #
 # Dashboard http://127.0.0.1:8080 (tenant default, admin@garrison / password unless GARRISON_ADMIN_PASSWORD in .env says otherwise), REST
 # http://127.0.0.1:8700, MCP http://127.0.0.1:8701/mcp. Every port is overridable in .env.
 #
-# Each Garrison service names its image (jchristn77/garrison-*:v0.3.0) AND has a build stanza, so
-# `docker compose up` uses or pulls the named image and `docker compose up --build` (or update.sh) rebuilds it from
-# this repository. Third-party images are pinned. Host ports bind 127.0.0.1 only. The keys, passwords, and seeded
-# credentials have no defaults: Compose refuses to start until they are set in .env. update.sh, update.bat, and
+# Each Garrison service uses its published image (jchristn77/garrison-*:v0.3.0); nothing builds from source here.
+# Third-party images are pinned. Host ports bind 127.0.0.1 only. The keys, passwords, and seeded
+# credentials have no defaults: Compose refuses to start until they are set in .env. env-secrets.sh (env-secrets.ps1) and
 # factory/reset generate any that are missing, and the server itself refuses the public built-in defaults (SR-08).
 #
-# update.sh / update.bat rebuild the images and recreate the stack without touching data.
+# update.sh / update.bat pull the images and recreate the stack without touching data.
 # factory/reset.sh / factory/reset.bat delete all data (volumes) and start fresh.
 #
 # Observability starts with the application: Prometheus, Loki, Tempo, Grafana and Alloy share the Kubernetes
-# provisioning files. Grafana uses GARRISON_GRAFANA_PASSWORD from .env; update scripts generate it.
+# provisioning files. Grafana uses GARRISON_GRAFANA_PASSWORD from .env; env-secrets.sh generates it.
 # compose.observability.yaml remains a compatible explicit settings overlay for existing installations.
 
 name: 'garrison'
 
 x-worker: &worker
   image: 'jchristn77/garrison-worker:v0.3.0'
-  build:
-    context: '..'
-    dockerfile: 'src/Garrison.Worker/Dockerfile'
   restart: 'unless-stopped'
   stop_grace_period: 60s
   depends_on:
@@ -44,8 +41,8 @@ x-worker-environment: &worker-environment
   GARRISON_WORKER_SETTINGS_FILE: '/etc/garrison/garrison-worker.json'
   GARRISON_WORKER_SERVER_URL: 'http://garrison-server:8700'
   GARRISON_WORKER_CONTAINERIZED: 'true'
-  GARRISON_WORKER_ACCESS_KEY: '${GARRISON_NODE_ACCESS_KEY:?set GARRISON_NODE_ACCESS_KEY in docker/.env (update.sh generates it)}'
-  GARRISON_WORKER_SECRET_KEY: '${GARRISON_NODE_SECRET_KEY:?set GARRISON_NODE_SECRET_KEY in docker/.env (update.sh generates it)}'
+  GARRISON_WORKER_ACCESS_KEY: '${GARRISON_NODE_ACCESS_KEY:?set GARRISON_NODE_ACCESS_KEY in docker/.env (env-secrets.sh generates it)}'
+  GARRISON_WORKER_SECRET_KEY: '${GARRISON_NODE_SECRET_KEY:?set GARRISON_NODE_SECRET_KEY in docker/.env (env-secrets.sh generates it)}'
 
 services:
 
@@ -63,7 +60,7 @@ services:
     environment:
       POSTGRES_DB: 'garrison'
       POSTGRES_USER: 'garrison'
-      POSTGRES_PASSWORD: '${GARRISON_DB_PASSWORD:?set GARRISON_DB_PASSWORD in docker/.env (update.sh generates it)}'
+      POSTGRES_PASSWORD: '${GARRISON_DB_PASSWORD:?set GARRISON_DB_PASSWORD in docker/.env (env-secrets.sh generates it)}'
     volumes:
       - garrison-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -83,9 +80,6 @@ services:
     # scrapes garrison-server:9464. /metrics is not served on the REST port (Telemetry.ServeMetricsOnServicePort).
     hostname: 'garrison-server'
     image: 'jchristn77/garrison-server:v0.3.0'
-    build:
-      context: '..'
-      dockerfile: 'src/Garrison.Server/Dockerfile'
     restart: 'unless-stopped'
     ports:
       - '127.0.0.1:${GARRISON_REST_PORT:-8700}:8700'
@@ -106,18 +100,18 @@ services:
       # Where the Settings page tells people to change the read-only file: the bind mount below.
       GARRISON_SETTINGS_FILE_HINT: 'docker/server/garrison.json'
       GARRISON_NODE_ID: 'garrison-server'
-      GARRISON_DB_PASSWORD: '${GARRISON_DB_PASSWORD:?set GARRISON_DB_PASSWORD in docker/.env (update.sh generates it)}'
-      GARRISON_MASTER_KEY: '${GARRISON_MASTER_KEY:?set GARRISON_MASTER_KEY in docker/.env (update.sh generates it)}'
-      GARRISON_AUTH_SIGNING_KEY: '${GARRISON_AUTH_SIGNING_KEY:?set GARRISON_AUTH_SIGNING_KEY in docker/.env (update.sh generates it)}'
-      GARRISON_ADMIN_API_KEY: '${GARRISON_ADMIN_API_KEY:?set GARRISON_ADMIN_API_KEY in docker/.env (update.sh generates it)}'
+      GARRISON_DB_PASSWORD: '${GARRISON_DB_PASSWORD:?set GARRISON_DB_PASSWORD in docker/.env (env-secrets.sh generates it)}'
+      GARRISON_MASTER_KEY: '${GARRISON_MASTER_KEY:?set GARRISON_MASTER_KEY in docker/.env (env-secrets.sh generates it)}'
+      GARRISON_AUTH_SIGNING_KEY: '${GARRISON_AUTH_SIGNING_KEY:?set GARRISON_AUTH_SIGNING_KEY in docker/.env (env-secrets.sh generates it)}'
+      GARRISON_ADMIN_API_KEY: '${GARRISON_ADMIN_API_KEY:?set GARRISON_ADMIN_API_KEY in docker/.env (env-secrets.sh generates it)}'
       GARRISON_ADMIN_EMAIL: '${GARRISON_ADMIN_EMAIL:-admin@garrison}'
-      GARRISON_ADMIN_PASSWORD: '${GARRISON_ADMIN_PASSWORD:?set GARRISON_ADMIN_PASSWORD in docker/.env (update.sh generates it)}'
+      GARRISON_ADMIN_PASSWORD: '${GARRISON_ADMIN_PASSWORD:?set GARRISON_ADMIN_PASSWORD in docker/.env (env-secrets.sh generates it)}'
       # Development mode for a stack only you can reach: start with public default keys and passwords (docs/DOCKER.md).
       GARRISON_ALLOW_INSECURE_DEFAULTS: '${GARRISON_ALLOW_INSECURE_DEFAULTS:-false}'
-      GARRISON_DEFAULT_ACCESS_KEY: '${GARRISON_DEFAULT_ACCESS_KEY:?set GARRISON_DEFAULT_ACCESS_KEY in docker/.env (update.sh generates it)}'
-      GARRISON_DEFAULT_SECRET_KEY: '${GARRISON_DEFAULT_SECRET_KEY:?set GARRISON_DEFAULT_SECRET_KEY in docker/.env (update.sh generates it)}'
-      GARRISON_NODE_ACCESS_KEY: '${GARRISON_NODE_ACCESS_KEY:?set GARRISON_NODE_ACCESS_KEY in docker/.env (update.sh generates it)}'
-      GARRISON_NODE_SECRET_KEY: '${GARRISON_NODE_SECRET_KEY:?set GARRISON_NODE_SECRET_KEY in docker/.env (update.sh generates it)}'
+      GARRISON_DEFAULT_ACCESS_KEY: '${GARRISON_DEFAULT_ACCESS_KEY:?set GARRISON_DEFAULT_ACCESS_KEY in docker/.env (env-secrets.sh generates it)}'
+      GARRISON_DEFAULT_SECRET_KEY: '${GARRISON_DEFAULT_SECRET_KEY:?set GARRISON_DEFAULT_SECRET_KEY in docker/.env (env-secrets.sh generates it)}'
+      GARRISON_NODE_ACCESS_KEY: '${GARRISON_NODE_ACCESS_KEY:?set GARRISON_NODE_ACCESS_KEY in docker/.env (env-secrets.sh generates it)}'
+      GARRISON_NODE_SECRET_KEY: '${GARRISON_NODE_SECRET_KEY:?set GARRISON_NODE_SECRET_KEY in docker/.env (env-secrets.sh generates it)}'
       # Internal URLs: agents on the workers call back into Garrison (delegation) through these, so they use the
       # service name. They are never shown in A2A agent cards.
       GARRISON_MCP_PUBLIC_URL: 'http://garrison-server:8701'
@@ -179,10 +173,7 @@ services:
   garrison-dashboard:
     container_name: 'garrison-dashboard'
     image: 'jchristn77/garrison-dashboard:v0.3.0'
-    # Serves the operator console at / and the agentic app UI at /apps/{slug}/; builds from the repository root.
-    build:
-      context: '..'
-      dockerfile: 'dashboard/Dockerfile'
+    # Serves the operator console at / and the agentic app UI at /apps/{slug}/.
     restart: 'unless-stopped'
     ports:
       - '127.0.0.1:${GARRISON_DASHBOARD_PORT:-8080}:80'
@@ -218,7 +209,7 @@ services:
       # Named in the bootstrap's skip messages, so they point at docker/.env rather than a Kubernetes Secret.
       GARRISON_CREDENTIALS_SOURCE: 'docker/.env'
       GARRISON_CODEX_AUTH_VARIABLE: 'CODEX_AUTH_JSON_FILE'
-      GARRISON_ADMIN_API_KEY: '${GARRISON_ADMIN_API_KEY:?set GARRISON_ADMIN_API_KEY in docker/.env (update.sh generates it)}'
+      GARRISON_ADMIN_API_KEY: '${GARRISON_ADMIN_API_KEY:?set GARRISON_ADMIN_API_KEY in docker/.env (env-secrets.sh generates it)}'
       ANTHROPIC_API_KEY: '${ANTHROPIC_API_KEY:-}'
       CLAUDE_CODE_OAUTH_TOKEN: '${CLAUDE_CODE_OAUTH_TOKEN:-}'
       OPENAI_API_KEY: '${OPENAI_API_KEY:-}'
@@ -330,7 +321,7 @@ services:
       - '127.0.0.1:${GARRISON_GRAFANA_PORT:-3000}:3000'
     environment:
       GF_SECURITY_ADMIN_USER: 'admin'
-      GF_SECURITY_ADMIN_PASSWORD: '${GARRISON_GRAFANA_PASSWORD:?set GARRISON_GRAFANA_PASSWORD in docker/.env (update.sh generates it)}'
+      GF_SECURITY_ADMIN_PASSWORD: '${GARRISON_GRAFANA_PASSWORD:?set GARRISON_GRAFANA_PASSWORD in docker/.env (env-secrets.sh generates it)}'
       GF_SERVER_ROOT_URL: 'http://127.0.0.1:${GARRISON_GRAFANA_PORT:-3000}'
       GF_USERS_ALLOW_SIGN_UP: 'false'
       GF_ANALYTICS_REPORTING_ENABLED: 'false'

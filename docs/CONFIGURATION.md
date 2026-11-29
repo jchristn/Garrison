@@ -105,7 +105,7 @@ All database settings need a restart. Size the pool so that `max_connections >= 
 
 These seed the first boot and protect stored secrets.
 
-The defaults below are public. The server refuses to start while `Security.MasterKey`, `Auth.SigningKey`, `Auth.AdminApiKey`, `Security.DefaultSecretKey`, or `Security.NodeSecretKey` is empty or equal to its default, or `Security.AdminPassword` is empty, and names the environment variables to set. The administrator password `password` is allowed: every install signs in as `admin@garrison` / `password` until someone changes it. Docker Compose and Kubernetes generate real values for the keys (`docker/update.sh`, `k8s/scripts/generate-secrets.sh`). For local development only, set `GARRISON_ALLOW_INSECURE_DEFAULTS=true`.
+The defaults below are public. The server refuses to start while `Security.MasterKey`, `Auth.SigningKey`, `Auth.AdminApiKey`, `Security.DefaultSecretKey`, or `Security.NodeSecretKey` is empty or equal to its default, or `Security.AdminPassword` is empty, and names the environment variables to set. The administrator password `password` is allowed: every install signs in as `admin@garrison` / `password` until someone changes it. Docker Compose and Kubernetes generate real values for the keys (`docker/env-secrets.sh`, `k8s/scripts/generate-secrets.sh`). For local development only, set `GARRISON_ALLOW_INSECURE_DEFAULTS=true`.
 
 | Path | Default | Meaning |
 |---|---|---|

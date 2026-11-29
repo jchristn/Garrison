@@ -14,8 +14,8 @@ import { orgErrorMessage, organizationFormErrors, organizationFormToBody, organi
 import { ORG_TEMPLATES, appliedOrganizationId, orgTemplate, templateContents } from '../../utils/orgTemplates';
 
 /**
- * Start a new organization from a template (LP3.8). Blank asks for a name and creates an empty organization. Gerbil
- * (one keeper) and Site reliability (examples/autonomous/site-reliability-org) apply the example manifest through the
+ * Start a new organization from a template (LP3.8). Blank asks for a name and creates an empty organization. The others
+ * (gerbil, site reliability, product development, and the rest under examples/autonomous) apply the example manifest through the
  * manifest apply route: first as a dry run, so the dialog names everything the apply will create or change, then for
  * real once the person confirms. The new organization opens in the Design tab. Applying needs the manifest apply
  * permission, the same as the Manifests page; the server refuses a caller without it.

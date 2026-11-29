@@ -11250,3 +11250,51 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(it, {
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "productDevelopment": {
+     "name": "Sviluppo prodotto",
+     "body": "Un capo prodotto con custodi per ricerca, ingegneria, qualità e documentazione, e linee tra pari dall'ingegneria a qualità e documentazione."
+    },
+    "customerSupport": {
+     "name": "Assistenza clienti",
+     "body": "Un capo assistenza con custodi per smistamento, secondo livello e base di conoscenza, e un curatore della memoria per le note condivise."
+    },
+    "securityOperations": {
+     "name": "Operazioni di sicurezza",
+     "body": "Un capo sicurezza con custodi per vulnerabilità, revisione degli accessi e incidenti. Ogni contenimento lo decide una persona."
+    },
+    "releaseEngineering": {
+     "name": "Ingegneria dei rilasci",
+     "body": "Un responsabile dei rilasci con custodi per salute della CI, preparazione del rilascio e controllo dei deploy."
+    },
+    "dataQuality": {
+     "name": "Qualità dei dati",
+     "body": "Un capo piattaforma dati con custodi per aggiornamento, deriva degli schemi e qualità che sorvegliano le pipeline."
+    },
+    "contentMarketing": {
+     "name": "Marketing dei contenuti",
+     "body": "Un capo marketing con custodi per redazione, SEO e community. Scrivono bozze; una persona approva ogni pubblicazione."
+    },
+    "financeOperations": {
+     "name": "Operazioni finanziarie",
+     "body": "Un capo finanza con custodi per spesa cloud, fornitori e scostamenti di budget. Non spostano mai denaro."
+    }
+   }
+  }
+ }
+});

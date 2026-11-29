@@ -57,11 +57,12 @@ Workers report the tools they find, so runs that need pandoc or LibreOffice go o
 
 ## Docker Compose
 
-The repository's `docker/` directory runs one server, two workers, the dashboard, PostgreSQL, and Prometheus, Grafana, Tempo, Loki, and Alloy. Its update script generates keys and passwords into `docker/.env`; provider credentials are optional and enable the matching sample deployments.
+The repository's `docker/` directory runs one server, two workers, the dashboard, PostgreSQL, and Prometheus, Grafana, Tempo, Loki, and Alloy. `env-secrets.sh` generates keys and passwords into `docker/.env`; provider credentials are optional and enable the matching sample deployments.
 
 ```bash
 git clone https://github.com/jchristn/Garrison && cd Garrison/docker
-./update.sh --pull        # pull the v0.3.0 images and start the stack; without --pull it builds them from the checkout
+./env-secrets.sh          # first install only
+./update.sh               # pull the v0.3.0 images and start the stack
 ```
 
 Open http://127.0.0.1:8080 and sign in to tenant `default` as `admin@garrison` with the password `update.sh` printed (`GARRISON_ADMIN_PASSWORD` in `docker/.env`). Allow 8 GB of Docker memory and about 10 GB of disk as a starting point; harness workloads and telemetry retention can need more. See [docs/DOCKER.md](https://github.com/jchristn/Garrison/blob/main/docs/DOCKER.md).

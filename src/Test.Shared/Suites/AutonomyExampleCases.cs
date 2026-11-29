@@ -198,6 +198,106 @@ namespace Test.Shared.Suites
             }
         }
 
+        /// <summary>
+        /// The organization templates (product development, customer support, security operations, release engineering,
+        /// data quality, content marketing, finance operations) apply side by side in one tenant with the site-reliability
+        /// organization, re-apply unchanged, publish their charts, and each scripted tick completes with its outcome and
+        /// sends its messages along a peer line.
+        /// </summary>
+        /// <param name="provider">Database provider.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        internal static async Task OrganizationTemplatesAsync(DatabaseTypeEnum provider, CancellationToken token)
+        {
+            string root = MemoryRoot();
+            try
+            {
+                await using (TestCluster cluster = await TestCluster.StartAsync(provider, 1, s => EnableMemory(s, root), token).ConfigureAwait(false))
+                {
+                    TestServerHost host = cluster.Server;
+                    host.Server.Context.Get<MaintenanceService>().Keepers = null;
+                    KeeperScheduler scheduler = host.Server.Context.Get<KeeperScheduler>();
+                    OrganizationService organizations = host.Server.Context.Get<OrganizationService>();
+
+                    List<string> bundles = new List<string> { Bundle("site-reliability-org/org.yaml", "site-reliability-org/fake-harness.yaml") };
+                    bundles.AddRange(_OrgTemplates.Select(x => Bundle(x.Directory + "/org.yaml", x.Directory + "/fake-harness.yaml")));
+                    foreach (string bundle in bundles)
+                    {
+                        ManifestApply applied = await ExamplesSuite.ApplyAsync(host, bundle, token).ConfigureAwait(false);
+                        Assert.True(applied.Items.All(i => i.Result == ManifestApplyResultEnum.Created || (i.Kind == "HarnessProfile" && i.Result == ManifestApplyResultEnum.Unchanged)),
+                            "Every document is new except the shared autonomy-script profile: " + Changed(applied));
+                    }
+                    foreach (string bundle in bundles)
+                    {
+                        ManifestApply again = await ExamplesSuite.ApplyAsync(host, bundle, token).ConfigureAwait(false);
+                        Assert.Equal(again.DocumentCount, again.UnchangedCount, "Re-applying changes nothing: " + Changed(again));
+                    }
+
+                    List<string> mandates = new List<string> { "reliability-lead-brief", "uptime-watch", "latency-watch", "dependency-watch", "memory-curation" };
+                    mandates.AddRange(_OrgTemplates.SelectMany(x => x.Outcomes.Keys));
+                    foreach (string name in mandates)
+                    {
+                        await HttpTestHelpers.SendAsync<Mandate>(host.AdminClient, HttpMethod.Post, T(host) + "/mandates/" + name + "/pause", null, 200, token).ConfigureAwait(false);
+                    }
+
+                    foreach (OrgTemplateExample example in _OrgTemplates)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        Organization org = Assert.NotNull(await organizations.FindAsync(host.TenantId, example.Organization, token).ConfigureAwait(false), "Organization " + example.Organization);
+                        Assert.True(org.CurrentRevisionId != null, "The apply published " + example.Organization);
+                        List<OrgUnit> units = await host.Server.Context.Database.Organizations.ListUnitsAsync(host.TenantId, org.Id, token).ConfigureAwait(false);
+                        Assert.Equal(example.UnitCount, units.Count, "Units of " + example.Organization);
+
+                        foreach (KeyValuePair<string, TickOutcomeEnum> expected in example.Outcomes)
+                        {
+                            MandateTick tick = await ResumeAndTickAsync(host, scheduler, expected.Key, token).ConfigureAwait(false);
+                            Assert.True(tick.Outcome == expected.Value, expected.Key + " completes " + expected.Value + ": " + Serializer.Serialize(tick));
+                        }
+
+                        foreach (KeyValuePair<string, string> line in example.Messages)
+                        {
+                            EnumerationResult<AgentMessage> sent = await HttpTestHelpers.SendAsync<EnumerationResult<AgentMessage>>(host.AdminClient, HttpMethod.Get, T(host) + "/messages?sender=" + line.Key, null, 200, token).ConfigureAwait(false);
+                            Assert.True(sent.Objects.Any(m => m.RecipientAgentName == line.Value && m.Status != MessageStatusEnum.Rejected),
+                                line.Key + " sends a message to " + line.Value + " along a peer line: " + Serializer.Serialize(sent.Objects));
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                DeleteRoot(root);
+            }
+        }
+
+        #endregion
+
+        #region Private-Members
+
+        private static readonly List<OrgTemplateExample> _OrgTemplates = new List<OrgTemplateExample>
+        {
+                new OrgTemplateExample("product-development", "product-development-org", 5,
+                    new Dictionary<string, TickOutcomeEnum> { { "pd-product-lead-brief", TickOutcomeEnum.Acted }, { "pd-discovery-watch", TickOutcomeEnum.Acted }, { "pd-build-watch", TickOutcomeEnum.Attention }, { "pd-quality-watch", TickOutcomeEnum.Escalated }, { "pd-docs-watch", TickOutcomeEnum.Acted } },
+                    new Dictionary<string, string> { { "pd-build-keeper", "pd-qa-keeper" }, { "pd-docs-keeper", "pd-build-keeper" } }),
+                new OrgTemplateExample("customer-support", "customer-support-org", 4,
+                    new Dictionary<string, TickOutcomeEnum> { { "cs-support-lead-brief", TickOutcomeEnum.Acted }, { "cs-triage-watch", TickOutcomeEnum.Attention }, { "cs-tier-two-watch", TickOutcomeEnum.Escalated }, { "cs-knowledge-watch", TickOutcomeEnum.Acted }, { "cs-memory-curation", TickOutcomeEnum.Quiet } },
+                    new Dictionary<string, string> { { "cs-triage-keeper", "cs-knowledge-keeper" } }),
+                new OrgTemplateExample("security-operations", "security-operations-org", 4,
+                    new Dictionary<string, TickOutcomeEnum> { { "secops-security-lead-brief", TickOutcomeEnum.Acted }, { "secops-vulnerability-watch", TickOutcomeEnum.Acted }, { "secops-access-review", TickOutcomeEnum.Attention }, { "secops-incident-watch", TickOutcomeEnum.Escalated } },
+                    new Dictionary<string, string> { { "secops-incident-keeper", "secops-vuln-keeper" } }),
+                new OrgTemplateExample("release-engineering", "release-engineering-org", 4,
+                    new Dictionary<string, TickOutcomeEnum> { { "rel-release-manager-brief", TickOutcomeEnum.Acted }, { "rel-ci-watch", TickOutcomeEnum.Attention }, { "rel-readiness-watch", TickOutcomeEnum.Acted }, { "rel-deploy-watch", TickOutcomeEnum.Escalated } },
+                    new Dictionary<string, string> { { "rel-ci-keeper", "rel-readiness-keeper" } }),
+                new OrgTemplateExample("data-quality", "data-quality-org", 4,
+                    new Dictionary<string, TickOutcomeEnum> { { "data-platform-lead-brief", TickOutcomeEnum.Acted }, { "data-freshness-watch", TickOutcomeEnum.Attention }, { "data-schema-watch", TickOutcomeEnum.Escalated }, { "data-quality-watch", TickOutcomeEnum.Quiet } },
+                    new Dictionary<string, string> { { "data-freshness-keeper", "data-quality-keeper" } }),
+                new OrgTemplateExample("content-marketing", "content-marketing-org", 4,
+                    new Dictionary<string, TickOutcomeEnum> { { "mkt-marketing-lead-brief", TickOutcomeEnum.Acted }, { "mkt-editorial-watch", TickOutcomeEnum.Attention }, { "mkt-seo-watch", TickOutcomeEnum.Acted }, { "mkt-community-watch", TickOutcomeEnum.Escalated } },
+                    new Dictionary<string, string> { { "mkt-editorial-keeper", "mkt-seo-keeper" } }),
+                new OrgTemplateExample("finance-operations", "finance-operations-org", 4,
+                    new Dictionary<string, TickOutcomeEnum> { { "fin-ops-lead-brief", TickOutcomeEnum.Acted }, { "fin-cloud-spend-watch", TickOutcomeEnum.Attention }, { "fin-payables-watch", TickOutcomeEnum.Escalated }, { "fin-variance-watch", TickOutcomeEnum.Acted } },
+                    new Dictionary<string, string> { { "fin-spend-keeper", "fin-variance-keeper" } })
+        };
+
         #endregion
 
         #region Private-Methods

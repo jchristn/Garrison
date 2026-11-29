@@ -11203,3 +11203,51 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "productDevelopment": {
+     "name": "產品開發",
+     "body": "一個產品負責人，下面有研究、工程、品質同文件守護者，工程同品質、文件之間有同級線路。"
+    },
+    "customerSupport": {
+     "name": "客戶支援",
+     "body": "一個支援負責人，下面有分流、二線同知識庫守護者，仲有一個整理共享筆記嘅記憶整理員。"
+    },
+    "securityOperations": {
+     "name": "安全運作",
+     "body": "一個安全負責人，下面有漏洞、存取審查同事件守護者。任何圍堵動作都係由人決定。"
+    },
+    "releaseEngineering": {
+     "name": "發佈工程",
+     "body": "一個發佈經理，下面有 CI 健康、發佈準備同部署監察守護者。"
+    },
+    "dataQuality": {
+     "name": "數據質素",
+     "body": "一個數據平台負責人，下面有睇住管道新鮮度、結構漂移同數據質素嘅守護者。"
+    },
+    "contentMarketing": {
+     "name": "內容營銷",
+     "body": "一個營銷負責人，下面有編輯、SEO 同社群守護者。佢哋淨係起草，任何發佈都要人批准。"
+    },
+    "financeOperations": {
+     "name": "財務運作",
+     "body": "一個財務負責人，下面有雲端開支、應付賬款同預算差異守護者。佢哋從來唔會郁錢。"
+    }
+   }
+  }
+ }
+});

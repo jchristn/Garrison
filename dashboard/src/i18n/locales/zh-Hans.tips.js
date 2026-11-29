@@ -5595,3 +5595,28 @@ tips.views.studio.discardPending = "确认后永久删除此草稿，并取消�
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "orgDesigner": {
+  "templates": {
+   "productDevelopment": "产品开发示例：一名产品负责人，配有调研、工程和质量守护者、预算和一条对等线路。",
+   "customerSupport": "客户支持示例：一名支持负责人，分诊、二线和知识库守护者，以及一名记忆整理员。",
+   "securityOperations": "安全运营示例：一名安全负责人和三个在任何遏制操作前都会询问人的守护者。",
+   "releaseEngineering": "发布工程示例：一名发布经理，配有 CI 健康、就绪和部署监控守护者。",
+   "dataQuality": "数据质量示例：一名数据平台负责人，配有管道新鲜度、模式漂移和数据质量守护者。",
+   "contentMarketing": "内容营销示例：一名营销负责人和只起草内容、从不发布的守护者。",
+   "financeOperations": "财务运营示例：一名财务负责人和监控支出与发票、付款前询问人的守护者。"
+  }
+ }
+});

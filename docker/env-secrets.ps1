@@ -1,5 +1,5 @@
 # =============================================================================
-#  env-secrets.ps1 - Windows version of env-secrets.sh, called by update.bat
+#  env-secrets.ps1 - Windows version of env-secrets.sh; run once before the first update.bat
 #  and factory\reset.bat. Makes sure docker\.env holds every key, password,
 #  and seeded credential the Compose stack requires (compose.yaml has no
 #  defaults for them, and the server refuses its public built-in defaults).

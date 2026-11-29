@@ -11297,3 +11297,51 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "productDevelopment": {
+     "name": "Produktentwicklung",
+     "body": "Eine Produktleitung mit Wächtern für Forschung, Entwicklung, Qualität und Dokumentation sowie Querverbindungen von der Entwicklung zu Qualität und Dokumentation."
+    },
+    "customerSupport": {
+     "name": "Kundensupport",
+     "body": "Eine Supportleitung mit Wächtern für Triage, zweite Ebene und Wissensdatenbank sowie einem Speicherkurator für gemeinsame Notizen."
+    },
+    "securityOperations": {
+     "name": "Sicherheitsbetrieb",
+     "body": "Eine Sicherheitsleitung mit Wächtern für Schwachstellen, Zugriffsprüfung und Vorfälle. Jede Eindämmung entscheidet ein Mensch."
+    },
+    "releaseEngineering": {
+     "name": "Release Engineering",
+     "body": "Ein Release-Manager mit Wächtern für CI-Zustand, Release-Bereitschaft und Deployments."
+    },
+    "dataQuality": {
+     "name": "Datenqualität",
+     "body": "Eine Datenplattformleitung mit Wächtern für Aktualität, Schemaabweichungen und Qualität Ihrer Pipelines."
+    },
+    "contentMarketing": {
+     "name": "Content-Marketing",
+     "body": "Eine Marketingleitung mit Wächtern für Redaktion, SEO und Community. Sie entwerfen; ein Mensch gibt jede Veröffentlichung frei."
+    },
+    "financeOperations": {
+     "name": "Finanzbetrieb",
+     "body": "Eine Finanzleitung mit Wächtern für Cloud-Kosten, Verbindlichkeiten und Budgetabweichungen. Sie bewegen nie Geld."
+    }
+   }
+  }
+ }
+});

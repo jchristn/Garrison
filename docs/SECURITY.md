@@ -15,7 +15,7 @@ Every one of these defaults is public, so change them all:
 | `Security.DefaultAccessKey` / `DefaultSecretKey` | `access_garrison_default` / `secret_garrison_default_change_me` | Random values before first start, or rotate the credential afterwards |
 | `Security.NodeAccessKey` / `NodeSecretKey` | `access_garrison_node` / `secret_garrison_node_change_me` | Random values, set identically on the server and every worker |
 
-`k8s/scripts/generate-secrets.sh` generates all of these for Kubernetes except the administrator password, which is `GARRISON_ADMIN_PASSWORD` when set and otherwise `password`. For Docker Compose, `docker/update.sh` and `docker/factory/reset.sh` generate any that are missing into `docker/.env` (again with `password` for the administrator), and `compose.yaml` has no defaults for them. Terminate TLS at the ingress (or set `Rest.Ssl`); credentials and tokens otherwise cross the network in the clear.
+`k8s/scripts/generate-secrets.sh` generates all of these for Kubernetes except the administrator password, which is `GARRISON_ADMIN_PASSWORD` when set and otherwise `password`. For Docker Compose, `docker/env-secrets.sh` and `docker/factory/reset.sh` generate any that are missing into `docker/.env` (again with `password` for the administrator), and `compose.yaml` has no defaults for them. Terminate TLS at the ingress (or set `Rest.Ssl`); credentials and tokens otherwise cross the network in the clear.
 
 ## Identities
 

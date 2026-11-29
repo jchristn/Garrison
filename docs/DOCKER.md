@@ -6,20 +6,19 @@
 
 You need Docker with Compose v2 (Docker Desktop on macOS and Windows, or Docker Engine with the Compose plugin on Linux). Allow at least 10 GB of free disk for application and observability images, build cache and retained telemetry. Start with 8 GB allocated to Docker, then size for concurrent harness workloads. The observability containers alone have combined memory limits of about 2.4 GB; these are limits, not an idle-memory measurement.
 
-The first source build downloads .NET base images, Node.js, the Claude Code and Codex packages, and Mux dependencies. Build time and image size depend on architecture, network access and cached layers. `./update.sh --pull` instead uses the image tags in `compose.yaml`; published images contain the source from their build, so rebuild locally to use newer checkout changes.
-
-The worker build runs `claude --version` and `codex --version` after installing them. Both packages fetch their native binaries as optional npm dependencies, which npm skips without an error when a download breaks, so a flaky connection would otherwise produce a worker that cannot run either harness. If the build fails at that step, run `./update.sh` again.
+`compose.yaml` runs the published images `jchristn77/garrison-server`, `garrison-worker`, and `garrison-dashboard` at tag `v0.3.0`; nothing builds from source. The first pull downloads the worker image with the Claude Code, Codex, and Mux harnesses in it. To run changes from a checkout, publish images with the `build-*.sh` scripts (`docs/DEVELOPMENT.md`, "Images") and pull them.
 
 ## Start
 
 ```bash
 cd docker
+./env-secrets.sh              # first install only; Windows: powershell -File env-secrets.ps1
 ./update.sh                   # Windows: update.bat
 ```
 
-`update.sh` first makes sure `docker/.env` holds every key and password the stack needs. It creates `.env` from `.env.example` when there is none, then appends a random value for each of these that is missing: `GARRISON_MASTER_KEY`, `GARRISON_AUTH_SIGNING_KEY`, `GARRISON_ADMIN_API_KEY`, `GARRISON_DB_PASSWORD`, the default and node access and secret keys, and `GARRISON_GRAFANA_PASSWORD`. A missing `GARRISON_ADMIN_PASSWORD` is set to `password`, so you sign in as `admin@garrison` / `password`; change it in the dashboard after signing in. Values already in `.env` (or in your shell environment) are kept. The script that does this is `env-secrets.sh` (`env-secrets.ps1` on Windows), and you can run it on its own.
+`env-secrets.sh` makes sure `docker/.env` holds every key and password the stack needs. It creates `.env` from `.env.example` when there is none, then appends a random value for each of these that is missing: `GARRISON_MASTER_KEY`, `GARRISON_AUTH_SIGNING_KEY`, `GARRISON_ADMIN_API_KEY`, `GARRISON_DB_PASSWORD`, the default and node access and secret keys, and `GARRISON_GRAFANA_PASSWORD`. A missing `GARRISON_ADMIN_PASSWORD` is set to `password`, so you sign in as `admin@garrison` / `password`; change it in the dashboard after signing in. Values already in `.env` (or in your shell environment) are kept, so running it again is safe.
 
-Then it checks that the host ports are free, builds the three Garrison images from this repository, recreates the stack, and prints the container status and the URLs:
+`update.sh` then runs `docker compose pull`, `docker compose down`, `docker compose up -d`, and `docker ps -a`. Once the containers are up:
 
 | What | Default URL or value |
 |---|---|
@@ -37,7 +36,7 @@ Read the values with `grep -E '^GARRISON_(ADMIN_PASSWORD|ADMIN_API_KEY)=' docker
 
 ### Stacks created before keys were required
 
-`update.sh` will not invent the database password, the master key, the administrator password, or the seeded credentials while the Postgres volume of this Compose project exists, because the database was created with the old values and new ones would lock the stack out of its own data. It stops and names the missing variables instead. A stack created when `compose.yaml` still had defaults used `GARRISON_DB_PASSWORD=garrison`; add that line to `.env` (or rotate the Postgres password and use the new one) and run `./update.sh` again. If any value in `.env` is still a public default, `update.sh` names it as well. Change the administrator password and seeded credentials through the dashboard or API first, then in `.env`, since the server only applies them when it seeds a new database. A factory reset deletes the data and generates everything that is missing.
+`env-secrets.sh` will not invent the database password, the master key, the administrator password, or the seeded credentials while the Postgres volume of this Compose project exists, because the database was created with the old values and new ones would lock the stack out of its own data. It stops and names the missing variables instead. A stack created when `compose.yaml` still had defaults used `GARRISON_DB_PASSWORD=garrison`; add that line to `.env` (or rotate the Postgres password and use the new one) and run `./env-secrets.sh` again. If any value in `.env` is still a public default, `env-secrets.sh` names it as well. Change the administrator password and seeded credentials through the dashboard or API first, then in `.env`, since the server only applies them when it seeds a new database. A factory reset deletes the data and generates everything that is missing.
 
 The check only looks at the volumes of the project this directory resolves to (`COMPOSE_PROJECT_NAME`, else `garrison`), so volumes of another project never stop it. When it stops right after creating `.env`, the volumes belong to an earlier stack whose `.env` you no longer have here, for example a second clone of the repository. It then offers three ways out: copy the values from that stack's `.env`, set a new `COMPOSE_PROJECT_NAME` to leave that data alone, or run the factory reset to delete it.
 
@@ -49,21 +48,13 @@ For a development stack that only you can reach, you can keep the public default
 GARRISON_ALLOW_INSECURE_DEFAULTS=true
 ```
 
-`update.sh` and `update.bat` then list the defaults still in use and continue instead of stopping, and Compose passes the setting to the server, which starts with a warning naming each default. Missing values are still generated, and `GARRISON_DB_PASSWORD` must still match the Postgres volume. Anyone who can reach the stack can sign in with the defaults, so never set it on a stack bound to anything but `127.0.0.1`, and remove the line (after rotating the values) before you share the machine or expose a port. The same switch is `Security.AllowInsecureDefaults` in the server settings (`docs/CONFIGURATION.md`).
+`env-secrets.sh` and `env-secrets.ps1` then list the defaults still in use and continue instead of stopping, and Compose passes the setting to the server, which starts with a warning naming each default. Missing values are still generated, and `GARRISON_DB_PASSWORD` must still match the Postgres volume. Anyone who can reach the stack can sign in with the defaults, so never set it on a stack bound to anything but `127.0.0.1`, and remove the line (after rotating the values) before you share the machine or expose a port. The same switch is `Security.AllowInsecureDefaults` in the server settings (`docs/CONFIGURATION.md`).
 
 Every port binds to `127.0.0.1` only, so nothing is reachable from other machines.
 
 ## When a port is already taken
 
-Another application on 8080 or 8700 is common. `update.sh` checks before it builds and stops with a message like this:
-
-```text
-These host ports are taken by something else:
-  GARRISON_REST_PORT=8700 (127.0.0.1:8700 is already in use)
-Pick free ports in docker/.env (copy .env.example if you have not), for example GARRISON_REST_PORT=9700, then run this again.
-```
-
-Edit the four port lines in `.env`, for example:
+Another application on 8080 or 8700 is common. `docker compose up` then fails with `Bind for 127.0.0.1:8700 failed: port is already allocated` (or similar). Edit the four port lines in `.env`, for example:
 
 ```bash
 GARRISON_REST_PORT=9700
@@ -72,7 +63,7 @@ GARRISON_DASHBOARD_PORT=9080
 GARRISON_POSTGRES_PORT=9433
 ```
 
-and run `./update.sh` again. Only the host side changes. Inside the Docker network the services still talk on their usual ports, so delegation and the dashboard's API proxy keep working, and the URLs `update.sh` prints follow your `.env`. Everywhere else in these documents, read 8700, 8701, and 8080 as your ports.
+and run `./update.sh` again. Only the host side changes. Inside the Docker network the services still talk on their usual ports, so delegation and the dashboard's API proxy keep working. Everywhere else in these documents, read 8700, 8701, and 8080 as your ports.
 
 ## Harness credentials
 
@@ -160,12 +151,10 @@ The default Compose stack includes Prometheus, Loki, Tempo, Grafana with the dom
 
 ```bash
 cd docker
-./update.sh                        # Windows: update.bat; combines with --pull
-# or, without rebuilding:
-docker compose up -d
+./update.sh                        # Windows: update.bat
 ```
 
-Existing commands using `--observability` and `compose.observability.yaml` remain compatible. Set `GARRISON_OTLP_ENABLE=false` and `GARRISON_WORKER_OTLP_ENABLE=false` only when intentionally disabling trace export.
+`compose.observability.yaml` remains a compatible settings overlay for existing installations. Set `GARRISON_OTLP_ENABLE=false` and `GARRISON_WORKER_OTLP_ENABLE=false` only when intentionally disabling trace export.
 
 | What | Default URL or value |
 |---|---|
@@ -174,7 +163,7 @@ Existing commands using `--observability` and `compose.observability.yaml` remai
 | Loki | http://127.0.0.1:3100 |
 | Tempo | http://127.0.0.1:3200 |
 
-The ports are `GARRISON_GRAFANA_PORT`, `GARRISON_PROMETHEUS_PORT`, `GARRISON_LOKI_PORT`, and `GARRISON_TEMPO_PORT` in `.env`, and the services are already in the default Compose file. The optional `--observability` compatibility path also checks those four ports before a fresh start; the ordinary script currently prechecks only application/database ports. Check observability port availability if Compose reports a binding conflict.
+The ports are `GARRISON_GRAFANA_PORT`, `GARRISON_PROMETHEUS_PORT`, `GARRISON_LOKI_PORT`, and `GARRISON_TEMPO_PORT` in `.env`, and the services are already in the default Compose file. Change them there if Compose reports a binding conflict.
 
 How it is wired:
 
@@ -182,7 +171,7 @@ How it is wired:
 - Alloy reads the logs of this project's Garrison containers through the Docker socket (mounted read-only) and ships them to Loki with `app="garrison"`, `component`, `node`, and `level` (`docker/observability/config.alloy`). It also receives OTLP on 4317 and 4318 inside the Compose network and forwards traces to Tempo.
 - Loki, Tempo, the Grafana datasources and dashboard provider, and the dashboards themselves are mounted from `k8s/components/observability`, so Compose and Kubernetes run the same configuration.
 
-Retention is 3 days (or 1 GB) for metrics, 72 hours for logs, and 24 hours for traces. The five containers have memory limits that add up to 2.4 GB; with light traffic they use about 600 MB. The observability services start by default with the application. Their volumes stay until a factory reset. The `--observability` option remains compatible with existing automation.
+Retention is 3 days (or 1 GB) for metrics, 72 hours for logs, and 24 hours for traces. The five containers have memory limits that add up to 2.4 GB; with light traffic they use about 600 MB. The observability services start by default with the application. Their volumes stay until a factory reset.
 
 ## Stop, update, and reset
 
@@ -190,15 +179,15 @@ Retention is 3 days (or 1 GB) for metrics, 72 hours for logs, and 24 hours for t
 |---|---|---|
 | `docker compose stop` | Stops the containers; `docker compose start` brings them back | Kept |
 | `docker compose down` | Removes the containers and the network | Kept |
-| `./update.sh` (`update.bat`) | Rebuilds the images from source, `down`, `up -d`, status. `--pull` pulls the published images instead of building; observability starts by default; `--observability` retains the compatible overlay | Kept |
-| `./factory/reset.sh` (`.bat`) | After you type `RESET`: removes the containers and every volume, including the observability data, generates any keys and passwords missing from `.env`, then rebuilds and starts a fresh stack (including the observability services). `--no-start` only removes | Deleted |
-| `docker compose --profile observability down -v` | Removes containers and volumes, including the observability ones, without rebuilding | Deleted |
+| `./update.sh` (`update.bat`) | `docker compose pull`, `down`, `up -d`, then `docker ps -a` | Kept |
+| `./factory/reset.sh` (`.bat`) | After you type `RESET`: removes the containers and every volume, including the observability data, generates any keys and passwords missing from `.env`, then pulls the images and starts a fresh stack (including the observability services). `--no-start` only removes | Deleted |
+| `docker compose --profile observability down -v` | Removes containers and volumes, including the observability ones, without starting again | Deleted |
 
 Deleting the volumes removes the database (agents, runs, secrets, users) and the worker workspaces. The next start seeds tenant `default`, `admin@garrison`, and the sample agents again from your `.env`. To also reclaim the image space, `docker image rm jchristn77/garrison-server:v0.3.0 jchristn77/garrison-worker:v0.3.0 jchristn77/garrison-dashboard:v0.3.0`.
 
 ## Notes
 
-- Keys and passwords come from `.env` only; `compose.yaml` has no defaults for them. `update.sh` and the factory reset generate random values for any that are missing, and you can set your own in `.env` before the first start instead. The master key encrypts stored secrets, so changing it later makes them unreadable; run a factory reset if you need to change it.
+- Keys and passwords come from `.env` only; `compose.yaml` has no defaults for them. `env-secrets.sh` and the factory reset generate random values for any that are missing, and you can set your own in `.env` before the first start instead. The master key encrypts stored secrets, so changing it later makes them unreadable; run a factory reset if you need to change it.
 - Agents call back into Garrison (delegation) at `http://garrison-server:8701`, the in-network address, so delegation works without exposing anything extra.
 - Garrison uses two sets of URLs. Runs get the internal ones (`GARRISON_PUBLIC_BASE_URL=http://garrison-server:8700` and `GARRISON_MCP_PUBLIC_URL=http://garrison-server:8701`). A2A agent cards and server info advertise the external ones, the addresses you use from the host: `GARRISON_EXTERNAL_BASE_URL`, which defaults to `http://127.0.0.1:<GARRISON_REST_PORT>`, and `GARRISON_MCP_EXTERNAL_URL`, which defaults to `http://127.0.0.1:<GARRISON_MCP_PORT>`. So the MCP address you copy from System > About works in an MCP client on the same machine. If other machines or a proxy reach the stack under a different name, set both in `.env` (for example `https://garrison.example.com`) and run `./update.sh`.
 - The containers have fixed names (`garrison-server`, `garrison-worker-1`, and so on), so one machine runs one copy of this stack at a time. A second copy, even under a different Compose project name, collides on those names while the first one's containers exist. A different project name (`COMPOSE_PROJECT_NAME` in the shell or in `.env`) is supported for keeping a second set of data: stop and remove the other stack's containers with `docker compose down` (no `-v`, so its volumes stay), then start this one. `update.sh` and the factory reset work on the project the name resolves to, and `env-secrets.sh` only looks at that project's volumes.

@@ -1,0 +1,108 @@
+# The finance operations organization on the scripted fake harness. It needs no model and no credentials.
+# Apply it together with org.yaml.
+#
+# Each keeper's tick calls the Garrison MCP tools in its deployment's step1 to step4 parameters, so one round of ticks
+# plays a short story; README.md walks through it. The autonomy-script profile is the same document as in the other
+# autonomy examples, so applying several of them into one tenant leaves it unchanged.
+apiVersion: garrison/v1
+kind: HarnessProfile
+metadata:
+  name: autonomy-script
+  description: The fake harness, calling the Garrison MCP tools named in deployment parameters step1 to step4 in order
+spec:
+  harnessType: Generic
+  executable: garrison-fake-harness
+  promptDelivery: Stdin
+  mcpConfigFormat: ClaudeJson
+  mcpConfigFileName: mcp.json
+  outputParser: ClaudeStreamJson
+  resultSource: ParserFinalEvent
+  defaultTimeoutSeconds: 300
+  files:
+    - baseDirectory: Config
+      pathTemplate: mcp.json
+      contentTemplate: "{{> builtin/claude-code-mcp-config}}"
+      isSecret: true
+      condition: "{{resources.hasMcpServers}}"
+      mode: "600"
+  arguments:
+    - template: --format
+    - template: claude
+    - template: --mcp-config
+      condition: "{{resources.hasMcpServers}}"
+    - template: $GARRISON_CONFIG_DIR/mcp.json
+      condition: "{{resources.hasMcpServers}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step1}}"
+    - template: "{{deployment.parameters.step1}}"
+      condition: "{{deployment.parameters.step1}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step2}}"
+    - template: "{{deployment.parameters.step2}}"
+      condition: "{{deployment.parameters.step2}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step3}}"
+    - template: "{{deployment.parameters.step3}}"
+      condition: "{{deployment.parameters.step3}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step4}}"
+    - template: "{{deployment.parameters.step4}}"
+      condition: "{{deployment.parameters.step4}}"
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: fin-ops-lead
+spec:
+  agent: fin-ops-lead
+  harnessProfile: autonomy-script
+  managementAccess: OrgSubtree
+  timeoutSeconds: 120
+  prompts:
+    System: fin-lead-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Weekly finance brief","kind":"Brief","audience":"Board","health":"Degraded","body":"GPU spend is 2.3 times its 30-day average since Tuesday, which puts the infrastructure line 18 percent over plan for the quarter. Payables found what looks like a duplicate invoice and asked a person whether to hold it.","metrics":[{"name":"infrastructure_variance","value":18,"unit":"percent"},{"name":"spend_percent_of_budget","value":12,"unit":"percent"}],"decisions":[{"text":"Ask the platform team about the GPU spike."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Read the spend, payables, and variance reports and briefed the board."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: fin-spend-keeper
+spec:
+  agent: fin-spend-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: fin-keeper-system
+  parameters:
+    step1: 'garrison,garrison_send_message,{"recipient":"fin-variance-keeper","subject":"GPU spend 2.3x average since Tuesday","body":"GPU instance spend has run at 2.3 times its 30-day average since Tuesday, about 4,100 US dollars over. It is all in the ml-training account. Please fold it into this week''s variance.","urgency":"Normal"}'
+    step2: 'garrison,garrison_file_report,{"title":"GPU spend spike","kind":"Status","health":"Degraded","body":"GPU spend in ml-training is 2.3 times its 30-day average since Tuesday, about 4,100 US dollars over. Told the variance keeper.","metrics":[{"name":"gpu_spend_ratio","value":2.3},{"name":"over_average_usd","value":4100,"unit":"USD"}]}'
+    step3: 'garrison,garrison_keeper_complete_tick,{"outcome":"Attention","summary":"GPU spend 2.3 times average. Told the variance keeper and reported it."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: fin-payables-keeper
+spec:
+  agent: fin-payables-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: fin-keeper-system
+  parameters:
+    step1: 'garrison,garrison_escalate,{"question":"Two open invoices from Northwind Hosting share an amount (8,240 US dollars) and a date: INV-2231 and INV-2231A. Hold INV-2231A as a likely duplicate, or release it for payment?","severity":"Warning","options":[{"key":"hold","label":"Hold INV-2231A"},{"key":"release","label":"Release it for payment"}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Escalated","summary":"Found a likely duplicate invoice and asked the on-call role whether to hold it."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: fin-variance-keeper
+spec:
+  agent: fin-variance-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: fin-keeper-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Infrastructure 18 percent over plan","kind":"Status","health":"Degraded","body":"With the GPU spike the cloud spend keeper reported, infrastructure is 18 percent over plan for the quarter. Every other line is within 10 percent.","metrics":[{"name":"infrastructure_variance","value":18,"unit":"percent"},{"name":"lines_over_10_percent","value":1}],"decisions":[{"text":"Flag infrastructure for the monthly review."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Infrastructure 18 percent over plan after the GPU spike. Reported it."}'

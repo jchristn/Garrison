@@ -11204,3 +11204,51 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "productDevelopment": {
+     "name": "产品开发",
+     "body": "一名产品负责人，下设调研、工程、质量和文档守护者，工程与质量、文档之间有对等线路。"
+    },
+    "customerSupport": {
+     "name": "客户支持",
+     "body": "一名支持负责人，下设分诊、二线和知识库守护者，以及一名整理共享笔记的记忆整理员。"
+    },
+    "securityOperations": {
+     "name": "安全运营",
+     "body": "一名安全负责人，下设漏洞、访问审查和事件守护者。任何遏制操作都由人决定。"
+    },
+    "releaseEngineering": {
+     "name": "发布工程",
+     "body": "一名发布经理，下设 CI 健康、发布就绪和部署监控守护者。"
+    },
+    "dataQuality": {
+     "name": "数据质量",
+     "body": "一名数据平台负责人，下设监控管道新鲜度、模式漂移和数据质量的守护者。"
+    },
+    "contentMarketing": {
+     "name": "内容营销",
+     "body": "一名营销负责人，下设编辑、SEO 和社区守护者。它们只起草，任何发布都由人批准。"
+    },
+    "financeOperations": {
+     "name": "财务运营",
+     "body": "一名财务负责人，下设云支出、应付账款和预算差异守护者。它们从不动用资金。"
+    }
+   }
+  }
+ }
+});

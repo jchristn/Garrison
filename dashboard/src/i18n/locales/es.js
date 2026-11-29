@@ -11254,3 +11254,51 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(es, {
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "productDevelopment": {
+     "name": "Desarrollo de producto",
+     "body": "Un líder de producto con guardianes de investigación, ingeniería, calidad y documentación, y líneas entre pares de ingeniería a calidad y documentación."
+    },
+    "customerSupport": {
+     "name": "Atención al cliente",
+     "body": "Un líder de soporte con guardianes de clasificación, segundo nivel y base de conocimiento, y un curador de memoria para las notas compartidas."
+    },
+    "securityOperations": {
+     "name": "Operaciones de seguridad",
+     "body": "Un líder de seguridad con guardianes de vulnerabilidades, revisión de accesos e incidentes. Una persona decide cada contención."
+    },
+    "releaseEngineering": {
+     "name": "Ingeniería de versiones",
+     "body": "Un gestor de versiones con guardianes de salud de CI, preparación de la versión y vigilancia de despliegues."
+    },
+    "dataQuality": {
+     "name": "Calidad de datos",
+     "body": "Un líder de plataforma de datos con guardianes de frescura, deriva de esquemas y calidad que vigilan sus canalizaciones."
+    },
+    "contentMarketing": {
+     "name": "Marketing de contenidos",
+     "body": "Un líder de marketing con guardianes editoriales, de SEO y de comunidad. Redactan; una persona aprueba todo lo que se publica."
+    },
+    "financeOperations": {
+     "name": "Operaciones financieras",
+     "body": "Un líder financiero con guardianes de gasto en la nube, cuentas por pagar y desviación presupuestaria. Nunca mueven dinero."
+    }
+   }
+  }
+ }
+});

@@ -1,0 +1,108 @@
+# The content marketing organization on the scripted fake harness. It needs no model and no credentials.
+# Apply it together with org.yaml.
+#
+# Each keeper's tick calls the Garrison MCP tools in its deployment's step1 to step4 parameters, so one round of ticks
+# plays a short story; README.md walks through it. The autonomy-script profile is the same document as in the other
+# autonomy examples, so applying several of them into one tenant leaves it unchanged.
+apiVersion: garrison/v1
+kind: HarnessProfile
+metadata:
+  name: autonomy-script
+  description: The fake harness, calling the Garrison MCP tools named in deployment parameters step1 to step4 in order
+spec:
+  harnessType: Generic
+  executable: garrison-fake-harness
+  promptDelivery: Stdin
+  mcpConfigFormat: ClaudeJson
+  mcpConfigFileName: mcp.json
+  outputParser: ClaudeStreamJson
+  resultSource: ParserFinalEvent
+  defaultTimeoutSeconds: 300
+  files:
+    - baseDirectory: Config
+      pathTemplate: mcp.json
+      contentTemplate: "{{> builtin/claude-code-mcp-config}}"
+      isSecret: true
+      condition: "{{resources.hasMcpServers}}"
+      mode: "600"
+  arguments:
+    - template: --format
+    - template: claude
+    - template: --mcp-config
+      condition: "{{resources.hasMcpServers}}"
+    - template: $GARRISON_CONFIG_DIR/mcp.json
+      condition: "{{resources.hasMcpServers}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step1}}"
+    - template: "{{deployment.parameters.step1}}"
+      condition: "{{deployment.parameters.step1}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step2}}"
+    - template: "{{deployment.parameters.step2}}"
+      condition: "{{deployment.parameters.step2}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step3}}"
+    - template: "{{deployment.parameters.step3}}"
+      condition: "{{deployment.parameters.step3}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step4}}"
+    - template: "{{deployment.parameters.step4}}"
+      condition: "{{deployment.parameters.step4}}"
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: mkt-marketing-lead
+spec:
+  agent: mkt-marketing-lead
+  harnessProfile: autonomy-script
+  managementAccess: OrgSubtree
+  timeoutSeconds: 120
+  prompts:
+    System: mkt-lead-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Weekly content brief","kind":"Brief","audience":"Board","health":"Degraded","body":"Two posts due this week have no draft yet; editorial asked SEO for keywords on the pricing post. The pricing page dropped four positions in search. Community drafted a reply to a popular thread about the new pricing and is waiting for a person to approve it.","metrics":[{"name":"posts_due_without_draft","value":2},{"name":"spend_percent_of_budget","value":15,"unit":"percent"}],"decisions":[{"text":"Prioritize the pricing post this week."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Read the editorial, SEO, and community reports and briefed the board."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: mkt-editorial-keeper
+spec:
+  agent: mkt-editorial-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: mkt-keeper-system
+  parameters:
+    step1: 'garrison,garrison_send_message,{"recipient":"mkt-seo-keeper","subject":"Keywords for the pricing post","body":"The pricing explainer is due Thursday and has no draft. Which search terms should it target, and is there a competitor page it needs to beat?","urgency":"Normal"}'
+    step2: 'garrison,garrison_file_report,{"title":"Two posts due without drafts","kind":"Status","health":"Degraded","body":"The pricing explainer and the customer story are due this week with no draft. I asked SEO for keywords and will outline both today.","metrics":[{"name":"posts_due_without_draft","value":2}]}'
+    step3: 'garrison,garrison_keeper_complete_tick,{"outcome":"Attention","summary":"Two posts due this week have no draft. Asked SEO for keywords and reported it."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: mkt-seo-keeper
+spec:
+  agent: mkt-seo-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: mkt-keeper-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Pricing page dropped four positions","kind":"Status","health":"Healthy","body":"Organic traffic is steady overall. The pricing page fell from 3 to 7 for ''team plan pricing''; a fresher explainer that links to it should help.","metrics":[{"name":"pricing_page_position","value":7},{"name":"organic_visits_change","value":-2,"unit":"percent"}],"decisions":[{"text":"Target ''team plan pricing'' in the pricing explainer."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Pricing page down four places. Suggested the pricing explainer target its term."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: mkt-community-keeper
+spec:
+  agent: mkt-community-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: mkt-keeper-system
+  parameters:
+    step1: 'garrison,garrison_escalate,{"question":"A thread criticizing the new team plan pricing has 140 replies. I drafted a reply that explains the change and links the pricing FAQ. Post the draft as written, or have a person rewrite it first?","severity":"Warning","options":[{"key":"post","label":"Post the draft"},{"key":"rewrite","label":"Have a person rewrite it"}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Escalated","summary":"Drafted a reply to a popular pricing thread and asked a person to approve it."}'

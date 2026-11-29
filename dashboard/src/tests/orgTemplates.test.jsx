@@ -9,7 +9,7 @@ import AuthContext from '../context/AuthContext';
 import AppContext from '../context/AppContext';
 import ToastContext from '../context/ToastContext';
 import OrgTemplateModal from '../components/orgDesigner/OrgTemplateModal';
-import { GERBIL_MANIFEST, SITE_RELIABILITY_MANIFEST } from '../utils/orgTemplateManifests';
+import * as MANIFESTS from '../utils/orgTemplateManifests';
 import { ORG_TEMPLATES, appliedOrganizationId, orgTemplate, templateContents } from '../utils/orgTemplates';
 import { TEMPLATE_FILES, joined } from '../../scripts/sync-org-templates.mjs';
 
@@ -66,12 +66,17 @@ const where = () => document.querySelector('[data-testid="where"]').textContent;
 
 describe('template manifests', () => {
   it('match the example files (run scripts/sync-org-templates.mjs after changing an example)', () => {
-    expect(GERBIL_MANIFEST).toBe(joined(TEMPLATE_FILES.GERBIL_MANIFEST));
-    expect(SITE_RELIABILITY_MANIFEST).toBe(joined(TEMPLATE_FILES.SITE_RELIABILITY_MANIFEST));
+    for (const [name, files] of Object.entries(TEMPLATE_FILES)) expect(MANIFESTS[name], name).toBe(joined(files));
   });
 
   it('name everything they create, with the organization last', () => {
-    expect(ORG_TEMPLATES.map((x) => x.id)).toEqual(['blank', 'gerbil', 'siteReliability']);
+    expect(ORG_TEMPLATES.map((x) => x.id)).toEqual(['blank', 'gerbil', 'siteReliability', 'productDevelopment', 'customerSupport', 'securityOperations', 'releaseEngineering', 'dataQuality', 'contentMarketing', 'financeOperations']);
+    for (const x of ORG_TEMPLATES.filter((y) => y.manifest)) {
+      const orgs = templateContents(x.manifest).filter((c) => c.kind === 'Organization');
+      expect(orgs, x.id).toEqual([{ kind: 'Organization', name: x.organization }]);
+    }
+    const names = ORG_TEMPLATES.filter((y) => y.manifest).flatMap((x) => templateContents(x.manifest).filter((c) => c.kind !== 'HarnessProfile').map((c) => `${c.kind}/${c.name}`));
+    expect(new Set(names).size, 'no two templates create the same resource').toBe(names.length);
     expect(templateContents(orgTemplate('gerbil').manifest).map((c) => `${c.kind}/${c.name}`)).toEqual(['PromptTemplate/gerbil-system', 'Agent/gerbil', 'Mandate/gerbil-keeper', 'HarnessProfile/autonomy-script', 'Deployment/gerbil', 'Organization/gerbil-org']);
     const sre = templateContents(orgTemplate('siteReliability').manifest);
     expect(sre.filter((c) => c.kind === 'Organization')).toEqual([{ kind: 'Organization', name: 'site-reliability-org' }]);

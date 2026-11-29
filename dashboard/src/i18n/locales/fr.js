@@ -11250,3 +11250,51 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "productDevelopment": {
+     "name": "Développement produit",
+     "body": "Un responsable produit avec des gardiens recherche, ingénierie, qualité et documentation, et des lignes transversales de l'ingénierie vers la qualité et la documentation."
+    },
+    "customerSupport": {
+     "name": "Support client",
+     "body": "Un responsable support avec des gardiens tri, niveau 2 et base de connaissances, et un conservateur de mémoire pour les notes partagées."
+    },
+    "securityOperations": {
+     "name": "Opérations de sécurité",
+     "body": "Un responsable sécurité avec des gardiens vulnérabilités, revue des accès et incidents. Une personne décide de chaque confinement."
+    },
+    "releaseEngineering": {
+     "name": "Ingénierie des versions",
+     "body": "Un responsable des versions avec des gardiens santé de la CI, préparation des versions et surveillance des déploiements."
+    },
+    "dataQuality": {
+     "name": "Qualité des données",
+     "body": "Un responsable plateforme de données avec des gardiens fraîcheur, dérive de schéma et qualité qui surveillent vos pipelines."
+    },
+    "contentMarketing": {
+     "name": "Marketing de contenu",
+     "body": "Un responsable marketing avec des gardiens éditorial, SEO et communauté. Ils rédigent ; une personne approuve toute publication."
+    },
+    "financeOperations": {
+     "name": "Opérations financières",
+     "body": "Un responsable financier avec des gardiens dépenses cloud, fournisseurs et écarts budgétaires. Ils ne déplacent jamais d'argent."
+    }
+   }
+  }
+ }
+});

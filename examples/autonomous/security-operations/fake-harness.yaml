@@ -1,0 +1,108 @@
+# The security operations organization on the scripted fake harness. It needs no model and no credentials.
+# Apply it together with org.yaml.
+#
+# Each keeper's tick calls the Garrison MCP tools in its deployment's step1 to step4 parameters, so one round of ticks
+# plays a short story; README.md walks through it. The autonomy-script profile is the same document as in the other
+# autonomy examples, so applying several of them into one tenant leaves it unchanged.
+apiVersion: garrison/v1
+kind: HarnessProfile
+metadata:
+  name: autonomy-script
+  description: The fake harness, calling the Garrison MCP tools named in deployment parameters step1 to step4 in order
+spec:
+  harnessType: Generic
+  executable: garrison-fake-harness
+  promptDelivery: Stdin
+  mcpConfigFormat: ClaudeJson
+  mcpConfigFileName: mcp.json
+  outputParser: ClaudeStreamJson
+  resultSource: ParserFinalEvent
+  defaultTimeoutSeconds: 300
+  files:
+    - baseDirectory: Config
+      pathTemplate: mcp.json
+      contentTemplate: "{{> builtin/claude-code-mcp-config}}"
+      isSecret: true
+      condition: "{{resources.hasMcpServers}}"
+      mode: "600"
+  arguments:
+    - template: --format
+    - template: claude
+    - template: --mcp-config
+      condition: "{{resources.hasMcpServers}}"
+    - template: $GARRISON_CONFIG_DIR/mcp.json
+      condition: "{{resources.hasMcpServers}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step1}}"
+    - template: "{{deployment.parameters.step1}}"
+      condition: "{{deployment.parameters.step1}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step2}}"
+    - template: "{{deployment.parameters.step2}}"
+      condition: "{{deployment.parameters.step2}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step3}}"
+    - template: "{{deployment.parameters.step3}}"
+      condition: "{{deployment.parameters.step3}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step4}}"
+    - template: "{{deployment.parameters.step4}}"
+      condition: "{{deployment.parameters.step4}}"
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: secops-security-lead
+spec:
+  agent: secops-security-lead
+  harnessProfile: autonomy-script
+  managementAccess: OrgSubtree
+  timeoutSeconds: 120
+  prompts:
+    System: secops-lead-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Daily security brief","kind":"Brief","audience":"Board","health":"Degraded","body":"Two hosts still run an openssl build with a high advisory, and one of them, build-07, is seeing repeated failed logins. Incidents asked the on-call person whether to block the address. Access review found 14 grants unused for 90 days.","metrics":[{"name":"unpatched_high_advisories","value":2},{"name":"stale_grants","value":14},{"name":"spend_percent_of_budget","value":27,"unit":"percent"}],"decisions":[{"text":"Patch build-07 first."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Read the vulnerability, access, and incident reports and briefed the board."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: secops-vuln-keeper
+spec:
+  agent: secops-vuln-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: secops-keeper-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"Two hosts behind on an openssl advisory","kind":"Incident","health":"Degraded","body":"build-07 and build-09 still run openssl 3.0.13, which has a high advisory fixed in 3.0.15. The advisory is 9 days old.","metrics":[{"name":"unpatched_hosts","value":2},{"name":"advisory_age_days","value":9,"unit":"days"}],"issues":[{"severity":"High","text":"openssl 3.0.13 on build-07 and build-09."}],"decisions":[{"text":"Recommend patching build-07 and build-09 today."}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Found two hosts behind on a high openssl advisory and reported it."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: secops-access-keeper
+spec:
+  agent: secops-access-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: secops-keeper-system
+  parameters:
+    step1: 'garrison,garrison_file_report,{"title":"14 grants unused for 90 days","kind":"Status","health":"Degraded","body":"14 grants have not been used in 90 days, two of them with write access to production storage. The list is attached for review.","metrics":[{"name":"stale_grants","value":14},{"name":"stale_write_grants","value":2}]}'
+    step2: 'garrison,garrison_keeper_complete_tick,{"outcome":"Attention","summary":"Found 14 stale grants, two with production write access, and reported them for review."}'
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: secops-incident-keeper
+spec:
+  agent: secops-incident-keeper
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: secops-keeper-system
+  parameters:
+    step1: 'garrison,garrison_send_message,{"recipient":"secops-vuln-keeper","subject":"Is build-07 patched for the openssl advisory?","body":"build-07 has had 240 failed logins from one address in the last hour. Before I ask about blocking it: is build-07 patched for the openssl advisory?","urgency":"Urgent"}'
+    step2: 'garrison,garrison_escalate,{"question":"build-07 has had 240 failed logins from one address in the last hour. Block the address at the firewall, or keep watching?","severity":"Urgent","options":[{"key":"block","label":"Block the address"},{"key":"watch","label":"Keep watching"}]}'
+    step3: 'garrison,garrison_keeper_complete_tick,{"outcome":"Escalated","summary":"Repeated failed logins on build-07. Asked the vulnerability keeper for patch status and the on-call role whether to block."}'

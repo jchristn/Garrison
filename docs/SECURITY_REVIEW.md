@@ -229,7 +229,7 @@ Each finding keeps its original description and recommendation, followed by what
 **Fixed:**
 
 - The server refuses to start while the master key, signing key, administrator API key, administrator password, default secret key, or node secret key is empty or equal to its public default, and names the environment variables to set. `Security.AllowInsecureDefaults` (`GARRISON_ALLOW_INSECURE_DEFAULTS=true`) is the explicit development mode, used by Touchstone, the SDK harness and contract test scripts, the local Kubernetes dry run, and the benchmarks.
-- Docker Compose has no fallback values: `compose.yaml` requires every key and password (`${VAR:?}`), and `docker/env-secrets.sh` (run by `update.sh` and `factory/reset.sh`) generates any that are missing into `docker/.env`. It never overwrites a value, and never generates the database password or keys for an existing Postgres volume.
+- Docker Compose has no fallback values: `compose.yaml` requires every key and password (`${VAR:?}`), and `docker/env-secrets.sh` (run once before the first `update.sh`, and by `factory/reset.sh`) generates any that are missing into `docker/.env`. It never overwrites a value, and never generates the database password or keys for an existing Postgres volume.
 - `k8s/scripts/generate-secrets.sh` now also generates random administrator and Grafana passwords.
 
 **Tests:** `security-hardening-unit/insecure-defaults`, `security-assets/compose-no-default-secrets`, `security-assets/secret-scripts-no-default-password`, `security-assets/dev-mode-explicit`.

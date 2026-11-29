@@ -5595,3 +5595,28 @@ tips.views.studio.discardPending = "Permanently delete this draft after confirma
   }
  }
 });
+
+// The organization templates added after LP3.8: product development, customer support, security operations, release
+// engineering, data quality, content marketing, and finance operations (examples/autonomous).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "orgDesigner": {
+  "templates": {
+   "productDevelopment": "The product development example: a product lead with research, engineering, and quality keepers, budgets, and a peer line.",
+   "customerSupport": "The customer support example: a support lead, triage, tier 2, and knowledge base keepers, and a memory curator.",
+   "securityOperations": "The security operations example: a security lead and three keepers that ask a person before any containment.",
+   "releaseEngineering": "The release engineering example: a release manager with CI health, readiness, and deploy watch keepers.",
+   "dataQuality": "The data quality example: a data platform lead with keepers for pipeline freshness, schema drift, and data quality.",
+   "contentMarketing": "The content marketing example: a marketing lead and keepers that draft content but never publish it.",
+   "financeOperations": "The finance operations example: a finance lead and keepers that watch spend and invoices and ask a person about payments."
+  }
+ }
+});
