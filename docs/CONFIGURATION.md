@@ -311,7 +311,7 @@ The worker reads `garrison-worker.json` from its working directory, or the path 
 | `McpPreflightTimeoutMs` | `20000` | Per-server MCP pre-flight timeout |
 | `EnvironmentAllowlist` | `PATH`, `LANG`, `LC_ALL`, `TZ`, `USER`, temp directories, `DOTNET_ROOT`, certificate and proxy variables, and Windows system variables | Variables copied from the worker's own environment into each harness. Everything else starts empty |
 | `Probes` | `claude`, `codex`, `mux`, `gemini`, `opencode`, `pi`, `garrison-fake-harness`, `garrison-provider-api`, each with `--version` | Harness checks run at startup. An available harness adds the label `garrison.io/harness-<label>=true` |
-| `Kubernetes` | disabled | The KubernetesJob (pod-per-run) executor: `Enabled`, `RunNamespace`, `RunImage`, `ImagePullPolicy`, `ImagePullSecrets`, `ServiceAccountName`, `RuntimeClassName`, `NodeSelector`, `PodLabels`, `JobTtlSeconds`, `PendingTimeoutSeconds`, `DefaultResources`, `RunAsUser`, `RunAsGroup`, `EmptyDirSizeLimit`, `EgressCanary`, `ReconcileIntervalSeconds`, and more. Environment: `GARRISON_WORKER_KUBERNETES_ENABLED` and `GARRISON_WORKER_RUN_*`. Every field is described in `docs/KUBERNETES.md`, "Pod-per-run executor" |
+| `Kubernetes` | disabled | The KubernetesJob (pod-per-run) executor: `Enabled`, `RunNamespace`, `RunImage`, `ImagePullPolicy`, `ImagePullSecrets`, `ServiceAccountName`, `RuntimeClassName`, `NodeSelector`, `PodLabels`, `JobTtlSeconds`, `KeepFinishedJobs`, `MaxSecretSpecBytes`, `PendingTimeoutSeconds`, `DefaultResources`, `RunAsUser`, `RunAsGroup`, `EmptyDirSizeLimit`, `EgressCanary`, `ReconcileIntervalSeconds`, and more. Environment: `GARRISON_WORKER_KUBERNETES_ENABLED` and `GARRISON_WORKER_RUN_*`. Every field is described in `docs/KUBERNETES.md`, "Pod-per-run executor" |
 | `Logging.ConsoleLogging`, `Logging.MinimumSeverity` | `true`, `1` | Logging |
 | `Telemetry` | service `garrison-worker`, Prometheus on `*:9465/metrics`, OTLP off, `/metrics` not served on the health port | Same fields as the server's `Telemetry` block; `ServeMetricsOnServicePort` (default `false`) applies to the health listener. Environment: `GARRISON_WORKER_TELEMETRY_ENABLE`, `GARRISON_WORKER_PROMETHEUS_PORT`, `GARRISON_WORKER_PROMETHEUS_HOSTNAME`, `GARRISON_WORKER_OTLP_ENABLE`, `GARRISON_WORKER_OTLP_ENDPOINT`, `GARRISON_WORKER_TELEMETRY_MAX_LABEL_VALUES` |
 
@@ -386,8 +386,9 @@ Deployments may set `artifactStoreId` and explicit `artifactGlobs`, for example 
 | `Assets.MaxVersionBytes` | 67108864 (64 MiB) | 1024 to 1073741824 | `GARRISON_ASSETS_MAX_VERSION_BYTES` |
 | `Assets.MaxFilesPerVersion` | 200 | 1 to 1000 | `GARRISON_ASSETS_MAX_FILES_PER_VERSION` |
 | `Assets.AllowMacroFormats` | false | | `GARRISON_ASSETS_ALLOW_MACRO_FORMATS` |
+| `Assets.MaxKubernetesJobInputBytes` | 16777216 (16 MiB) | 1024 to 67108864 | `GARRISON_ASSETS_MAX_KUBERNETES_JOB_INPUT_BYTES` |
 
-An asset upload over a limit answers 413 naming the setting. Files kept in an external artifact store are also bounded by `Artifacts.MaxFileBytes` when they are read back. See [ASSETS.md](ASSETS.md).
+An asset upload over a limit answers 413 naming the setting. `Assets.MaxKubernetesJobInputBytes` bounds the files (asset, file space, eval case, and harness files, counted as base64) of one KubernetesJob run, which a run pod receives inside its input; a run over it fails at lease with `RunInputTooLarge` (see [KUBERNETES.md](KUBERNETES.md), "Input size"). Files kept in an external artifact store are also bounded by `Artifacts.MaxFileBytes` when they are read back. See [ASSETS.md](ASSETS.md).
 
 ### Agentic app UI
 

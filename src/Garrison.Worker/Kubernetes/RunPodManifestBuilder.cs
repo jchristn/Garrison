@@ -257,6 +257,9 @@ namespace Garrison.Worker.Kubernetes
                 { "garrison.io/agent", spec.AgentName ?? String.Empty },
                 { "garrison.io/deployment-id", spec.DeploymentId ?? String.Empty }
             };
+            // Owned by the worker pod (same namespace only), so Kubernetes deletes the Job, and through it the pod, spec
+            // Secret, and egress NetworkPolicy, when the worker pod goes away and its worker never comes back.
+            if (request.WorkerOwner != null) job.Metadata.OwnerReferences = new List<V1OwnerReference> { request.WorkerOwner };
 
             job.Spec = new V1JobSpec();
             job.Spec.BackoffLimit = 0;
@@ -428,11 +431,19 @@ namespace Garrison.Worker.Kubernetes
             Add(limits, "cpu", deployment?.CpuLimit ?? defaults.CpuLimit);
             Add(limits, "memory", deployment?.MemoryLimit ?? defaults.MemoryLimit);
             Add(limits, "ephemeral-storage", deployment?.EphemeralStorageLimit ?? defaults.EphemeralStorageLimit);
-            // A deployment request above a worker default limit raises that limit to the request, so the pod stays valid.
-            foreach (string name in new[] { "cpu", "memory", "ephemeral-storage" })
+            // Keep the pod valid (no request above its limit). A deployment limit below a worker default request lowers the
+            // request to that limit, because the deployment asked for the smaller pod; otherwise the limit is raised to
+            // the request, for example a deployment request above a worker default limit.
+            string?[] deploymentLimits = { deployment?.CpuLimit, deployment?.MemoryLimit, deployment?.EphemeralStorageLimit };
+            string?[] deploymentRequests = { deployment?.CpuRequest, deployment?.MemoryRequest, deployment?.EphemeralStorageRequest };
+            string[] names = { "cpu", "memory", "ephemeral-storage" };
+            for (int i = 0; i < names.Length; i++)
             {
+                string name = names[i];
                 if (!requests.TryGetValue(name, out ResourceQuantity? request) || !limits.TryGetValue(name, out ResourceQuantity? limit)) continue;
-                if (KubernetesNames.TryParseQuantity(request.ToString(), out decimal requested) && KubernetesNames.TryParseQuantity(limit.ToString(), out decimal limited) && requested > limited) limits[name] = request;
+                if (!KubernetesNames.TryParseQuantity(request.ToString(), out decimal requested) || !KubernetesNames.TryParseQuantity(limit.ToString(), out decimal limited) || requested <= limited) continue;
+                if (deploymentLimits[i] != null && deploymentRequests[i] == null) requests[name] = limit;
+                else limits[name] = request;
             }
             V1ResourceRequirements resources = new V1ResourceRequirements();
             if (requests.Count > 0) resources.Requests = requests;

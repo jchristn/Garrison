@@ -191,6 +191,10 @@ kubernetesExecutor:
     idleTimeoutSeconds: 900
     reconcileIntervalSeconds: 2
     maxSpecBytes: 16777216
+    # A run waiting for a warm pod looks again after waitInitialIntervalMs, doubling up to waitMaxIntervalMs; all
+    # runs waiting on one worker share each look.
+    waitInitialIntervalMs: 250
+    waitMaxIntervalMs: 5000
   # Namespace for run Jobs, Secrets, and pods; empty uses the release namespace. A separate namespace must exist; the
   # chart puts the worker Role, the garrison-run ServiceAccount, and the run NetworkPolicy there. Set runImage too.
   runNamespace: ""
@@ -200,8 +204,20 @@ kubernetesExecutor:
   imagePullSecrets: []
   # Sandboxed runtime for run pods, for example gvisor or kata (the RuntimeClass must exist).
   runtimeClassName: ""
-  # Seconds a finished run Job (and its spec Secret) is kept.
+  # Requests and limits of run pods whose deployment sets no podResources (Kubernetes quantities; "none" leaves one
+  # unset). The requests are what the scheduler reserves and the kubelet protects: a run pod using more than it
+  # requested is evicted first, and an evicted run ends NodeLost and may start over and pay for its model calls again.
+  runPodResources:
+    cpuRequest: 500m
+    cpuLimit: "2"
+    memoryRequest: 1Gi
+    memoryLimit: 4Gi
+    ephemeralStorageRequest: 2Gi
+    ephemeralStorageLimit: 10Gi
+  # Seconds Kubernetes keeps a finished run Job (and its spec Secret) that its worker did not delete. Workers delete
+  # each Job once they have the run's result, unless keepFinishedJobs is true (to read run pod logs afterwards).
   jobTtlSeconds: 300
+  keepFinishedJobs: false
   # Seconds a run pod may stay Pending before the run fails with outcome PodFailed.
   pendingTimeoutSeconds: 300
   # Node selector for run pods.

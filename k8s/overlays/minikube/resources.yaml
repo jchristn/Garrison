@@ -24,6 +24,14 @@ spec:
           env:
             - name: GARRISON_WORKER_MAX_CONCURRENT_RUNS
               value: "2"
+            # Smaller run pod requests than the worker defaults (500m CPU, 1Gi memory, 2Gi ephemeral storage), so a
+            # laptop cluster schedules runs and warm pods. Production clusters keep the defaults.
+            - name: GARRISON_WORKER_RUN_CPU_REQUEST
+              value: 250m
+            - name: GARRISON_WORKER_RUN_MEMORY_REQUEST
+              value: 512Mi
+            - name: GARRISON_WORKER_RUN_EPHEMERAL_STORAGE_REQUEST
+              value: 1Gi
           resources:
             requests:
               cpu: 100m

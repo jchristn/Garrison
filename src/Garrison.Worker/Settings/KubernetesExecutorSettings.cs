@@ -2,6 +2,7 @@ namespace Garrison.Worker.Settings
 {
     using System;
     using System.Collections.Generic;
+    using Garrison.Core.Helpers;
     using Garrison.Core.Models;
 
     /// <summary>
@@ -145,7 +146,9 @@ namespace Garrison.Worker.Settings
 
         /// <summary>
         /// Seconds a finished run Job (and, through its owner reference, the spec Secret) is kept before Kubernetes
-        /// deletes it. Minimum 0, maximum 604800, default 300. Environment: GARRISON_WORKER_JOB_TTL_SECONDS.
+        /// deletes it, when the worker does not delete it first: the worker deletes each Job once it has the run's
+        /// result unless <see cref="KeepFinishedJobs"/> is true, so the TTL covers Jobs whose worker went away.
+        /// Minimum 0, maximum 604800, default 300. Environment: GARRISON_WORKER_JOB_TTL_SECONDS.
         /// </summary>
         public int JobTtlSeconds
         {
@@ -156,6 +159,32 @@ namespace Garrison.Worker.Settings
             set
             {
                 _JobTtlSeconds = Math.Clamp(value, 0, 604800);
+            }
+        }
+
+        /// <summary>
+        /// Keep a run's Job, pod, and spec Secret after the worker has the run's result, until <see cref="JobTtlSeconds"/>
+        /// expires, so the pod's log can still be read with kubectl. Default false: the worker deletes the Job as soon
+        /// as the result is collected, which also removes the spec Secret that holds the run's credentials.
+        /// Environment: GARRISON_WORKER_KEEP_FINISHED_JOBS.
+        /// </summary>
+        public bool KeepFinishedJobs { get; set; } = false;
+
+        /// <summary>
+        /// Most UTF-8 bytes of a cold run pod's input (its spec Secret, which Kubernetes limits to 1 MiB including the
+        /// Secret's metadata). A run whose input is larger waits for a warm pod when warm pods are available, and
+        /// otherwise fails with outcome PodFailed before the worker downloads its files. Minimum 1024, maximum 1048576,
+        /// default 1000000. Environment: GARRISON_WORKER_RUN_MAX_SECRET_SPEC_BYTES.
+        /// </summary>
+        public int MaxSecretSpecBytes
+        {
+            get
+            {
+                return _MaxSecretSpecBytes;
+            }
+            set
+            {
+                _MaxSecretSpecBytes = Math.Clamp(value, 1024, 1048576);
             }
         }
 
@@ -209,8 +238,14 @@ namespace Garrison.Worker.Settings
         }
 
         /// <summary>
-        /// Requests and limits for run pods whose deployment leaves them unset. Default: requests 100m CPU and 256Mi
-        /// memory, limits 2 CPU, 4Gi memory, and 10Gi ephemeral storage.
+        /// Requests and limits for run pods whose deployment leaves them unset. Default: requests 500m CPU, 1Gi memory,
+        /// and 2Gi ephemeral storage; limits 2 CPU, 4Gi memory, and 10Gi ephemeral storage. The requests are what the
+        /// scheduler reserves and what the kubelet protects under node pressure: a pod using more than it requested is
+        /// evicted first, which ends the run with outcome NodeLost and, for a deployment that retries on node loss,
+        /// starts it over and pays for its model calls again. Size them for the harness, not for an idle pod.
+        /// Environment: GARRISON_WORKER_RUN_CPU_REQUEST, GARRISON_WORKER_RUN_CPU_LIMIT, GARRISON_WORKER_RUN_MEMORY_REQUEST,
+        /// GARRISON_WORKER_RUN_MEMORY_LIMIT, GARRISON_WORKER_RUN_EPHEMERAL_STORAGE_REQUEST, and
+        /// GARRISON_WORKER_RUN_EPHEMERAL_STORAGE_LIMIT (Kubernetes quantities; "none" leaves the value unset).
         /// </summary>
         public RunPodResources DefaultResources
         {
@@ -281,7 +316,9 @@ namespace Garrison.Worker.Settings
         }
 
         /// <summary>
-        /// Milliseconds between pod status checks while a run pod is starting. Minimum 200, maximum 10000, default 1000.
+        /// Milliseconds before the first pod status check while a run pod is starting. The interval doubles after each
+        /// check that finds the pod still pending, up to <see cref="PollMaxIntervalMs"/>. Minimum 200, maximum 10000,
+        /// default 1000.
         /// </summary>
         public int PollIntervalMs
         {
@@ -292,6 +329,22 @@ namespace Garrison.Worker.Settings
             set
             {
                 _PollIntervalMs = Math.Clamp(value, 200, 10000);
+            }
+        }
+
+        /// <summary>
+        /// Longest interval between pod status checks while a run pod is starting, in milliseconds. Values below
+        /// <see cref="PollIntervalMs"/> act as <see cref="PollIntervalMs"/>. Minimum 200, maximum 60000, default 5000.
+        /// </summary>
+        public int PollMaxIntervalMs
+        {
+            get
+            {
+                return _PollMaxIntervalMs;
+            }
+            set
+            {
+                _PollMaxIntervalMs = Math.Clamp(value, 200, 60000);
             }
         }
 
@@ -411,6 +464,8 @@ namespace Garrison.Worker.Settings
         private string _PodWorkspacePath = "/workspace";
         private int _ReconcileIntervalSeconds = 60;
         private int _PollIntervalMs = 1000;
+        private int _PollMaxIntervalMs = 5000;
+        private int _MaxSecretSpecBytes = 1000000;
         private int _MaxLineBytes = 8388608;
         private string? _EgressCanary = null;
         private int _EgressCanaryTimeoutSeconds = 30;
@@ -457,6 +512,19 @@ namespace Garrison.Worker.Settings
             if (value != null) ServerNamespace = value;
             value = Env("GARRISON_WORKER_RUN_PENDING_TIMEOUT_SECONDS");
             if (value != null && Int32.TryParse(value, out int pending)) PendingTimeoutSeconds = pending;
+            value = Env("GARRISON_WORKER_KEEP_FINISHED_JOBS");
+            if (value != null && Boolean.TryParse(value, out bool keep)) KeepFinishedJobs = keep;
+            value = Env("GARRISON_WORKER_RUN_MAX_SECRET_SPEC_BYTES");
+            if (value != null && Int32.TryParse(value, out int secretBytes)) MaxSecretSpecBytes = secretBytes;
+            RunPodResources resources = DefaultResources.Clone();
+            bool changed = false;
+            changed |= Quantity("GARRISON_WORKER_RUN_CPU_REQUEST", v => resources.CpuRequest = v);
+            changed |= Quantity("GARRISON_WORKER_RUN_CPU_LIMIT", v => resources.CpuLimit = v);
+            changed |= Quantity("GARRISON_WORKER_RUN_MEMORY_REQUEST", v => resources.MemoryRequest = v);
+            changed |= Quantity("GARRISON_WORKER_RUN_MEMORY_LIMIT", v => resources.MemoryLimit = v);
+            changed |= Quantity("GARRISON_WORKER_RUN_EPHEMERAL_STORAGE_REQUEST", v => resources.EphemeralStorageRequest = v);
+            changed |= Quantity("GARRISON_WORKER_RUN_EPHEMERAL_STORAGE_LIMIT", v => resources.EphemeralStorageLimit = v);
+            if (changed) DefaultResources = resources;
         }
 
         #endregion
@@ -466,8 +534,9 @@ namespace Garrison.Worker.Settings
         private static RunPodResources DefaultPodResources()
         {
             RunPodResources resources = new RunPodResources();
-            resources.CpuRequest = "100m";
-            resources.MemoryRequest = "256Mi";
+            resources.CpuRequest = "500m";
+            resources.MemoryRequest = "1Gi";
+            resources.EphemeralStorageRequest = "2Gi";
             resources.CpuLimit = "2";
             resources.MemoryLimit = "4Gi";
             resources.EphemeralStorageLimit = "10Gi";
@@ -484,6 +553,21 @@ namespace Garrison.Worker.Settings
                 pairs[pair.Substring(0, index).Trim()] = pair.Substring(index + 1).Trim();
             }
             return pairs;
+        }
+
+        private static bool Quantity(string name, Action<string?> apply)
+        {
+            string? value = Env(name);
+            if (value == null) return false;
+            string trimmed = value.Trim();
+            if (String.Equals(trimmed, "none", StringComparison.OrdinalIgnoreCase))
+            {
+                apply(null);
+                return true;
+            }
+            if (!KubernetesNames.IsQuantity(trimmed)) throw new ArgumentException(name + " must be a Kubernetes quantity such as 500m, 2, 1Gi, or none, not '" + value + "'.", nameof(name));
+            apply(trimmed);
+            return true;
         }
 
         private static string? Env(string name)

@@ -162,7 +162,34 @@ spec:
             - { name: GARRISON_WORKER_WARM_PODS_IDLE_SECONDS, value: {{ $warm.idleTimeoutSeconds | int | quote }} }
             - { name: GARRISON_WORKER_WARM_PODS_INTERVAL_SECONDS, value: {{ $warm.reconcileIntervalSeconds | int | quote }} }
             - { name: GARRISON_WORKER_WARM_PODS_MAX_SPEC_BYTES, value: {{ $warm.maxSpecBytes | int | quote }} }
+            {{- if $warm.waitInitialIntervalMs }}
+            - { name: GARRISON_WORKER_WARM_PODS_WAIT_INITIAL_MS, value: {{ $warm.waitInitialIntervalMs | int | quote }} }
+            {{- end }}
+            {{- if $warm.waitMaxIntervalMs }}
+            - { name: GARRISON_WORKER_WARM_PODS_WAIT_MAX_MS, value: {{ $warm.waitMaxIntervalMs | int | quote }} }
+            {{- end }}
+            {{- with .runPodResources }}
+            {{- if .cpuRequest }}
+            - { name: GARRISON_WORKER_RUN_CPU_REQUEST, value: {{ .cpuRequest | quote }} }
+            {{- end }}
+            {{- if .cpuLimit }}
+            - { name: GARRISON_WORKER_RUN_CPU_LIMIT, value: {{ .cpuLimit | quote }} }
+            {{- end }}
+            {{- if .memoryRequest }}
+            - { name: GARRISON_WORKER_RUN_MEMORY_REQUEST, value: {{ .memoryRequest | quote }} }
+            {{- end }}
+            {{- if .memoryLimit }}
+            - { name: GARRISON_WORKER_RUN_MEMORY_LIMIT, value: {{ .memoryLimit | quote }} }
+            {{- end }}
+            {{- if .ephemeralStorageRequest }}
+            - { name: GARRISON_WORKER_RUN_EPHEMERAL_STORAGE_REQUEST, value: {{ .ephemeralStorageRequest | quote }} }
+            {{- end }}
+            {{- if .ephemeralStorageLimit }}
+            - { name: GARRISON_WORKER_RUN_EPHEMERAL_STORAGE_LIMIT, value: {{ .ephemeralStorageLimit | quote }} }
+            {{- end }}
+            {{- end }}
             - { name: GARRISON_WORKER_JOB_TTL_SECONDS, value: {{ .jobTtlSeconds | quote }} }
+            - { name: GARRISON_WORKER_KEEP_FINISHED_JOBS, value: {{ .keepFinishedJobs | default false | quote }} }
             - { name: GARRISON_WORKER_RUN_PENDING_TIMEOUT_SECONDS, value: {{ .pendingTimeoutSeconds | quote }} }
             {{- if and .egressCanary $.Values.networkPolicies.enabled }}
             - { name: GARRISON_WORKER_RUN_EGRESS_CANARY, value: {{ tpl .egressCanary $ | quote }} }

@@ -7,6 +7,12 @@ dashboard:
   service:
     type: NodePort
     nodePort: 30880
+# Smaller run pod requests than the defaults, so a laptop cluster schedules runs and warm pods.
+kubernetesExecutor:
+  runPodResources:
+    cpuRequest: 250m
+    memoryRequest: 512Mi
+    ephemeralStorageRequest: 1Gi
 workerPools:
   - name: default
     replicas: 2

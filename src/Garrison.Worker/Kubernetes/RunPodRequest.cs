@@ -3,6 +3,7 @@ namespace Garrison.Worker.Kubernetes
     using System;
     using System.Collections.Generic;
     using Garrison.Core.Protocol;
+    using k8s.Models;
 
     /// <summary>
     /// Inputs for building one run's Job and spec Secret.
@@ -65,6 +66,12 @@ namespace Garrison.Worker.Kubernetes
         /// Serialized <see cref="RunPodEnvelope"/> stored in the spec Secret.
         /// </summary>
         public string EnvelopeJson { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Owner reference to the worker pod set on the run Job, or null for none. Kubernetes deletes the Job (and its
+        /// pod, spec Secret, and egress NetworkPolicy, which the Job owns) when the worker pod is deleted.
+        /// </summary>
+        public V1OwnerReference? WorkerOwner { get; set; } = null;
 
         #endregion
 

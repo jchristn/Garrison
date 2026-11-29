@@ -108,8 +108,18 @@ namespace Garrison.Worker.Kubernetes
         /// </summary>
         public string Detail { get; private set; } = "not initialized";
 
-        /// <summary>Worker Pod UID, when it was readable in the run namespace, for same-namespace warm Pod ownership.</summary>
+        /// <summary>
+        /// Worker Pod UID, when the worker's own pod was readable in the run namespace. Run Jobs and warm pods name the
+        /// worker pod as their owner with it, so Kubernetes garbage-collects them when the worker pod is deleted. Null
+        /// when the run namespace is not the worker's namespace (owner references cannot cross namespaces) or the pod
+        /// could not be read; reconciliation by label still cleans up then.
+        /// </summary>
         public string? WorkerPodUid { get; private set; } = null;
+
+        /// <summary>
+        /// Worker Pod name the owner references name, or null before the worker's own pod was read.
+        /// </summary>
+        public string? WorkerPodName { get; private set; } = null;
 
         #endregion
 
@@ -122,6 +132,7 @@ namespace Garrison.Worker.Kubernetes
         private int _WarmAvailable = 0;
         private int _EgressAvailable = 0;
         private bool _Disposed = false;
+        private bool _OwnPodRead = false;
 
         #endregion
 
@@ -184,7 +195,8 @@ namespace Garrison.Worker.Kubernetes
                 Image = _Settings.RunImage;
                 ImagePullPolicy = _Settings.ImagePullPolicy;
                 ImagePullSecrets = new List<string>(_Settings.ImagePullSecrets);
-                if (String.IsNullOrWhiteSpace(Image) || ImagePullPolicy == null || ImagePullSecrets.Count == 0) await ReadOwnPodAsync(podName, token).ConfigureAwait(false);
+                bool needImage = String.IsNullOrWhiteSpace(Image) || ImagePullPolicy == null || ImagePullSecrets.Count == 0;
+                if (needImage || !_OwnPodRead) await ReadOwnPodAsync(podName, needImage, token).ConfigureAwait(false);
                 if (String.IsNullOrWhiteSpace(Image)) return SetAvailable(false, "the run image is unknown: set Kubernetes.RunImage (GARRISON_WORKER_RUN_IMAGE) or let the worker read its own pod");
 
                 List<string> denied = new List<string>();
@@ -274,6 +286,23 @@ namespace Garrison.Worker.Kubernetes
                 _Log?.Invoke("deleting network policy " + name + " failed: " + e.Message);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// An owner reference to the worker's own pod, for run Jobs and warm pods, or null when the pod's UID is unknown.
+        /// The reference is not a controller and does not block the owner's deletion, so the worker pod is never held
+        /// up by its runs. A worker pod recreated under the same name (a StatefulSet restart) has a new UID, so the
+        /// garbage collector treats objects owned by the old pod as orphaned and deletes them; a container restart
+        /// inside the same pod keeps the UID, and the restarted worker's reconciliation deletes the Jobs of runs it no
+        /// longer holds.
+        /// </summary>
+        /// <returns>Owner reference, or null.</returns>
+        public V1OwnerReference? WorkerOwnerReference()
+        {
+            string? uid = WorkerPodUid;
+            string? name = WorkerPodName;
+            if (String.IsNullOrEmpty(uid) || String.IsNullOrEmpty(name)) return null;
+            return new V1OwnerReference { ApiVersion = "v1", Kind = "Pod", Name = name, Uid = uid, Controller = false, BlockOwnerDeletion = false };
         }
 
         /// <summary>
@@ -374,13 +403,15 @@ namespace Garrison.Worker.Kubernetes
                 && File.Exists("/var/run/secrets/kubernetes.io/serviceaccount/token");
         }
 
-        private async Task ReadOwnPodAsync(string podName, CancellationToken token)
+        private async Task ReadOwnPodAsync(string podName, bool needImage, CancellationToken token)
         {
             if (String.IsNullOrEmpty(podName)) return;
             try
             {
                 V1Pod pod = await RequireClient().CoreV1.ReadNamespacedPodAsync(podName, Namespace, cancellationToken: token).ConfigureAwait(false);
+                _OwnPodRead = true;
                 WorkerPodUid = pod.Metadata?.Uid;
+                WorkerPodName = pod.Metadata?.Name ?? podName;
                 V1Container? container = pod.Spec?.Containers?.FirstOrDefault(c => c.Name == "worker") ?? pod.Spec?.Containers?.FirstOrDefault();
                 if (String.IsNullOrWhiteSpace(Image)) Image = container?.Image;
                 if (ImagePullPolicy == null) ImagePullPolicy = container?.ImagePullPolicy;
@@ -388,7 +419,10 @@ namespace Garrison.Worker.Kubernetes
             }
             catch (HttpOperationException e)
             {
-                _Log?.Invoke("cannot read the worker's own pod " + podName + " in " + Namespace + " (" + e.Message + "); set Kubernetes.RunImage");
+                // Read once for ownership: a worker in another namespace than its runs is not found here every time.
+                _OwnPodRead = true;
+                if (needImage) _Log?.Invoke("cannot read the worker's own pod " + podName + " in " + Namespace + " (" + e.Message + "); set Kubernetes.RunImage");
+                else _Log?.Invoke("cannot read the worker's own pod " + podName + " in " + Namespace + " (" + e.Message + "); run Jobs carry no owner reference to it, and reconciliation by label cleans them up");
             }
         }
 

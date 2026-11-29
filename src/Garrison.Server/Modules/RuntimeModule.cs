@@ -160,6 +160,9 @@ namespace Garrison.Server.Modules
                     spec.FileSpace.MaxFileBytes = context.Settings.FileSpaces.MaxFileBytes;
                     spec.FileSpace.MaxFiles = context.Settings.FileSpaces.MaxFiles;
                 }
+                // A KubernetesJob run pod receives its files inside its input, so a run whose files cannot fit fails
+                // here, before a worker downloads anything (RunInputTooLarge).
+                RunInputSize.CheckKubernetesJob(spec, context.Settings.Assets.MaxKubernetesJobInputBytes);
             };
             _StructuredOutput.DecorateSpec = _Scheduler.DecorateSpec;
             _Events.Continuations = continuations;

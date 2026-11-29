@@ -2,7 +2,7 @@ namespace Garrison.Worker.Kubernetes
 {
     using System;
     using System.Collections.Generic;
-        using System.Globalization;
+    using System.Globalization;
     using System.Linq;
     using System.Net;
     using System.Net.Http;
@@ -34,6 +34,19 @@ namespace Garrison.Worker.Kubernetes
         /// <summary>Pods successfully consumed by this worker.</summary>
         public long Consumed { get { return Interlocked.Read(ref _Consumed); } }
 
+        /// <summary>Shared looks (one pod listing and one stock reconciliation) made for runs waiting for a warm pod.</summary>
+        public long WaitPasses { get { return Interlocked.Read(ref _WaitPasses); } }
+
+        /// <summary>
+        /// Waits between looks for a warm pod. Default <see cref="Task.Delay(TimeSpan, CancellationToken)"/>; tests may
+        /// replace it to observe the backoff without sleeping. Never null.
+        /// </summary>
+        public Func<TimeSpan, CancellationToken, Task> Delay
+        {
+            get { return _Delay; }
+            set { _Delay = value ?? DefaultDelay; }
+        }
+
         /// <summary>Shared pool/image identity; configuration differences use separate stocks.</summary>
         public string Group
         {
@@ -59,6 +72,11 @@ namespace Garrison.Worker.Kubernetes
         private int _Queued;
         private long _ApiWrites;
         private long _Consumed;
+        private long _WaitPasses;
+        private Func<TimeSpan, CancellationToken, Task> _Delay = DefaultDelay;
+        private readonly object _PassLock = new object();
+        private Task<List<V1Pod>>? _Pass = null;
+        private DateTime _PassStartedUtc = DateTime.MinValue;
         private bool _Disposed;
         private readonly Func<HashSet<string>>? _Active;
 
@@ -114,33 +132,19 @@ namespace Garrison.Worker.Kubernetes
         {
             if (!Available || !Compatible(assignment.Spec ?? new ExecutionSpec())) return null;
             DateTime deadline = DateTime.UtcNow.AddSeconds(_Runtime.Settings.PendingTimeoutSeconds);
+            PollBackoff backoff = new PollBackoff(_Settings.WaitInitialIntervalMs, _Settings.WaitMaxIntervalMs);
+            V1PodList first = await Client().CoreV1.ListNamespacedPodAsync(_Runtime.Namespace, labelSelector: Selector(), cancellationToken: token).ConfigureAwait(false);
+            List<V1Pod> pods = first.Items != null ? first.Items.ToList() : new List<V1Pod>();
             while (true)
             {
-                V1PodList list = await Client().CoreV1.ListNamespacedPodAsync(_Runtime.Namespace, labelSelector: Selector(), cancellationToken: token).ConfigureAwait(false);
-                foreach (V1Pod pod in list.Items.Where(Ready))
-                {
-                    pod.Metadata.Labels["garrison.io/warm-state"] = "claimed";
-                    pod.Metadata.Labels[RunPodNames.RunIdLabel] = RunPodNames.LabelValue(assignment.RunId);
-                    pod.Metadata.Labels[RunPodNames.WorkerLabel] = RunPodNames.LabelValue(_Worker);
-                    pod.Metadata.Labels[RunPodNames.EpochLabel] = assignment.Epoch.ToString(CultureInfo.InvariantCulture);
-                    pod.Metadata.Annotations ??= new Dictionary<string, string>();
-                    pod.Metadata.Annotations["garrison.io/run-id"] = assignment.RunId;
-                    pod.Metadata.Annotations["garrison.io/epoch"] = assignment.Epoch.ToString(CultureInfo.InvariantCulture);
-                    SetOwner(pod);
-                    pod.Metadata.Annotations["garrison.io/claimed-utc"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-                    try
-                    {
-                        V1Pod reserved = await Client().CoreV1.ReplaceNamespacedPodAsync(pod, pod.Metadata.Name, _Runtime.Namespace, cancellationToken: token).ConfigureAwait(false);
-                        Interlocked.Increment(ref _ApiWrites);
-                        Interlocked.Increment(ref _Consumed);
-                        return reserved;
-                    }
-                    catch (HttpOperationException ex) when (ex.Response.StatusCode == HttpStatusCode.Conflict || ex.Response.StatusCode == HttpStatusCode.NotFound) { }
-                }
+                V1Pod? reserved = await ReserveAsync(pods, assignment, token).ConfigureAwait(false);
+                if (reserved != null) return reserved;
                 if (!required || DateTime.UtcNow >= deadline) return null;
-                ObserveQueue(Math.Max(1, Volatile.Read(ref _Queued)));
-                await ReconcileAsync(token).ConfigureAwait(false);
-                await Task.Delay(100, token).ConfigureAwait(false);
+                TimeSpan wait = backoff.Next();
+                TimeSpan left = deadline - DateTime.UtcNow;
+                if (left < wait) wait = left > TimeSpan.Zero ? left : TimeSpan.Zero;
+                await _Delay(wait, token).ConfigureAwait(false);
+                pods = await SharedPassAsync(token).ConfigureAwait(false);
             }
         }
 
@@ -149,11 +153,17 @@ namespace Garrison.Worker.Kubernetes
         /// <returns>Task.</returns>
         public async Task ReconcileAsync(CancellationToken token)
         {
-            if (!Available) return;
+            await ReconcileCoreAsync(token).ConfigureAwait(false);
+        }
+
+        private async Task<List<V1Pod>> ReconcileCoreAsync(CancellationToken token)
+        {
+            if (!Available) return new List<V1Pod>();
             await _Refill.WaitAsync(token).ConfigureAwait(false);
             try
             {
                 V1PodList list = await Client().CoreV1.ListNamespacedPodAsync(_Runtime.Namespace, labelSelector: Selector(), cancellationToken: token).ConfigureAwait(false);
+                list.Items ??= new List<V1Pod>();
                 HashSet<string>? active = _Active?.Invoke();
                 foreach (V1Pod pod in list.Items.Where(p => p.Metadata.DeletionTimestamp == null && !Idle(p) && active != null
                     && p.Metadata.Labels.TryGetValue(RunPodNames.WorkerLabel, out string? owner) && owner == RunPodNames.LabelValue(_Worker)))
@@ -163,7 +173,7 @@ namespace Garrison.Worker.Kubernetes
                         && Int64.TryParse(epoch, out long value) && !active!.Contains(KubernetesJobReconciler.Key(runId, value)))
                         await DeleteAsync(pod.Metadata.Name, token).ConfigureAwait(false);
                 }
-                if (!await OwnLeaseAsync(token).ConfigureAwait(false)) return;
+                if (!await OwnLeaseAsync(token).ConfigureAwait(false)) return list.Items.ToList();
                 foreach (V1Pod pod in list.Items.Where(p => (p.Status?.Phase == "Failed" || p.Status?.Phase == "Succeeded") && (Idle(p) || OldClaim(p))))
                     await DeleteAsync(pod.Metadata.Name, token).ConfigureAwait(false);
                 List<V1Pod> idle = list.Items.Where(p => Idle(p) && p.Status?.Phase != "Failed" && p.Status?.Phase != "Succeeded").OrderBy(p => p.Metadata.CreationTimestamp).ToList();
@@ -190,8 +200,81 @@ namespace Garrison.Worker.Kubernetes
                     await Client().CoreV1.CreateNamespacedPodAsync(warm, _Runtime.Namespace, cancellationToken: token).ConfigureAwait(false);
                     Interlocked.Increment(ref _ApiWrites);
                 }
+                return list.Items.ToList();
             }
             finally { _Refill.Release(); }
+        }
+
+        private async Task<V1Pod?> ReserveAsync(List<V1Pod> pods, RunAssignment assignment, CancellationToken token)
+        {
+            foreach (V1Pod pod in pods.Where(Ready))
+            {
+                // Work on a copy: the listing may be shared with other waiters.
+                V1Pod claim = KubernetesJson.Deserialize<V1Pod>(KubernetesJson.Serialize(pod));
+                claim.Metadata.Labels["garrison.io/warm-state"] = "claimed";
+                claim.Metadata.Labels[RunPodNames.RunIdLabel] = RunPodNames.LabelValue(assignment.RunId);
+                claim.Metadata.Labels[RunPodNames.WorkerLabel] = RunPodNames.LabelValue(_Worker);
+                claim.Metadata.Labels[RunPodNames.EpochLabel] = assignment.Epoch.ToString(CultureInfo.InvariantCulture);
+                claim.Metadata.Annotations ??= new Dictionary<string, string>();
+                claim.Metadata.Annotations["garrison.io/run-id"] = assignment.RunId;
+                claim.Metadata.Annotations["garrison.io/epoch"] = assignment.Epoch.ToString(CultureInfo.InvariantCulture);
+                SetOwner(claim);
+                claim.Metadata.Annotations["garrison.io/claimed-utc"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+                try
+                {
+                    V1Pod reserved = await Client().CoreV1.ReplaceNamespacedPodAsync(claim, claim.Metadata.Name, _Runtime.Namespace, cancellationToken: token).ConfigureAwait(false);
+                    Interlocked.Increment(ref _ApiWrites);
+                    Interlocked.Increment(ref _Consumed);
+                    return reserved;
+                }
+                catch (HttpOperationException ex) when (ex.Response.StatusCode == HttpStatusCode.Conflict || ex.Response.StatusCode == HttpStatusCode.NotFound) { }
+            }
+            return null;
+        }
+
+        private async Task<List<V1Pod>> SharedPassAsync(CancellationToken token)
+        {
+            // Every run waiting on this worker joins one look: a pass in flight is shared, and a pass that finished less
+            // than the initial wait interval ago is reused, so the API sees at most one listing and one reconciliation
+            // per interval however many runs wait. A stale listing only costs a reservation conflict.
+            Task<List<V1Pod>> pass;
+            lock (_PassLock)
+            {
+                bool fresh = _Pass != null && (!_Pass.IsCompleted
+                    || (_Pass.IsCompletedSuccessfully && DateTime.UtcNow - _PassStartedUtc < TimeSpan.FromMilliseconds(_Settings.WaitInitialIntervalMs)));
+                if (!fresh)
+                {
+                    _PassStartedUtc = DateTime.UtcNow;
+                    _Pass = RunPassAsync();
+                }
+                pass = _Pass!;
+            }
+            try
+            {
+                return await pass.WaitAsync(token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when ((ex is HttpOperationException || ex is HttpRequestException || ex is OperationCanceledException) && !token.IsCancellationRequested)
+            {
+                _Log?.Invoke("warm pod wait pass failed: " + ex.GetType().Name);
+                return new List<V1Pod>();
+            }
+        }
+
+        private async Task<List<V1Pod>> RunPassAsync()
+        {
+            // The pass belongs to no single waiter, so one waiter's cancellation never fails the others; it is bounded
+            // by the pending timeout instead.
+            Interlocked.Increment(ref _WaitPasses);
+            using (CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(_Runtime.Settings.PendingTimeoutSeconds)))
+            {
+                ObserveQueue(Math.Max(1, Volatile.Read(ref _Queued)));
+                return await ReconcileCoreAsync(timeout.Token).ConfigureAwait(false);
+            }
+        }
+
+        private static Task DefaultDelay(TimeSpan delay, CancellationToken token)
+        {
+            return Task.Delay(delay, token);
         }
 
         /// <summary>Run the refill loop; transient API failures do not terminate worker leasing.</summary>
@@ -240,11 +323,9 @@ namespace Garrison.Worker.Kubernetes
 
         private void SetOwner(V1Pod pod)
         {
-            if (String.IsNullOrEmpty(_Runtime.WorkerPodUid)) return;
-            pod.Metadata.OwnerReferences = new List<V1OwnerReference>
-            {
-                new V1OwnerReference { ApiVersion = "v1", Kind = "Pod", Name = _Worker, Uid = _Runtime.WorkerPodUid, Controller = false, BlockOwnerDeletion = false }
-            };
+            V1OwnerReference? owner = _Runtime.WorkerOwnerReference();
+            if (owner == null) return;
+            pod.Metadata.OwnerReferences = new List<V1OwnerReference> { owner };
         }
 
         private static bool OldClaim(V1Pod pod)

@@ -45,6 +45,21 @@ namespace Garrison.Worker.Execution
         public async Task<RunCompleteRequest> ExecuteAsync(RunAssignment assignment, IRunReporter reporter, CancellationToken token)
         {
             if (assignment == null) throw new ArgumentNullException(nameof(assignment));
+            if (assignment.Spec != null && assignment.Spec.Executor == RunExecutorEnum.KubernetesJob && _KubernetesJob is IRunInputCheck check)
+            {
+                // A run pod receives its files inside its input; when the recorded sizes already show they cannot fit,
+                // fail now rather than after downloading every file.
+                string? refusal = check.CheckInput(assignment);
+                if (refusal != null)
+                {
+                    RunCompleteRequest tooLarge = new RunCompleteRequest();
+                    tooLarge.Status = RunStatusEnum.Failed;
+                    tooLarge.Outcome = RunOutcomeEnum.PodFailed;
+                    tooLarge.ErrorMessage = refusal;
+                    tooLarge.CompletedUtc = DateTime.UtcNow;
+                    return tooLarge;
+                }
+            }
             if (assignment.Spec != null && assignment.Spec.AssetFiles.Count > 0)
             {
                 // AD2.4: assets are fetched and verified here, before either executor starts, so a tampered or missing
