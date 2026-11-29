@@ -10662,3 +10662,88 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
   "emptyBody": "連線話畀 Garrison 知代理程式用邊個 harness 或者模型端點執行，連埋模型、設定同密鑰。先新增一個，再喺架構師或者部署度揀佢。"
  }
 });
+
+// LP6.5 (UX pass 2 fixes, learning and first run): the setup wizard welcome and its Secret step (UXP2-003, UXP2-009),
+// the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
+// keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
+// (UXP2-213).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+ "wizard": {
+  "steps": {
+   "secret": "機密"
+  },
+  "welcomeIntro": "只要幾個步驟，你就會：",
+  "welcomeOwn": "你而家啲代理程式會保持原樣。只要幾個步驟，你就會：",
+  "welcomeSamples_one": "除咗代理程式架構師，呢個租用戶仲有 {{count}} 個安裝時一齊建立嘅範例代理程式，未有你自己整嘅。只要幾個步驟，你就會：",
+  "welcomeSamples_other": "除咗代理程式架構師，呢個租用戶仲有 {{count}} 個安裝時一齊建立嘅範例代理程式，未有你自己整嘅。只要幾個步驟，你就會：",
+  "secretBody": "加入你嘅真正代理程式登入模型供應商用嘅 API 金鑰。佢會以機密形式儲存喺 設定 > 機密。（存取 下面嘅 存取金鑰 係另一樣嘢：指令碼用佢登入 Garrison。）你可以先略過，遲啲先加機密。"
+ },
+ "tours": {
+  "resume": {
+   "title": "繼續「{{tour}}」導覽？",
+   "body": "你上次停喺第 {{step}} 步，總共 {{total}} 步。",
+   "continue": "繼續",
+   "restart": "由頭開始",
+   "dismiss": "遲啲先"
+  },
+  "runAnAgent": {
+   "steps": {
+    "trail": {
+     "body": "軌跡會跟住個請求行過每個代理程式，一直到回覆。呢次執行嘅軌跡已經喺下面打開咗。跟住一個請求導覽會講佢嘅各種檢視。"
+    }
+   }
+  }
+ },
+ "learn": {
+  "glossary": {
+   "credential": {
+    "term": "存取金鑰",
+    "def": "指令碼、SDK 或者服務登入 Garrison 用嘅存取金鑰同私密金鑰組合。佢屬於某個使用者，權限永遠唔會多過嗰個使用者。喺 存取 > 存取金鑰 度。"
+   },
+   "secret": {
+    "term": "機密",
+    "def": "Harness 或者整合登入用嘅值，例如 Anthropic 或者 OpenAI API 金鑰，加密儲存。部署同連線按名稱綁定佢。喺 設定 > 機密 度。"
+   }
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "back": "返去守護者清單"
+  },
+  "organizationDetail": {
+   "back": "返去組織清單"
+  }
+ },
+ "components": {
+  "chart": {
+   "narrow": "呢個範圍入面所有數據都喺 {{from}} 到 {{to}} 之間，所以圖表畫細咗。揀短啲嘅範圍就睇到佢嘅走勢。"
+  }
+ },
+ "tips": {
+  "tours": {
+   "resumeContinue": "喺你上次停低嘅第 {{step}} 步重新打開導覽。",
+   "resumeRestart": "由第一步重新開始導覽。",
+   "resumeDismiss": "唔記住呢個導覽停咗喺邊。你可以喺 學習 或者 導覽 度再開始。"
+  },
+  "views": {
+   "keeperDetail": {
+    "back": "返去守護者清單。"
+   },
+   "organizationDetail": {
+    "back": "返去組織清單。"
+   }
+  },
+  "chart": {
+   "narrow": "數據只係覆蓋範圍好細一部分，全高圖表淨係會喺邊度見到一條幼線。短啲嘅範圍可以將數據攤開。"
+  }
+ }
+});

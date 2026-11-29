@@ -477,6 +477,20 @@ export default function OrganizationDetailView({ recordId }) {
             {live && <Badge tone="info" tip={t('tips.views.organizationDetail.live')}>{t('views.organizationDetail.live')}</Badge>}
           </span>
         }
+        back={
+          <a
+            href={pathFor('organizations')}
+            data-testid="organization-back"
+            {...tip(t('tips.views.organizationDetail.back'))}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              navigate(pathFor('organizations'));
+            }}
+          >
+            {t('views.organizationDetail.back')}
+          </a>
+        }
         actions={
           <>
             <StudioLink to={pathFor('board', org.id)} className="button button-secondary" testId="org-open-board" tipText={t('tips.views.organizationDetail.openBoard')}>

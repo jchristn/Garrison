@@ -6,6 +6,7 @@ import { GITHUB_URL } from '../../utils/constants';
 import { tip } from '../Tooltip';
 import { layoutDiagram, pathData } from './diagramLayout';
 import { findDiagram, LABELLED_ARROWS } from './diagrams';
+import { joinSentences, lineSeparator, withoutFinalStop } from './textWrap';
 
 // The diagram kit (LP4.1). A diagram is data (components/learn/diagrams.js) laid out by diagramLayout.js and drawn here
 // as SVG whose colors come from CSS classes over the theme tokens in index.css, so it follows light and dark themes.
@@ -48,13 +49,17 @@ function lineBaseline(top, lineHeight, size) {
   return top + lineHeight / 2 + size * 0.36;
 }
 
-/** Multi-line SVG text. `lines` are already wrapped; `x` is the anchor point. */
+/**
+ * Multi-line SVG text. `lines` are already wrapped; `x` is the anchor point. UXP2-018: a line that was broken at a space
+ * ends with that space, so selected or copied text keeps its words apart; a break inside a word (a hyphen, a slash, an
+ * underscore) or between CJK characters adds none.
+ */
 export function DiagramLabel({ lines, x, y, lineHeight, size, anchor = 'middle', className }) {
   return (
     <text className={className} textAnchor={anchor}>
       {lines.map((line, i) => (
         <tspan key={i} x={x} y={lineBaseline(y + i * lineHeight, lineHeight, size)}>
-          {line}
+          {i < lines.length - 1 ? `${line}${lineSeparator(line, lines[i + 1])}` : line}
         </tspan>
       ))}
     </text>
@@ -99,7 +104,7 @@ export function DiagramBox({ box, texts, metrics: m, dir, links }) {
   const pageLabel = box.page ? t(`nav.items.${box.page}.label`) : '';
   const docHref = box.doc ? `${links.docBase}${box.doc}` : null;
   const pageHref = links.standalone ? docHref : box.page ? pathFor(box.page) : null;
-  const name = [text.title, text.body].filter(Boolean).join('. ');
+  const name = joinSentences([text.title, text.body]);
 
   const body = (
     <>
@@ -124,7 +129,7 @@ export function DiagramBox({ box, texts, metrics: m, dir, links }) {
           className="lg-link"
           href={pageHref}
           onClick={onClick}
-          aria-label={links.standalone ? name : t('learn.openPage', { name, page: pageLabel })}
+          aria-label={links.standalone ? name : t('learn.openPage', { name: withoutFinalStop(name), page: pageLabel })}
           {...(links.standalone ? {} : tip(t('tips.learn.openPage', { page: pageLabel })))}
           data-testid={links.standalone ? undefined : `learn-box-${box.id}`}
         >

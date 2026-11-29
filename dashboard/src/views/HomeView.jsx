@@ -18,7 +18,8 @@ import { ControlNodeStatus, LeaderBadge, HeartbeatAge } from '../components/Cont
 import { isHeartbeatStale } from '../utils/controlNodes';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
-import { ARCHITECT_AGENT_NAME, requestRangeToParams, nodeStatusTone } from '../utils/constants';
+import { ARCHITECT_AGENT_NAME, BUILT_IN_AGENT_NAMES, requestRangeToParams, nodeStatusTone } from '../utils/constants';
+import { tenantAgentSummary } from '../utils/tours';
 import { pathFor } from '../config/navConfig';
 import { formatNumber, formatRelativeTime, formatTime } from '../i18n/formatters';
 import { overviewKpis } from '../utils/overview';
@@ -113,21 +114,33 @@ export default function HomeView() {
   // The seeded agent architect (AD7.6) does not make a tenant non-empty: with one agent, check whether it is that one.
   const [onlyArchitect, setOnlyArchitect] = useState(false);
   const agentCount = overview ? overview.agents : null;
+  // UXP2-002: the first-run card also shows when the only agents are the ones the install made (the architect and the
+  // bootstrap samples), since none of them is the tenant's own.
+  const [noOwnAgents, setNoOwnAgents] = useState(false);
   useEffect(() => {
-    if (!apiClient || agentCount !== 1) {
+    if (!apiClient || agentCount === null || agentCount < 1 || agentCount > BUILT_IN_AGENT_NAMES.length) {
       setOnlyArchitect(false);
+      setNoOwnAgents(false);
       return undefined;
     }
     let active = true;
     apiClient
-      .listAgents(tenantId, { pageNumber: 1, pageSize: 2 })
-      .then((r) => active && setOnlyArchitect((r.items || []).every((a) => a?.name === ARCHITECT_AGENT_NAME)))
-      .catch(() => active && setOnlyArchitect(false));
+      .listAgents(tenantId, { pageNumber: 1, pageSize: BUILT_IN_AGENT_NAMES.length + 1 })
+      .then((r) => {
+        if (!active) return;
+        setOnlyArchitect(agentCount === 1 && (r.items || []).every((a) => a?.name === ARCHITECT_AGENT_NAME));
+        setNoOwnAgents(!tenantAgentSummary(r).own);
+      })
+      .catch(() => {
+        if (!active) return;
+        setOnlyArchitect(false);
+        setNoOwnAgents(false);
+      });
     return () => {
       active = false;
     };
   }, [apiClient, tenantId, agentCount]);
-  const noAgents = overview && (overview.agents === 0 || onlyArchitect);
+  const noAgents = overview && (overview.agents === 0 || onlyArchitect || noOwnAgents);
 
   return (
     <div>

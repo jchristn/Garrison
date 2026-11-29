@@ -10683,3 +10683,166 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
   "emptyBody": "A connection tells Garrison which harness or model endpoint runs an agent, with its model, settings, and secrets. Add one, then choose it for an architect or a deployment."
  }
 });
+
+// LP6.5 (UX pass 2 fixes, learning and first run): the setup wizard welcome and its Secret step (UXP2-003, UXP2-009),
+// the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
+// keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
+// (UXP2-213).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "wizard": {
+  "welcomeIntro": "In a few steps you will:",
+  "welcomeOwn": "Your agents stay as they are. In a few steps you will:",
+  "welcomeSamples_one": "Besides the agent architect, this tenant has {{count}} sample agent that came with the install, and none of your own yet. In a few steps you will:",
+  "welcomeSamples_other": "Besides the agent architect, this tenant has {{count}} sample agents that came with the install, and none of your own yet. In a few steps you will:",
+  "secretBody": "Add the API key your real agents sign in to their model provider with. It is saved as a secret on Configuration > Secrets. (The Credentials page under Access is for something else: access keys that scripts sign in to Garrison with.) You can skip this step and add secrets later.",
+  "steps": {
+   "secret": "Secret"
+  },
+  "welcomeItem1": "Save the API key a harness signs in with, such as an Anthropic or OpenAI key, as a secret (optional).",
+  "welcomeItem2": "Apply a sample agent that uses the built-in fake harness, so it works without a secret.",
+  "studioBody": "The agent architect designs agents and apps with you in Agent Studio. Choose the connection and model it runs on, the secret it signs in with (the one you saved in the previous step is chosen for you when it fits the harness), and the architect prompt that guides it. Its deployment may only edit your studio drafts. You can skip this step and create an architect later on Agents > Architects."
+ },
+ "nav": {
+  "setupTip": "Save a harness secret, apply a sample agent, and test it"
+ },
+ "tours": {
+  "resume": {
+   "title": "Continue the {{tour}} tour?",
+   "body": "You left it at step {{step}} of {{total}}.",
+   "continue": "Resume",
+   "restart": "Start over",
+   "dismiss": "Not now"
+  },
+  "runAnAgent": {
+   "steps": {
+    "trail": {
+     "body": "Trail follows the request through every agent and back to the reply. This run's trail is open below. The Follow a request tour explains its views."
+    }
+   }
+  }
+ },
+ "learn": {
+  "glossary": {
+   "credential": {
+    "term": "Credential (access key)",
+    "def": "An access key and secret key pair that a script, SDK, or service signs in to Garrison with. It belongs to a user and never does more than that user may. Listed under Access > Credentials."
+   },
+   "secret": {
+    "term": "Secret",
+    "def": "A value a harness or integration signs in with, such as an Anthropic or OpenAI API key, stored encrypted. Deployments and connections bind it by name. Listed under Configuration > Secrets."
+   },
+   "runToken": {
+    "def": "The token each run signs in to Garrison's MCP tools with. It never holds the Freeze permissions."
+   }
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "back": "Back to keepers"
+  },
+  "organizationDetail": {
+   "back": "Back to organizations"
+  },
+  "agentWizard": {
+   "access": {
+    "intro": "Choose the harness your agents run on and the secret it signs in with. The agent architect uses the same harness and secret while it designs with you.",
+    "credential": "Secret",
+    "noCredentialNeeded": "{{profile}} does not need a secret.",
+    "addSecret": "Add a secret",
+    "saveSecret": "Save the secret",
+    "muxOptionalCredential": "Secret (optional)",
+    "muxHint": "Mux can use an endpoint without a provider API key. Enter an endpoint URL that the worker can reach. Choose a secret only if that endpoint requires authentication."
+   }
+  }
+ },
+ "components": {
+  "chart": {
+   "narrow": "All the data in this range falls between {{from}} and {{to}}, so the chart is drawn small. Choose a shorter range to see its shape."
+  },
+  "studio": {
+   "architect": {
+    "credential": "Secret"
+   },
+   "chat": {
+    "notCredentialedBody": "Authentication failed for {{architect}}. Check the secret on its saved connection; the run error below explains the cause.",
+    "noCredentialTitle": "This architect has no secret",
+    "noCredentialBody": "{{architect}} runs on {{profile}}, which needs a secret to sign in. Without one, its turns fail with Not logged in. Choose a secret for it on the Architects page.",
+    "fixCredential": "Fix the architect's secret"
+   }
+  },
+  "architectHints": {
+   "credentialNotNeeded": "{{profile}} needs no secret."
+  }
+ },
+ "resources": {
+  "architects": {
+   "columns": {
+    "credentialSecretId": "Secret"
+   },
+   "fields": {
+    "credentialSecretId": "Secret"
+   }
+  },
+  "artifactStores": {
+   "fields": {
+    "secretId": "Secret"
+   }
+  }
+ },
+ "tips": {
+  "tours": {
+   "resumeContinue": "Open the tour again at step {{step}}, where you left it.",
+   "resumeRestart": "Start the tour again from its first step.",
+   "resumeDismiss": "Forget where you left this tour. You can start it again from Learn or Guided tour."
+  },
+  "views": {
+   "keeperDetail": {
+    "back": "Back to the list of keepers."
+   },
+   "organizationDetail": {
+    "back": "Back to the list of organizations."
+   },
+   "agentWizard": {
+    "steps": {
+     "access": "Choose the harness, model, and secret the agents run with."
+    },
+    "access": {
+     "needCredential": "Choose or add a secret first.",
+     "addSecret": "Save a new secret here, with the steps for getting its value.",
+     "finishSecret": "Save or cancel the new secret first."
+    }
+   }
+  },
+  "chart": {
+   "narrow": "The data covers only a small part of the range, so a full-height chart would show a sliver at one edge. A shorter range spreads it out."
+  },
+  "nav": {
+   "setup": "Open the setup wizard: save a harness secret, apply a sample agent, and run it once to confirm everything works."
+  },
+  "wizard": {
+   "start": "Begin setup: add a secret, set up the agent architect, apply a sample agent, and test it.",
+   "saveSecret": "Store the secret encrypted in this tenant and move to the next step.",
+   "skipStep": "Continue without adding a secret. The sample agent does not need one.",
+   "secretName": "Name for the stored secret. Deployments refer to it by this name when they bind it."
+  },
+  "studio": {
+   "chat": {
+    "fixCredential": "Open Agents > Architects filtered to this architect, then edit it and choose its secret."
+   }
+  },
+  "resources": {
+   "architects": {
+    "noCredential": "No secret is bound, so harnesses that need one (Claude Code, Codex, Gemini CLI) fail with Not logged in. Edit the architect to choose one."
+   }
+  }
+ }
+});

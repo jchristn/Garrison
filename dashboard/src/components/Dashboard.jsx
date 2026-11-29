@@ -4,7 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { findHub, hubBySlug, detailPageBySlug, pageBySlug, DASHBOARD_BASE } from '../config/navConfig';
 import { allowed } from '../utils/principal';
-import { ARCHITECT_AGENT_NAME, STORAGE_KEYS, APPROVAL_POLL_MS } from '../utils/constants';
+import { BUILT_IN_AGENT_NAMES, STORAGE_KEYS, APPROVAL_POLL_MS } from '../utils/constants';
+import { shouldOfferSetup, writeUserFlag } from '../utils/tours';
 import { ApprovalsProvider } from '../context/ApprovalsContext';
 import { EscalationsProvider } from '../context/EscalationsContext';
 import { combinedPending } from '../utils/approvals';
@@ -189,19 +190,24 @@ export default function Dashboard() {
     return () => ws?.close();
   }, [apiClient]);
 
-  // Offer the setup wizard automatically for an empty tenant. The agent architect is seeded in every tenant (AD7.6), so
-  // a tenant whose only agent is agent-architect still counts as empty.
+  // UXP2-002, UXP2-K04: offer the setup wizard once per person, on their first visit to a tenant with no agents of its
+  // own. The agent architect is seeded in every tenant (AD7.6), and the Compose and Kubernetes bootstrap adds sample
+  // agents (and the smoke test one more) that a person did not make, so those do not count (BUILT_IN_AGENT_NAMES).
   useEffect(() => {
-    if (!apiClient || !tenantId) return;
-    if (localStorage.getItem(`${STORAGE_KEYS.setupDismissed}:${tenantId}`) === 'true') return;
+    if (!apiClient || !tenantId || !principal) return;
+    let cancelled = false;
     apiClient
-      .listAgents(tenantId, { pageNumber: 1, pageSize: 2 })
+      .listAgents(tenantId, { pageNumber: 1, pageSize: BUILT_IN_AGENT_NAMES.length + 1 })
       .then((r) => {
-        const others = (r.items || []).filter((a) => a?.name !== ARCHITECT_AGENT_NAME);
-        if ((r.totalCount ?? 0) <= (r.items || []).length && others.length === 0) setWizardOpen(true);
+        if (cancelled || !shouldOfferSetup(r, principal, tenantId)) return;
+        writeUserFlag(STORAGE_KEYS.setupOffered, principal, tenantId, true);
+        setWizardOpen(true);
       })
       .catch(() => {});
-  }, [apiClient, tenantId, setWizardOpen]);
+    return () => {
+      cancelled = true;
+    };
+  }, [apiClient, tenantId, principal, setWizardOpen]);
 
   if (route.kind === 'redirect') return <LegacyRedirect to={route.to} tab={route.tab} />;
 

@@ -10756,3 +10756,88 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
   "emptyBody": "Eine Verbindung legt fest, mit welchem Harness oder Modell-Endpunkt ein Agent läuft, samt Modell, Einstellungen und Geheimnissen. Fügen Sie eine hinzu und wählen Sie sie dann für einen Architekten oder eine Bereitstellung."
  }
 });
+
+// LP6.5 (UX pass 2 fixes, learning and first run): the setup wizard welcome and its Secret step (UXP2-003, UXP2-009),
+// the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
+// keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
+// (UXP2-213).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "wizard": {
+  "steps": {
+   "secret": "Geheimnis"
+  },
+  "welcomeIntro": "In wenigen Schritten werden Sie:",
+  "welcomeOwn": "Ihre Agenten bleiben, wie sie sind. In wenigen Schritten werden Sie:",
+  "welcomeSamples_one": "Neben dem Agenten-Architekten hat dieser Mandant {{count}} Beispielagenten aus der Installation und noch keinen eigenen. In wenigen Schritten werden Sie:",
+  "welcomeSamples_other": "Neben dem Agenten-Architekten hat dieser Mandant {{count}} Beispielagenten aus der Installation und noch keinen eigenen. In wenigen Schritten werden Sie:",
+  "secretBody": "Hinterlegen Sie den API-Schlüssel, mit dem sich Ihre echten Agenten bei ihrem Modellanbieter anmelden. Er wird als Geheimnis unter Konfiguration > Geheimnisse gespeichert. (Zugangsschlüssel unter Zugriff sind etwas anderes: Damit melden sich Skripte bei Garrison an.) Sie können diesen Schritt überspringen und Geheimnisse später hinzufügen."
+ },
+ "tours": {
+  "resume": {
+   "title": "Die Tour {{tour}} fortsetzen?",
+   "body": "Sie haben sie bei Schritt {{step}} von {{total}} verlassen.",
+   "continue": "Fortsetzen",
+   "restart": "Neu beginnen",
+   "dismiss": "Jetzt nicht"
+  },
+  "runAnAgent": {
+   "steps": {
+    "trail": {
+     "body": "Der Verlauf folgt der Anfrage durch jeden Agenten bis zur Antwort. Der Verlauf dieses Laufs ist unten geöffnet. Die Tour Einer Anfrage folgen erklärt seine Ansichten."
+    }
+   }
+  }
+ },
+ "learn": {
+  "glossary": {
+   "credential": {
+    "term": "Zugangsschlüssel",
+    "def": "Ein Paar aus Zugangsschlüssel und geheimem Schlüssel, mit dem sich ein Skript, SDK oder Dienst bei Garrison anmeldet. Er gehört einem Benutzer und darf nie mehr als dieser. Zu finden unter Zugriff > Zugangsschlüssel."
+   },
+   "secret": {
+    "term": "Geheimnis",
+    "def": "Ein Wert, mit dem sich eine Harness oder Integration anmeldet, etwa ein Anthropic- oder OpenAI-API-Schlüssel, verschlüsselt gespeichert. Bereitstellungen und Verbindungen binden ihn über seinen Namen. Zu finden unter Konfiguration > Geheimnisse."
+   }
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "back": "Zurück zu den Wächtern"
+  },
+  "organizationDetail": {
+   "back": "Zurück zu den Organisationen"
+  }
+ },
+ "components": {
+  "chart": {
+   "narrow": "Alle Daten in diesem Zeitraum liegen zwischen {{from}} und {{to}}, daher ist das Diagramm klein gezeichnet. Wählen Sie einen kürzeren Zeitraum, um den Verlauf zu sehen."
+  }
+ },
+ "tips": {
+  "tours": {
+   "resumeContinue": "Die Tour wieder bei Schritt {{step}} öffnen, wo Sie sie verlassen haben.",
+   "resumeRestart": "Die Tour noch einmal ab dem ersten Schritt starten.",
+   "resumeDismiss": "Vergessen, wo Sie diese Tour verlassen haben. Sie können sie unter Lernen oder Geführte Tour neu starten."
+  },
+  "views": {
+   "keeperDetail": {
+    "back": "Zurück zur Liste der Wächter."
+   },
+   "organizationDetail": {
+    "back": "Zurück zur Liste der Organisationen."
+   }
+  },
+  "chart": {
+   "narrow": "Die Daten decken nur einen kleinen Teil des Zeitraums ab, ein Diagramm in voller Höhe zeigte nur einen schmalen Streifen am Rand. Ein kürzerer Zeitraum verteilt sie."
+  }
+ }
+});

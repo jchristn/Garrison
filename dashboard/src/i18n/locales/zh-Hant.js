@@ -10663,3 +10663,88 @@ zhHant.explainers.secrets.p1 = "密鑰是一個加密的值，例如 API 金鑰�
   "emptyBody": "連線告訴 Garrison 要用哪個 harness 或模型端點執行代理程式，以及所用的模型、設定和密鑰。先新增一個，再於架構師或部署中選擇它。"
  }
 });
+
+// LP6.5 (UX pass 2 fixes, learning and first run): the setup wizard welcome and its Secret step (UXP2-003, UXP2-009),
+// the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
+// keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
+// (UXP2-213).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+ "wizard": {
+  "steps": {
+   "secret": "祕密"
+  },
+  "welcomeIntro": "只要幾個步驟，你就可以：",
+  "welcomeOwn": "你現有的代理程式保持不變。只要幾個步驟，你就可以：",
+  "welcomeSamples_one": "除了代理程式架構師，此租用戶還有 {{count}} 個隨安裝建立的範例代理程式，還沒有你自己的代理程式。只要幾個步驟，你就可以：",
+  "welcomeSamples_other": "除了代理程式架構師，此租用戶還有 {{count}} 個隨安裝建立的範例代理程式，還沒有你自己的代理程式。只要幾個步驟，你就可以：",
+  "secretBody": "新增實際代理程式登入其模型供應商所用的 API 金鑰。它會以祕密的形式儲存在 設定 > 祕密 中。（存取 下的 存取金鑰 是另一回事：指令碼用它登入 Garrison。）你可以略過此步驟，稍後再新增祕密。"
+ },
+ "tours": {
+  "resume": {
+   "title": "繼續「{{tour}}」導覽？",
+   "body": "你上次停在第 {{step}} 步，共 {{total}} 步。",
+   "continue": "繼續",
+   "restart": "從頭開始",
+   "dismiss": "暫不"
+  },
+  "runAnAgent": {
+   "steps": {
+    "trail": {
+     "body": "軌跡會追蹤請求經過每個代理程式，直到回覆。此次執行的軌跡已在下方開啟。追蹤一個請求導覽會介紹它的各種檢視。"
+    }
+   }
+  }
+ },
+ "learn": {
+  "glossary": {
+   "credential": {
+    "term": "存取金鑰",
+    "def": "指令碼、SDK 或服務登入 Garrison 所用的存取金鑰和私密金鑰組。它屬於某位使用者，權限從不超過該使用者。位於 存取 > 存取金鑰。"
+   },
+   "secret": {
+    "term": "祕密",
+    "def": "Harness 或整合登入所用的值，例如 Anthropic 或 OpenAI API 金鑰，加密儲存。部署和連線依名稱繫結它。位於 設定 > 祕密。"
+   }
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "back": "返回守護者清單"
+  },
+  "organizationDetail": {
+   "back": "返回組織清單"
+  }
+ },
+ "components": {
+  "chart": {
+   "narrow": "此範圍內的所有資料都在 {{from}} 到 {{to}} 之間，因此圖表畫得較小。選擇較短的範圍即可看清走勢。"
+  }
+ },
+ "tips": {
+  "tours": {
+   "resumeContinue": "從你上次停下的第 {{step}} 步重新開啟導覽。",
+   "resumeRestart": "從第一步重新開始導覽。",
+   "resumeDismiss": "忘記此導覽停在哪裡。你可以從 學習 或 導覽 重新開始。"
+  },
+  "views": {
+   "keeperDetail": {
+    "back": "返回守護者清單。"
+   },
+   "organizationDetail": {
+    "back": "返回組織清單。"
+   }
+  },
+  "chart": {
+   "narrow": "資料只涵蓋範圍的一小部分，全高圖表只會在邊緣顯示一條細線。較短的範圍能把資料展開。"
+  }
+ }
+});

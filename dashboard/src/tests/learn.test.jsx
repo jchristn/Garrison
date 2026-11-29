@@ -5,7 +5,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import i18n from '../i18n';
-import { textWidth, wrapText } from '../components/learn/textWrap';
+import { joinSentences, lineSeparator, textWidth, withoutFinalStop, wrapText } from '../components/learn/textWrap';
 import { layoutDiagram } from '../components/learn/diagramLayout';
 import Diagram, { diagramTexts } from '../components/learn/Diagram';
 import { DIAGRAMS, LABELLED_ARROWS, findDiagram } from '../components/learn/diagrams';
@@ -166,6 +166,29 @@ describe('the text alternative', () => {
   it('links each box to its page', () => {
     const el = mount(<Diagram id="runtime" list={false} />);
     expect(el.querySelector('[data-testid="learn-box-deployment"]').getAttribute('href')).toBe(pathFor('deployments'));
+  });
+
+  it('names a box in whole sentences and keeps words apart in copied text (UXP2-018)', () => {
+    const el = mount(<Diagram id="runtime" list={false} />);
+    const box = el.querySelector('[data-testid="learn-box-credential"]');
+    const name = box.getAttribute('aria-label');
+    expect(name).not.toContain('..');
+    expect(name).toBe('Credential. An access key owned by a user. Callers and worker nodes sign in with one. Opens Credentials.');
+    // The text a reader selects or copies is the description with its spaces, not "owned by auser".
+    const body = box.querySelector('.lg-box-body').textContent;
+    expect(body).toBe('An access key owned by a user. Callers and worker nodes sign in with one.');
+  });
+
+  it('joins sentences and wrapped lines without doubling stops or losing spaces (UXP2-018)', () => {
+    expect(joinSentences(['Credential', 'An access key. Sign in with one.'])).toBe('Credential. An access key. Sign in with one.');
+    expect(joinSentences(['Done!', 'Next'])).toBe('Done! Next.');
+    expect(joinSentences(['访问密钥', '属于某个用户的密钥。'])).toBe('访问密钥。属于某个用户的密钥。');
+    expect(withoutFinalStop('One. Two.')).toBe('One. Two');
+    expect(withoutFinalStop('一。二。')).toBe('一。二');
+    expect(lineSeparator('owned by a', 'user.')).toBe(' ');
+    expect(lineSeparator('garrison_keeper_', 'complete_tick')).toBe('');
+    expect(lineSeparator('Einrich-', 'tung')).toBe('');
+    expect(lineSeparator('属于某个', '用户')).toBe('');
   });
 });
 

@@ -19,7 +19,8 @@ import { HUB_TOURS, TOURS, findTour, hubTourFor, stepForViewport, tourNamespace 
 import { HUBS } from '../config/navConfig';
 import { TOUR_IDS, tourKey } from '../components/learn/learnSections';
 import { STORAGE_KEYS, TOUR_TARGET_TIMEOUT_MS } from '../utils/constants';
-import { exampleContents, fillRoute, markTourCompleted, placeTourCard, readCompletedTours, routePlaceholders, tenantHas, tourCardWidth, userStorageKey, waitForTarget, writeUserFlag } from '../utils/tours';
+import { exampleContents, fillRoute, markTourCompleted, placeTourCard, readCompletedTours, readTourProgress, routePlaceholders, shouldOfferSetup, tenantAgentSummary, tenantHas, tourCardWidth, userStorageKey, waitForTarget, writeTourProgress, writeUserFlag } from '../utils/tours';
+import TourResumePrompt from '../components/tours/TourResumePrompt';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -364,7 +365,8 @@ describe('the tour engine (LP4.5)', () => {
     // The run and its trail are on a page this fake does not draw: both are skipped and the tour ends.
     await click(q('[data-testid="tour-next"]'));
     await waitFor(() => q('[data-tour-step="end"]'), 4000);
-    expect(q('[data-testid="fake-page"]').getAttribute('data-path')).toBe('/dashboard/runs/run_1');
+    // UXP2-017: the last step opens the run on its Trail tab.
+    expect(q('[data-testid="fake-page"]').getAttribute('data-path')).toBe('/dashboard/runs/run_1?tab=trail');
     expect(q('[data-testid="tour-note"]').textContent).toContain('The run');
     await click(q('[data-testid="tour-done"]'));
     expect(readCompletedTours(PRINCIPAL, 'default')).toEqual(['run-an-agent']);
@@ -549,5 +551,104 @@ describe('hub buttons and first run (LP4.7, LP4.8)', () => {
     // Someone else in the tenant who did not skip sees nothing.
     mount(<HomeLearnCard />, { principal: OTHER });
     expect(q('[data-testid="home-learn-card"]')).toBeNull();
+  });
+});
+
+describe('UX pass 2 first run and tours (UXP2-002, UXP2-003, UXP2-017, UXP2-124)', () => {
+  const page = (names, total = names.length) => ({ items: names.map((name) => ({ name })), totalCount: total });
+
+  it('counts the architect and the install samples as built in, and anything else as the tenant\'s own', () => {
+    expect(tenantAgentSummary(page(['agent-architect']))).toEqual({ own: false, samples: [] });
+    expect(tenantAgentSummary(page(['agent-architect', 'claude-helper', 'codex-coder', 'mux-helper', 'smoke-echo']))).toEqual({ own: false, samples: ['claude-helper', 'codex-coder', 'mux-helper', 'smoke-echo'] });
+    expect(tenantAgentSummary(page(['agent-architect', 'echo-agent'])).own).toBe(true);
+    // More agents than the page holds means at least one of them is the tenant's own.
+    expect(tenantAgentSummary(page(['agent-architect', 'claude-helper'], 9)).own).toBe(true);
+  });
+
+  it('offers setup once per person on a tenant with only the install samples, and never to an access key', () => {
+    const samples = page(['agent-architect', 'claude-helper', 'codex-coder', 'mux-helper']);
+    expect(shouldOfferSetup(samples, PRINCIPAL, 'default')).toBe(true);
+    expect(shouldOfferSetup(page(['agent-architect', 'echo-agent']), PRINCIPAL, 'default')).toBe(false);
+    expect(shouldOfferSetup(samples, { ...PRINCIPAL, principalType: 'Credential' }, 'default')).toBe(false);
+    writeUserFlag(STORAGE_KEYS.setupOffered, PRINCIPAL, 'default', true);
+    expect(shouldOfferSetup(samples, PRINCIPAL, 'default')).toBe(false);
+    // Someone else in the tenant still gets their own first offer.
+    expect(shouldOfferSetup(samples, OTHER, 'default')).toBe(true);
+    writeUserFlag(STORAGE_KEYS.setupSkipped, OTHER, 'default', true);
+    expect(shouldOfferSetup(samples, OTHER, 'default')).toBe(false);
+  });
+
+  it('welcomes a tenant with install samples without saying it has no agents', async () => {
+    mount(<SetupWizard />, { app: { wizardOpen: true, setWizardOpen: () => {} }, apiClient: { listAgents: async () => page(['agent-architect', 'claude-helper', 'codex-coder', 'mux-helper']) } });
+    await waitFor(() => q('[data-testid="wizard-welcome-body"]')?.textContent.includes('3 sample agents'));
+    expect(q('[data-testid="wizard-welcome-body"]').textContent).not.toContain('no agents yet');
+    // UXP2-009: the second step is the secret a harness signs in with, not a credential.
+    expect(q('.wizard-steps li:nth-child(2)').textContent).toBe('Secret');
+  });
+
+  it('ends the Run an agent tour on the run\'s Trail tab', () => {
+    const last = findTour('run-an-agent').steps.at(-1);
+    expect(last.id).toBe('trail');
+    expect(last.route).toBe('/dashboard/runs/{run}?tab=trail');
+  });
+
+  it('saves the step of a running tour, and forgets it when the tour is closed on purpose', async () => {
+    mount(
+      <>
+        <Starter tourId="keep-it-safe" />
+        <FakePages pages={KEEP_IT_SAFE_PAGES} />
+        <TourRunner timeoutMs={250} />
+      </>,
+      { apiClient: populated() }
+    );
+    await click(q('[data-testid="start"]'));
+    await waitFor(() => q('[data-tour-step="killSwitch"]'));
+    await click(q('[data-testid="tour-next"]'));
+    await waitFor(() => q('[data-tour-step="freezes"]'));
+    expect(readTourProgress(PRINCIPAL, 'default')).toEqual({ tourId: 'keep-it-safe', index: 1 });
+    await click(q('[data-testid="tour-skip"]'));
+    expect(readTourProgress(PRINCIPAL, 'default')).toBeNull();
+  });
+
+  it('offers to resume a tour left part way, and resumes at that step', async () => {
+    writeTourProgress(PRINCIPAL, 'default', 'keep-it-safe', 2);
+    mount(
+      <>
+        <FakePages pages={KEEP_IT_SAFE_PAGES} />
+        <TourRunner timeoutMs={250} />
+        <TourResumePrompt />
+      </>,
+      { apiClient: populated() }
+    );
+    expect(q('[data-testid="tour-resume"]').textContent).toContain('step 3 of 5');
+    await click(q('[data-testid="tour-resume-continue"]'));
+    await waitFor(() => q('[data-tour-step="spendCaps"]'));
+    expect(q('[data-testid="tour-resume"]')).toBeNull();
+  });
+
+  it('starts over, or forgets the saved step, from the resume offer', async () => {
+    writeTourProgress(PRINCIPAL, 'default', 'keep-it-safe', 3);
+    mount(
+      <>
+        <FakePages pages={KEEP_IT_SAFE_PAGES} />
+        <TourRunner timeoutMs={250} />
+        <TourResumePrompt />
+      </>,
+      { apiClient: populated() }
+    );
+    await click(q('[data-testid="tour-resume-restart"]'));
+    await waitFor(() => q('[data-tour-step="killSwitch"]'));
+    await click(q('[data-testid="tour-skip"]'));
+    expect(readTourProgress(PRINCIPAL, 'default')).toBeNull();
+    writeTourProgress(PRINCIPAL, 'default', 'keep-it-safe', 3);
+    act(() => {
+      mounted[0].root.unmount();
+    });
+    mounted[0].container.remove();
+    mounted = [];
+    mount(<TourResumePrompt />);
+    await click(q('[data-testid="tour-resume-dismiss"]'));
+    expect(q('[data-testid="tour-resume"]')).toBeNull();
+    expect(readTourProgress(PRINCIPAL, 'default')).toBeNull();
   });
 });

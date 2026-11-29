@@ -2,7 +2,7 @@
 // step's target, placing the step card inside the viewport in either direction, and the sample data a tour can offer.
 // Kept free of React so vitest can drive them directly.
 
-import { ARCHITECT_AGENT_NAME, STORAGE_KEYS, TOUR_TARGET_POLL_MS, TOUR_TARGET_TIMEOUT_MS } from './constants';
+import { ARCHITECT_AGENT_NAME, BUILT_IN_AGENT_NAMES, STORAGE_KEYS, TOUR_TARGET_POLL_MS, TOUR_TARGET_TIMEOUT_MS } from './constants';
 import { GERBIL_MANIFEST, SITE_RELIABILITY_MANIFEST } from './orgTemplateManifests';
 import { templateContents } from './orgTemplates';
 import { pickHopRun } from './trailLayout';
@@ -83,6 +83,60 @@ export function readUserFlag(base, principal, tenantId) {
 /** Set a per-user flag. */
 export function writeUserFlag(base, principal, tenantId, value = true) {
   writeItem(userStorageKey(base, principal, tenantId), value ? 'true' : 'false');
+}
+
+/**
+ * What a page of the tenant's agents says about first run (UXP2-002, UXP2-003): `own` is true when the tenant has an
+ * agent that is not built in (see BUILT_IN_AGENT_NAMES) or more agents than the page holds, and `samples` lists the
+ * sample agents the install made (the architect is left out, since every tenant has it).
+ */
+export function tenantAgentSummary(page) {
+  const items = Array.isArray(page?.items) ? page.items : [];
+  const names = items.map((a) => a?.name).filter(Boolean);
+  const more = (page?.totalCount ?? items.length) > items.length;
+  const own = more || names.some((n) => !BUILT_IN_AGENT_NAMES.includes(n));
+  const samples = names.filter((n) => n !== ARCHITECT_AGENT_NAME && BUILT_IN_AGENT_NAMES.includes(n));
+  return { own, samples };
+}
+
+/**
+ * Whether the setup wizard should open by itself (UXP2-002). It opens once per person per tenant, the first time they
+ * sign in to a tenant with no agents of its own (only the architect and the install's samples), unless they already
+ * skipped or closed it. Access keys and run tokens are never offered it.
+ */
+export function shouldOfferSetup(page, principal, tenantId) {
+  if (!principal || principal.principalType === 'Credential' || principal.principalType === 'Run') return false;
+  if (readUserFlag(STORAGE_KEYS.setupOffered, principal, tenantId) || readUserFlag(STORAGE_KEYS.setupSkipped, principal, tenantId)) return false;
+  // Dismissed in this browser before the offer was kept per person.
+  if (readItem(`${STORAGE_KEYS.setupDismissed}:${tenantId}`) === 'true') return false;
+  return !tenantAgentSummary(page).own;
+}
+
+/** The tour this person left part way (UXP2-124), as { tourId, index }, or null. */
+export function readTourProgress(principal, tenantId) {
+  const raw = readItem(userStorageKey(STORAGE_KEYS.tourProgress, principal, tenantId));
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    if (!value || typeof value.tourId !== 'string' || !Number.isInteger(value.index) || value.index < 0) return null;
+    return { tourId: value.tourId, index: value.index };
+  } catch {
+    return null;
+  }
+}
+
+/** Remember the step this person is on, so a closed tab can resume there (UXP2-124). */
+export function writeTourProgress(principal, tenantId, tourId, index) {
+  writeItem(userStorageKey(STORAGE_KEYS.tourProgress, principal, tenantId), JSON.stringify({ tourId, index }));
+}
+
+/** Forget the tour in progress: it was finished, closed on purpose, or the person chose to start over or not resume. */
+export function clearTourProgress(principal, tenantId) {
+  try {
+    localStorage.removeItem(userStorageKey(STORAGE_KEYS.tourProgress, principal, tenantId));
+  } catch {
+    // Storage unavailable: nothing was saved.
+  }
 }
 
 const PLACEHOLDER = /\{([a-z]+)\}/g;
