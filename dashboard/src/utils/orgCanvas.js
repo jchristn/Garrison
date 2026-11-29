@@ -317,3 +317,42 @@ export function unitAgentChoices(agents, graph) {
   for (const n of graph?.nodes || []) if (n.kind === 'Agent' && !n.deleted) names.add(n.name);
   return [...names].sort();
 }
+
+/**
+ * Focus the element `find()` returns once it can take focus, and call `done(focused)` when it did or when it gave up
+ * after `frames` animation frames (default 30). React Flow draws a new node hidden until it has measured it, so a
+ * single focus() right after the render that adds a unit silently does nothing. `raf` and `caf` default to
+ * requestAnimationFrame and cancelAnimationFrame. Returns a function that stops trying.
+ */
+export function focusWhenReady(find, done, { frames = 30, raf, caf } = {}) {
+  const request = raf || ((fn) => requestAnimationFrame(fn));
+  const cancel = caf || ((handle) => cancelAnimationFrame(handle));
+  let handle = null;
+  let tries = 0;
+  let stopped = false;
+  const attempt = () => {
+    handle = null;
+    if (stopped) return;
+    const el = find();
+    if (el) {
+      el.focus();
+      if (el.ownerDocument?.activeElement === el) {
+        stopped = true;
+        done(true);
+        return;
+      }
+    }
+    tries += 1;
+    if (tries >= frames) {
+      stopped = true;
+      done(false);
+      return;
+    }
+    handle = request(attempt);
+  };
+  attempt();
+  return () => {
+    stopped = true;
+    if (handle !== null) cancel(handle);
+  };
+}

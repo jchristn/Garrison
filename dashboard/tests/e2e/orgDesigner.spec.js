@@ -33,6 +33,75 @@ async function useStore(page) {
 
 const node = (page, unit) => page.locator(`.react-flow__node[data-id="${unit}"]`);
 
+/** Wait until the canvas stops moving: it fits itself again, with a short animation, after a unit is added. */
+async function settle(page) {
+  const transform = () => page.locator('.react-flow__viewport').first().evaluate((el) => el.style.transform);
+  let last = await transform();
+  await expect
+    .poll(async () => {
+      const now = await transform();
+      const same = now === last;
+      last = now;
+      return same;
+    }, { intervals: [300] })
+    .toBe(true);
+}
+
+/**
+ * The canvas fits the tree only down to a readable zoom (UXP1-V002), so on a 1366 px screen with the side panel open
+ * a unit can sit past the edge of the canvas. Before a pointer action, drag the empty canvas until the unit is inside
+ * the visible part of the canvas, the way a person pans to it.
+ */
+async function reveal(page, unit) {
+  await settle(page);
+  // Scroll the page, not the canvas: React Flow puts its own scroll back, so a node scrolled into view snaps away.
+  await page.locator('.studio-canvas-flow').scrollIntoViewIfNeeded();
+  const plan = await node(page, unit).evaluate((el) => {
+    // The part of the canvas a person can see: the side panel lies over its right edge, and the page may cut it.
+    const flow = el.closest('.react-flow');
+    const wrap = flow.getBoundingClientRect();
+    const view = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    for (let y = Math.max(wrap.top, 0); y < Math.min(wrap.bottom, window.innerHeight); y += 4) {
+      for (let x = Math.max(wrap.left, 0); x < Math.min(wrap.right, window.innerWidth); x += 4) {
+        const seen = document.elementFromPoint(x, y);
+        if (seen && flow.contains(seen)) {
+          view.left = Math.min(view.left, x);
+          view.top = Math.min(view.top, y);
+          view.right = Math.max(view.right, x);
+          view.bottom = Math.max(view.bottom, y);
+        }
+      }
+    }
+    const r = el.getBoundingClientRect();
+    const pad = 12;
+    const dx = r.left < view.left + pad ? view.left + pad - r.left : r.right > view.right - pad ? view.right - pad - r.right : 0;
+    const dy = r.top < view.top + pad ? view.top + pad - r.top : r.bottom > view.bottom - pad ? view.bottom - pad - r.bottom : 0;
+    if (!dx && !dy) return null;
+    for (let y = view.top + pad; y < view.bottom - pad; y += 8) {
+      for (let x = view.left + pad; x < view.right - pad; x += 8) {
+        const inside = x + dx > view.left && x + dx < view.right && y + dy > view.top && y + dy < view.bottom;
+        const hit = document.elementFromPoint(x, y);
+        if (inside && hit && hit.classList.contains('react-flow__pane')) return { x, y, dx, dy };
+      }
+    }
+    return { x: -1, y: -1, dx, dy };
+  });
+  if (plan) {
+    expect(plan.x, `an empty spot on the canvas to pan ${unit} into view`).toBeGreaterThanOrEqual(0);
+    await page.mouse.move(plan.x, plan.y);
+    await page.mouse.down();
+    await page.mouse.move(plan.x + plan.dx, plan.y + plan.dy, { steps: 8 });
+    await page.mouse.up();
+  }
+  await expect
+    .poll(() => node(page, unit).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return Boolean(hit && el.contains(hit));
+    }))
+    .toBe(true);
+}
+
 async function addUnit(page, { name, parent }) {
   await page.getByTestId('studio-org-add-unit').fill(name);
   if (parent !== undefined) await page.getByTestId('studio-org-add-parent').selectOption(parent);
@@ -57,10 +126,13 @@ async function connect(page, from, to) {
 }
 
 async function setDayBudget(page, unit, amount) {
+  await reveal(page, unit);
   await node(page, unit).click();
   await page.getByTestId('org-design-panel').getByRole('tab', { name: 'Budget' }).click();
   await page.getByTestId('org-budget-input-Day').fill(String(amount));
   await page.getByTestId('org-budget-save-Day').click();
+  // Clear shows once the unit comes back with its budget, so the save has finished before the next step.
+  await expect(page.getByTestId('org-budget-clear-Day')).toBeVisible();
   await expect(page.getByTestId('org-budget-error-Day')).toHaveCount(0);
 }
 
@@ -105,6 +177,7 @@ test('builds the site reliability shape from Blank on the Design tab', async ({ 
   await placeLead(page, 'echo-agent', 'reliability');
   await placeLead(page, 'agent-2', 'uptime');
   await placeLead(page, 'agent-3', 'latency');
+  await reveal(page, 'dependencies');
   await page.locator('[data-palette-agent="agent-4"]').dragTo(page.locator('[data-lead-slot="dependencies"]'));
   await expect(node(page, 'dependencies')).toContainText('agent-4');
   await expect(page.getByTestId('org-problems-none')).toBeVisible();
