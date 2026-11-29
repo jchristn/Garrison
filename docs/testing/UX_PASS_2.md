@@ -129,6 +129,16 @@ Not covered in this half: dark theme (the attempt to switch it in the driver fai
 | UXP2-018 | Low | Learn diagram labels read "one.. Opens", and copied text runs words together |
 | UXP2-019 | Low | The dashboard opened light on a browser that prefers dark (Question) |
 
+## Persona journeys (LP6.2)
+
+The designer, operator, restricted viewer, and careless user journeys ran in their own tenant, `journeys`, on the same stack. The coverage matrix and 29 findings (UXP2-101 to UXP2-129: 2 High, 11 Medium, 16 Low) are in [ux-pass-2-findings-journeys.md](ux-pass-2-findings-journeys.md). The first-time evaluator journey is above.
+
+## Whole-dashboard recheck (LP6.3)
+
+`seed.mjs` filled the `default` tenant (15 of 15 steps) and `capture.mjs` took 3,999 shots of 6,648 cells, the rest skipped with reasons and none failed. The recheck lists the UX pass 1 fixes that held and 18 findings (UXP2-201 to UXP2-218: 5 Medium, 13 Low), eight of them partial regressions of UXP1 fixes, in [ux-pass-2-recheck.md](ux-pass-2-recheck.md).
+
+## Triage (LP6.4)
+
 ## Instance left running
 
 The stack is **still running** on purpose. Later LP6 journeys and the LP6.3 capture run use it.

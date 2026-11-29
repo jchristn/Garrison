@@ -78,7 +78,7 @@ The conflicts recorded in `AUTONOMOUS_AGENTS_PLAN.md` section 1.4 still hold. On
 | LP3 | Organization designer | LP0 | Done | 12 / 12 |
 | LP4 | Guided learning: diagrams, Learn page, tours | LP4.1 to LP4.4 none; LP4.5 onward LP2, LP3 | Done | 11 / 11 |
 | LP5 | UX pass 1: design review of the whole dashboard | LP1 to LP4 | Done | 5 / 5 |
-| LP6 | UX pass 2: simulated users on a fresh instance | LP5 | Not started | 0 / 5 |
+| LP6 | UX pass 2: simulated users on a fresh instance | LP5 | In progress | 3 / 5 |
 | LP7 | Release integration | LP6 | In progress | 1 / 5 |
 | LP8 | App appearance | LP0 (before LP6) | Done | 6 / 6 |
 
@@ -473,8 +473,8 @@ This pass covers every route, not only the new ones. It asks two questions of ea
 
 This pass follows `~/Code/Agents/requirements/SIMULATED_USER_TESTING.md` in full: observe, record evidence, and let the user decide. It runs on an instance built from the docs on a clean compose project (`garrison-usertest`), never the development stack.
 
-- [ ] LP6.1 Stand up from the docs exactly as written, through Docker Compose and through the minikube overlay. Time a first-time evaluator from a clean checkout to their first trail, and record every point where the docs were wrong or incomplete. Record the environment at the top of `docs/testing/UX_PASS_2.md`.  Accept: environment recorded; time to first trail recorded.
-- [ ] LP6.2 Journeys by persona, each run only through the dashboard and the docs:
+- [x] LP6.1 Stand up from the docs exactly as written, through Docker Compose and through the minikube overlay. Time a first-time evaluator from a clean checkout to their first trail, and record every point where the docs were wrong or incomplete. Record the environment at the top of `docs/testing/UX_PASS_2.md`.  Accept: environment recorded; time to first trail recorded.  | claude 2026-11-28 6ff57f2c Compose from a clean checkout to the first trail in 6 min 49 s (warm build cache; COMPOSE_PROJECT_NAME=garrison-usertest), 19 findings UXP2-001 to 019; efb5f71f minikube in 6 min 42 s after a hand-built dashboard image, 9 findings UXP2-K01 to K09; environment in docs/testing/UX_PASS_2.md
+- [x] LP6.2 Journeys by persona, each run only through the dashboard and the docs:  | claude 2026-11-28 dac40f05 designer, operator, restricted viewer, and careless user journeys in tenant journeys, evaluator covered by LP6.1; coverage matrix and 29 findings UXP2-101 to 129 in docs/testing/ux-pass-2-findings-journeys.md
   - **First-time evaluator:** wizard, Learn page, Run an agent tour, first trail.
   - **Organization designer:** builds the site reliability shape from Blank in the Design tab, adds keepers and budgets, adds a change rule, and publishes.
   - **Operator investigating a failure:** a request into the organization fails two hops in; find it from Home, open the trail, find the failing step and its cause, and freeze the unit.
@@ -482,7 +482,7 @@ This pass follows `~/Code/Agents/requirements/SIMULATED_USER_TESTING.md` in full
   - **Careless user:** drags members into loops, deletes a unit with keepers, closes the tab mid-tour, and resizes to 390 mid-canvas.
 
   Accept: a coverage matrix of journey by persona, each covered or with a stated reason.
-- [ ] LP6.3 Whole-dashboard look and sense recheck. Rerun `capture.mjs` on the fresh instance and review every route again after the LP5 fixes, because a fix in one place often moves a problem to another.  Accept: findings `UXP2-nnn` appended with evidence.
+- [x] LP6.3 Whole-dashboard look and sense recheck. Rerun `capture.mjs` on the fresh instance and review every route again after the LP5 fixes, because a fix in one place often moves a problem to another.  Accept: findings `UXP2-nnn` appended with evidence.  | claude 2026-11-28 c29b122c seed 15/15, capture 3,999 shots of 6,648 cells (rest skipped with reasons, none failed), 18 findings UXP2-201 to 218 with eight partial UXP1 regressions in docs/testing/ux-pass-2-recheck.md
 - [ ] LP6.4 Triage with the user. Present a ranked summary and record a decision for every finding.  Accept: every finding has a decision.
 - [ ] LP6.5 Fix and verify the approved findings by rerunning their steps on a fresh instance, then tear the instance down (or record what was left running and why).  Accept: the Definition of Done in `SIMULATED_USER_TESTING.md` holds.
 
