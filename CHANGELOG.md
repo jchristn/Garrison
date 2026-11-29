@@ -17,7 +17,7 @@ Read these before you upgrade from 0.2.0.
 - **MCP tool calls are rate limited** to 100 per second per client by default (`Mcp.ToolCallsPerSecond`, 0 turns it off). Each run token counts as its own client.
 - **Every run gets a run token and the Garrison MCP server**, so any run can escalate. The endpoint is preflighted only when the run needs more than escalation.
 - **Git mirrors are rebuilt.** The worker's git cache has a new layout, so existing mirrors are not reused and are evicted once idle.
-- The database schema moves from version 45 to 65. Sqlite and PostgreSQL migrate on startup.
+- The database schema moves from version 45 to 66. Sqlite and PostgreSQL migrate on startup.
 
 ### Added
 
@@ -47,7 +47,8 @@ Apps, dashboard, and operations:
 - **App appearance.** Agentic apps take a subtitle, welcome title, composer placeholder, agent display name and avatar, palette presets, dark-mode colors, a default theme and theme switch, corner style, density, panel toggles, and up to four starter prompts, in the API and under `branding` in manifests. See `docs/APPS.md`.
 - The Runs list searches by agent or caller and filters by run kind and by whether a run crossed agents.
 - Access > Roles shows the permissions each role grants and edits them on custom roles.
-- Home warns a person still on the default password, and the top bar shows the tenant name.
+- Home warns a person still on the default password, and the top bar shows the tenant name and your role.
+- An urgent message that has not woken its recipient says why: the kill switch, a wake limit, a freeze, a budget, or no deployment, on the message, its thread, and the agent inbox.
 - Settings says where a read-only settings file is managed and how to change it (`Cluster.SettingsFileHint`).
 - Examples: `examples/autonomous/gerbil` (one keeper watching a status page) and `examples/autonomous/site-reliability-org` (a small organization with an executive lead, change rules, and an eval gate), both runnable on the fake harness with `scripts/run-autonomy-example.sh`.
 - A Grafana Autonomy dashboard, autonomy metrics, and benchmarks for the keeper scheduler, messaging, and memory (`benchmarks/RESULTS.md`).
