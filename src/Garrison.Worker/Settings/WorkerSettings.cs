@@ -205,7 +205,9 @@ namespace Garrison.Worker.Settings
         }
 
         /// <summary>
-        /// Seconds between sweeps for unused conversation directories. Minimum 10, maximum 86400, default 600.
+        /// Seconds between the worker's directory sweeps: unused conversation directories, leftover run directories
+        /// (WorkspaceRetentionHours), and git mirror eviction (GitCacheIdleHours, GitCacheMaxBytes). Minimum 10, maximum
+        /// 86400, default 600.
         /// </summary>
         public int ConversationSweepIntervalSeconds
         {
@@ -216,6 +218,59 @@ namespace Garrison.Worker.Settings
             set
             {
                 _ConversationSweepIntervalSeconds = Math.Clamp(value, 10, 86400);
+            }
+        }
+
+        /// <summary>
+        /// Hours a run directory left under the work root may stay before the worker deletes it: the work directory of a
+        /// Keep or KeepOnFailure workspace, or what a run left when the worker stopped mid-run. The HOME and config
+        /// directories of such a run are removed at the next sweep whatever this value, since they can hold credentials.
+        /// 0 keeps work directories until the work root is emptied. Minimum 0, maximum 8760, default 72. The sweep runs
+        /// only while this worker holds the work root's lock file, so two workers sharing a work root never remove each
+        /// other's runs. Environment override GARRISON_WORKER_WORKSPACE_RETENTION_HOURS.
+        /// </summary>
+        public int WorkspaceRetentionHours
+        {
+            get
+            {
+                return _WorkspaceRetentionHours;
+            }
+            set
+            {
+                _WorkspaceRetentionHours = Math.Clamp(value, 0, 8760);
+            }
+        }
+
+        /// <summary>
+        /// Hours a git mirror in the cache may go unused before the worker evicts it. 0 never evicts by age. Minimum 0,
+        /// maximum 8760, default 168 (one week). Environment override GARRISON_WORKER_GIT_CACHE_IDLE_HOURS.
+        /// </summary>
+        public int GitCacheIdleHours
+        {
+            get
+            {
+                return _GitCacheIdleHours;
+            }
+            set
+            {
+                _GitCacheIdleHours = Math.Clamp(value, 0, 8760);
+            }
+        }
+
+        /// <summary>
+        /// Largest total size of the git mirror cache in bytes. Above it the worker evicts the least recently used
+        /// mirrors, though never one used in the last two hours. 0 means no size limit. Minimum 0, default 21474836480
+        /// (20 GiB). Environment override GARRISON_WORKER_GIT_CACHE_MAX_BYTES.
+        /// </summary>
+        public long GitCacheMaxBytes
+        {
+            get
+            {
+                return _GitCacheMaxBytes;
+            }
+            set
+            {
+                _GitCacheMaxBytes = Math.Max(0, value);
             }
         }
 
@@ -543,6 +598,9 @@ namespace Garrison.Worker.Settings
         private string _WorkRoot = "workspaces";
         private int _ConversationRetentionHours = 24;
         private int _ConversationSweepIntervalSeconds = 600;
+        private int _WorkspaceRetentionHours = 72;
+        private int _GitCacheIdleHours = 168;
+        private long _GitCacheMaxBytes = 21474836480;
         private string _HealthHostname = "*";
         private int _HealthPort = 8710;
         private TelemetrySettings _Telemetry = DefaultTelemetry();
@@ -639,6 +697,12 @@ namespace Garrison.Worker.Settings
             if (Boolean.TryParse(value, out bool gitCacheEnabled)) GitCacheEnabled = gitCacheEnabled;
             value = Env("GARRISON_WORKER_CONVERSATION_RETENTION_HOURS");
             if (value != null && Int32.TryParse(value, out int retentionHours)) ConversationRetentionHours = retentionHours;
+            value = Env("GARRISON_WORKER_WORKSPACE_RETENTION_HOURS");
+            if (value != null && Int32.TryParse(value, out int workspaceRetention)) WorkspaceRetentionHours = workspaceRetention;
+            value = Env("GARRISON_WORKER_GIT_CACHE_IDLE_HOURS");
+            if (value != null && Int32.TryParse(value, out int gitIdle)) GitCacheIdleHours = gitIdle;
+            value = Env("GARRISON_WORKER_GIT_CACHE_MAX_BYTES");
+            if (value != null && Int64.TryParse(value, out long gitMax)) GitCacheMaxBytes = gitMax;
             value = Env("GARRISON_WORKER_HEALTH_PORT");
             if (value != null && Int32.TryParse(value, out int port)) HealthPort = port;
             value = Env("GARRISON_WORKER_NODE_POOL");

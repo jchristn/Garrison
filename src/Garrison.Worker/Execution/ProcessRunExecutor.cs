@@ -149,7 +149,7 @@ namespace Garrison.Worker.Execution
                     {
                         // A structured output repair, or a conversation turn that resumes, continues the session in the
                         // workspace the earlier execution left.
-                        if (spec.RepairAttempt == 0 && !resuming && !portableRestore && !preparedRestore) await _Workspace.PrepareAsync(spec.Workspace, directories, environment, token).ConfigureAwait(false);
+                        if (spec.RepairAttempt == 0 && !resuming && !portableRestore && !preparedRestore) await _Workspace.PrepareAsync(spec.Workspace, directories, environment, spec.TenantId, token).ConfigureAwait(false);
                         if (spec.Workspace.CacheKey != null && !portableRestore && !preparedRestore && spec.RepairAttempt == 0)
                         {
                             try
@@ -433,6 +433,60 @@ namespace Garrison.Worker.Execution
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
                     _Log?.Invoke("removing the directories of conversation " + name + " failed: " + e.Message);
+                }
+            }
+            return deleted;
+        }
+
+        /// <summary>
+        /// Sweep the per-run directories under the work root that no run on this worker owns. A run's directories normally
+        /// go when it ends, but some stay: the work directory of a Keep or KeepOnFailure workspace, and everything a run
+        /// left when the worker stopped mid-run or a cleanup failed. The sweep deletes the HOME and config directories of
+        /// every such run at once, because they can hold credentials and run tokens and no later step reads them, and
+        /// deletes the whole run directory once it has gone untouched for longer than the retention. Only directories
+        /// named like a run (run_...) are considered; conversations, the git cache, and diagnostics live elsewhere.
+        /// The caller must own the work root alone: another worker's live runs would look abandoned.
+        /// </summary>
+        /// <param name="retention">How long a kept run directory may stay. Zero or less keeps work directories but still removes HOME and config.</param>
+        /// <param name="activeRunIds">Runs this worker is executing or holding for repair; never touched.</param>
+        /// <returns>Number of run directories deleted whole.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when activeRunIds is null.</exception>
+        public int SweepRunDirectories(TimeSpan retention, ISet<string> activeRunIds)
+        {
+            if (activeRunIds == null) throw new ArgumentNullException(nameof(activeRunIds));
+            string root = Path.GetFullPath(_Options.WorkRoot);
+            if (!Directory.Exists(root)) return 0;
+            int deleted = 0;
+            DateTime cutoff = DateTime.UtcNow - retention;
+            foreach (string directory in Directory.GetDirectories(root, "run_*"))
+            {
+                string name = Path.GetFileName(directory);
+                if (activeRunIds.Contains(name)) continue;
+                try
+                {
+                    if (SafePaths.IsLink(directory)) continue;
+                    DateTime lastUsed = Directory.GetLastWriteTimeUtc(directory);
+                    if (retention > TimeSpan.Zero && lastUsed < cutoff)
+                    {
+                        Directory.Delete(directory, true);
+                        deleted++;
+                        _Log?.Invoke("removed the kept directories of run " + name + " (unused since before " + cutoff.ToString("o") + ")");
+                        continue;
+                    }
+                    RunDirectories directories = new RunDirectories(root, name);
+                    bool scrubbed = false;
+                    if (Directory.Exists(directories.Config) && !SafePaths.IsLink(directories.Config)) { Directory.Delete(directories.Config, true); scrubbed = true; }
+                    if (Directory.Exists(directories.Home) && !SafePaths.IsLink(directories.Home)) { Directory.Delete(directories.Home, true); scrubbed = true; }
+                    if (scrubbed)
+                    {
+                        // Removing entries moves the directory's write time; put it back so the retention clock is unchanged.
+                        Directory.SetLastWriteTimeUtc(directory, lastUsed);
+                        _Log?.Invoke("removed the HOME and config directories left by run " + name);
+                    }
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    _Log?.Invoke("sweeping the directories of run " + name + " failed: " + e.Message);
                 }
             }
             return deleted;

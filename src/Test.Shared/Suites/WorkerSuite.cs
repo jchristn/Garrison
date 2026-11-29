@@ -60,6 +60,8 @@ namespace Test.Shared.Suites
                 new TestCaseDescriptor("worker-executor", "environment", "Executor: environment starts empty plus allowlist and spec values; HOME is isolated", EnvironmentAsync),
                 new TestCaseDescriptor("worker-executor", "private-directories", "Executor: run and conversation directories are owner-only on creation and reuse", PrivateDirectoriesAsync),
                 new TestCaseDescriptor("worker-executor", "retention", "Executor: workspace retention policies and secret directory cleanup", RetentionAsync),
+                new TestCaseDescriptor("worker-executor", "run-directory-sweep", "Executor: the sweep removes leftover HOME and config at once and kept run directories after the retention, never an active run's", RunDirectorySweepAsync),
+                new TestCaseDescriptor("worker-executor", "git-mirror-eviction", "Git mirror cache evicts idle mirrors, then least recently used ones over the size limit, sparing recently used ones", GitMirrorEvictionAsync),
                 new TestCaseDescriptor("worker-executor", "tool-call-count", "Executor: tool call events are counted", ToolCallCountAsync),
                 new TestCaseDescriptor("worker-executor", "paced-events", "Executor: the fake harness load mode streams a deterministic number of paced events over its duration", PacedEventsAsync),
                 new TestCaseDescriptor("worker-executor", "timing-without-output", "Executor: timing on a killed harness and on a harness that never started", TimingOnFailureAsync),
@@ -94,15 +96,20 @@ namespace Test.Shared.Suites
             await using (LocalGitFixture fixture = await LocalGitFixture.CreateAsync(token).ConfigureAwait(false))
             {
                 WorkspacePreparer preparer = new WorkspacePreparer { GitCacheRoot = Path.Combine(fixture.Root, "cache") };
-                ExecutionWorkspace workspace = new ExecutionWorkspace { Kind = WorkspaceKindEnum.GitRepository, GitUrl = fixture.Url, GitRef = "main", GitDepth = 0 };
+                ExecutionWorkspace workspace = new ExecutionWorkspace { Kind = WorkspaceKindEnum.GitRepository, GitUrl = fixture.Url, GitRef = "main", GitDepth = 0, GitPassword = "token-one" };
                 RunDirectories first = new RunDirectories(fixture.Root, "first");
                 first.Create();
-                await preparer.PrepareAsync(workspace, first, fixture.Environment, token).ConfigureAwait(false);
+                await preparer.PrepareAsync(workspace, first, fixture.Environment, "ten_one", token).ConfigureAwait(false);
                 if (workspace.MirrorCacheHit) throw new TestAssertionException("Cold clone falsely reported a hit.");
                 RunDirectories second = new RunDirectories(fixture.Root, "second");
                 second.Create();
-                await preparer.PrepareAsync(workspace, second, fixture.Environment, token).ConfigureAwait(false);
-                if (!workspace.MirrorCacheHit) throw new TestAssertionException("Warm clone did not reuse its mirror.");
+                workspace.GitPassword = "token-two";
+                await preparer.PrepareAsync(workspace, second, fixture.Environment, "ten_one", token).ConfigureAwait(false);
+                if (!workspace.MirrorCacheHit) throw new TestAssertionException("Warm clone with a rotated token did not reuse its mirror.");
+                RunDirectories third = new RunDirectories(fixture.Root, "third");
+                third.Create();
+                await preparer.PrepareAsync(workspace, third, fixture.Environment, "ten_two", token).ConfigureAwait(false);
+                if (workspace.MirrorCacheHit) throw new TestAssertionException("Another tenant reused the first tenant's mirror.");
                 string expected = await File.ReadAllTextAsync(Path.Combine(first.Workspace, "payload.txt"), token).ConfigureAwait(false);
                 if (await File.ReadAllTextAsync(Path.Combine(second.Workspace, "payload.txt"), token).ConfigureAwait(false) != expected) throw new TestAssertionException("Cached workspace differs from a fresh clone.");
                 Directory.Delete(preparer.GitCacheRoot!, true);
@@ -618,6 +625,90 @@ namespace Test.Shared.Suites
             deleted.Spec.Workspace.Retention = WorkspaceRetentionEnum.KeepOnFailure;
             await Executor().ExecuteAsync(deleted, new InMemoryRunReporter(), token).ConfigureAwait(false);
             Assert.True(!Directory.Exists(new RunDirectories(WorkRoot(), deleted.RunId).Root), "Successful run workspace removed under KeepOnFailure.");
+        }
+
+        private static Task RunDirectorySweepAsync(CancellationToken token)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "garrison-sweep-tests", Guid.NewGuid().ToString("N"));
+            try
+            {
+                ExecutorOptions options = new ExecutorOptions();
+                options.WorkRoot = root;
+                ProcessRunExecutor executor = new ProcessRunExecutor(options);
+                DateTime old = DateTime.UtcNow.AddHours(-100);
+                DateTime recent = DateTime.UtcNow.AddHours(-1);
+                foreach (string name in new[] { "run_old", "run_kept", "run_active" })
+                {
+                    RunDirectories directories = new RunDirectories(root, name);
+                    directories.Create();
+                    File.WriteAllText(Path.Combine(directories.Config, "mcp.json"), "run token");
+                    File.WriteAllText(Path.Combine(directories.Workspace, "result.txt"), "work");
+                }
+                Directory.CreateDirectory(Path.Combine(root, "conversations"));
+                Directory.CreateDirectory(Path.Combine(root, "other"));
+                Directory.SetLastWriteTimeUtc(Path.Combine(root, "run_old"), old);
+                Directory.SetLastWriteTimeUtc(Path.Combine(root, "run_active"), old);
+                Directory.SetLastWriteTimeUtc(Path.Combine(root, "run_kept"), recent);
+                Directory.SetLastWriteTimeUtc(Path.Combine(root, "other"), old);
+
+                int deleted = executor.SweepRunDirectories(TimeSpan.FromHours(72), new HashSet<string>(StringComparer.Ordinal) { "run_active" });
+                Assert.Equal(1, deleted, "One run directory past the retention removed");
+                Assert.True(!Directory.Exists(Path.Combine(root, "run_old")), "Old leftover run removed");
+                RunDirectories kept = new RunDirectories(root, "run_kept");
+                Assert.True(File.Exists(Path.Combine(kept.Workspace, "result.txt")), "A recent kept work directory stays");
+                Assert.True(!Directory.Exists(kept.Config) && !Directory.Exists(kept.Home), "Leftover HOME and config are removed at once");
+                Assert.True(Math.Abs((Directory.GetLastWriteTimeUtc(kept.Root) - recent).TotalSeconds) < 5, "Scrubbing keeps the retention clock");
+                RunDirectories active = new RunDirectories(root, "run_active");
+                Assert.True(File.Exists(Path.Combine(active.Config, "mcp.json")), "An active run is never touched");
+                Assert.True(Directory.Exists(Path.Combine(root, "conversations")) && Directory.Exists(Path.Combine(root, "other")), "Only run directories are swept");
+
+                Directory.SetLastWriteTimeUtc(kept.Root, old);
+                Assert.Equal(0, executor.SweepRunDirectories(TimeSpan.Zero, new HashSet<string>(StringComparer.Ordinal) { "run_active" }), "Retention 0 keeps work directories");
+                Assert.True(File.Exists(Path.Combine(kept.Workspace, "result.txt")), "Retention 0 kept the work directory");
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+            return Task.CompletedTask;
+        }
+
+        private static Task GitMirrorEvictionAsync(CancellationToken token)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "garrison-mirror-tests", Guid.NewGuid().ToString("N"));
+            try
+            {
+                Dictionary<string, DateTime> mirrors = new Dictionary<string, DateTime>(StringComparer.Ordinal)
+                {
+                    { "idle.git", DateTime.UtcNow.AddHours(-200) },
+                    { "older.git", DateTime.UtcNow.AddHours(-5) },
+                    { "old.git", DateTime.UtcNow.AddHours(-3) },
+                    { "fresh.git", DateTime.UtcNow.AddMinutes(-10) }
+                };
+                foreach (KeyValuePair<string, DateTime> mirror in mirrors)
+                {
+                    string directory = Path.Combine(root, mirror.Key);
+                    Directory.CreateDirectory(Path.Combine(directory, "objects"));
+                    File.WriteAllBytes(Path.Combine(directory, "objects", "pack"), new byte[1000]);
+                    Directory.SetLastWriteTimeUtc(directory, mirror.Value);
+                }
+                Directory.CreateDirectory(Path.Combine(root, "not-a-mirror"));
+
+                Assert.Equal(0, WorkspacePreparer.SweepMirrors(Path.Combine(root, "missing"), TimeSpan.FromHours(1), 1, null), "A missing cache evicts nothing");
+                Assert.Equal(0, WorkspacePreparer.SweepMirrors(root, TimeSpan.Zero, 0, null), "Both limits off evicts nothing");
+
+                // 4000 bytes against a 500 byte limit: idle goes by age, then older and old by size, oldest first. Fresh keeps
+                // the cache over the limit but stays, because it was used in the last two hours.
+                int deleted = WorkspacePreparer.SweepMirrors(root, TimeSpan.FromHours(168), 500, null);
+                Assert.Equal(3, deleted, "Idle and least recently used mirrors evicted");
+                Assert.True(Directory.Exists(Path.Combine(root, "fresh.git")), "A recently used mirror is spared even over the limit");
+                Assert.True(Directory.Exists(Path.Combine(root, "not-a-mirror")), "Only mirrors are evicted");
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+            return Task.CompletedTask;
         }
 
         private static async Task McpPreflightAsync(CancellationToken token)

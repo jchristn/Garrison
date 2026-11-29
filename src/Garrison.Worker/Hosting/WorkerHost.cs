@@ -185,6 +185,7 @@ namespace Garrison.Worker.Hosting
         private readonly NodeProtocolClient _Client;
         private readonly IRunExecutor _Executor;
         private readonly ProcessRunExecutor _ConversationSweeper;
+        private FileStream? _WorkRootLock = null;
         private readonly CapabilityProber _Prober;
         private readonly KubernetesRuntime? _Kubernetes = null;
         private readonly KubernetesJobReconciler? _Reconciler = null;
@@ -405,6 +406,7 @@ namespace Garrison.Worker.Hosting
             _Telemetry?.Dispose();
             _WarmPool?.Dispose();
             _Kubernetes?.Dispose();
+            _WorkRootLock?.Dispose();
             _Activity.Dispose();
             _Client.Dispose();
             _Stop.Dispose();
@@ -1241,23 +1243,53 @@ namespace Garrison.Worker.Hosting
         private async Task ConversationSweepLoopAsync(CancellationToken token)
         {
             // Conversation directories outlive their turns so the next turn can resume the harness session (P12.1);
-            // the ones nobody used for ConversationRetentionHours are removed here.
-            if (_Settings.ConversationRetentionHours <= 0) return;
+            // the ones nobody used for ConversationRetentionHours are removed here. The same pass removes what runs left
+            // under the work root and evicts idle or excess git mirrors, so a long-lived worker's disk does not fill.
+            bool ownsWorkRoot = TryLockWorkRoot();
             while (!token.IsCancellationRequested)
             {
                 try
                 {
-                    HashSet<string> active = new HashSet<string>(
-                        _Runs.Values.Select(r => r.Assignment.Spec.Conversation?.ConversationId).Where(id => !String.IsNullOrEmpty(id)).Select(id => id!),
-                        StringComparer.Ordinal);
-                    int deleted = _ConversationSweeper.SweepConversations(TimeSpan.FromHours(_Settings.ConversationRetentionHours), active);
-                    if (deleted > 0) GarrisonMetrics.Count(GarrisonMetricCatalog.WorkerConversationsSwept, deleted, new TagList());
+                    if (_Settings.ConversationRetentionHours > 0)
+                    {
+                        HashSet<string> active = new HashSet<string>(
+                            _Runs.Values.Select(r => r.Assignment.Spec.Conversation?.ConversationId).Where(id => !String.IsNullOrEmpty(id)).Select(id => id!),
+                            StringComparer.Ordinal);
+                        int deleted = _ConversationSweeper.SweepConversations(TimeSpan.FromHours(_Settings.ConversationRetentionHours), active);
+                        if (deleted > 0) GarrisonMetrics.Count(GarrisonMetricCatalog.WorkerConversationsSwept, deleted, new TagList());
+                    }
+                    if (ownsWorkRoot)
+                    {
+                        HashSet<string> runs = new HashSet<string>(_Runs.Keys, StringComparer.Ordinal);
+                        _ConversationSweeper.SweepRunDirectories(TimeSpan.FromHours(_Settings.WorkspaceRetentionHours), runs);
+                        if (_Settings.GitCacheEnabled)
+                        {
+                            WorkspacePreparer.SweepMirrors(System.IO.Path.Combine(_Settings.WorkRoot, ".git-cache"), TimeSpan.FromHours(_Settings.GitCacheIdleHours), _Settings.GitCacheMaxBytes, message => _Logging.Info(_Header + message));
+                        }
+                    }
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    _Logging.Warn(_Header + "conversation sweep failed: " + e.Message);
+                    _Logging.Warn(_Header + "directory sweep failed: " + e.Message);
                 }
                 await Task.Delay(TimeSpan.FromSeconds(_Settings.ConversationSweepIntervalSeconds), token).ConfigureAwait(false);
+            }
+        }
+
+        private bool TryLockWorkRoot()
+        {
+            // Run directories are swept only by the worker that owns the work root, because another worker's live runs
+            // would look abandoned to this one. The lock is an open file the operating system releases if the worker dies.
+            try
+            {
+                Directory.CreateDirectory(_Settings.WorkRoot);
+                _WorkRootLock = new FileStream(Path.Combine(_Settings.WorkRoot, ".worker.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                _Logging.Warn(_Header + "the work root " + _Settings.WorkRoot + " is locked by another worker (" + e.Message + "); leftover run directories and git mirrors will not be swept. Give each worker its own GARRISON_WORKER_WORK_ROOT.");
+                return false;
             }
         }
 

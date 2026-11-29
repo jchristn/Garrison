@@ -38,12 +38,15 @@ namespace Garrison.Worker.Execution
             }
         }
 
+        /// <summary>
+        /// Optional private node-local mirror root. Null disables caching. Mirrors are isolated by tenant, repository,
+        /// and git username, and each run refreshes its mirror with its own credential before cloning from it.
+        /// </summary>
+        public string? GitCacheRoot { get; set; } = null;
+
         #endregion
 
         #region Private-Members
-
-        /// <summary>Optional private node-local mirror root. Null disables caching. Mirrors are isolated by repository and credential identity.</summary>
-        public string? GitCacheRoot { get; set; } = null;
 
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> _CacheLocks = new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.Ordinal);
         private readonly ProcessRunner _Runner = new ProcessRunner();
@@ -65,17 +68,89 @@ namespace Garrison.Worker.Execution
         /// <exception cref="UnauthorizedAccessException">Thrown when a seeded file's path escapes the workspace or a directory on the way is a filesystem link.</exception>
         public Task PrepareAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> baseEnvironment, CancellationToken token)
         {
-            return Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("workspace", "prepare", ct => PrepareCoreAsync(workspace, directories, baseEnvironment, ct), token);
+            return PrepareAsync(workspace, directories, baseEnvironment, String.Empty, token);
         }
 
-        private async Task PrepareCoreAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> baseEnvironment, CancellationToken token)
+        /// <summary>
+        /// Prepare the workspace for a run of a tenant. The tenant scopes the git mirror cache: tenants never share a mirror.
+        /// </summary>
+        /// <param name="workspace">Workspace instructions.</param>
+        /// <param name="directories">Run directories (created).</param>
+        /// <param name="baseEnvironment">Base environment for git.</param>
+        /// <param name="tenantId">Tenant the run belongs to. Empty is allowed and forms its own cache scope.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the git clone fails or the repository URL or reference is not allowed.</exception>
+        /// <exception cref="UnauthorizedAccessException">Thrown when a seeded file's path escapes the workspace or a directory on the way is a filesystem link.</exception>
+        public Task PrepareAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> baseEnvironment, string tenantId, CancellationToken token)
+        {
+            return Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("workspace", "prepare", ct => PrepareCoreAsync(workspace, directories, baseEnvironment, tenantId ?? String.Empty, ct), token);
+        }
+
+        /// <summary>
+        /// Evict git mirrors from a cache root: first every mirror unused for longer than the idle limit, then the least
+        /// recently used mirrors until the cache fits the size limit. A mirror being refreshed is skipped, and the size
+        /// limit never evicts a mirror used in the last two hours (the longest a clone from it can take), so the cache may
+        /// sit above the limit until those age. Runs already cloned are unaffected, because clones dissociate from the
+        /// mirror.
+        /// </summary>
+        /// <param name="cacheRoot">Cache root, for example &lt;WorkRoot&gt;/.git-cache. A missing root evicts nothing.</param>
+        /// <param name="maxIdle">How long a mirror may go unused. Zero or less disables eviction by age.</param>
+        /// <param name="maxBytes">Largest total size of the cache in bytes. Zero or less disables eviction by size.</param>
+        /// <param name="log">Optional log callback.</param>
+        /// <returns>Number of mirrors deleted.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when cacheRoot is null.</exception>
+        public static int SweepMirrors(string cacheRoot, TimeSpan maxIdle, long maxBytes, Action<string>? log)
+        {
+            if (cacheRoot == null) throw new ArgumentNullException(nameof(cacheRoot));
+            string root = Path.GetFullPath(cacheRoot);
+            if (!Directory.Exists(root) || SafePaths.IsLink(root)) return 0;
+            List<MirrorEntry> mirrors = new List<MirrorEntry>();
+            foreach (string directory in Directory.GetDirectories(root, "*.git"))
+            {
+                if (SafePaths.IsLink(directory)) continue;
+                mirrors.Add(new MirrorEntry { FullPath = directory, LastUsedUtc = Directory.GetLastWriteTimeUtc(directory), Bytes = maxBytes > 0 ? DirectoryBytes(directory) : 0 });
+            }
+            mirrors.Sort((a, b) => a.LastUsedUtc.CompareTo(b.LastUsedUtc));
+            long total = 0;
+            foreach (MirrorEntry mirror in mirrors) total += mirror.Bytes;
+            DateTime cutoff = DateTime.UtcNow - maxIdle;
+            int deleted = 0;
+            foreach (MirrorEntry mirror in mirrors)
+            {
+                bool idle = maxIdle > TimeSpan.Zero && mirror.LastUsedUtc < cutoff;
+                bool oversize = maxBytes > 0 && total > maxBytes && mirror.LastUsedUtc < DateTime.UtcNow.AddHours(-2);
+                if (!idle && !oversize) continue;
+                SemaphoreSlim gate = _CacheLocks.GetOrAdd(mirror.FullPath, _ => new SemaphoreSlim(1, 1));
+                if (!gate.Wait(0)) continue;
+                try
+                {
+                    Directory.Delete(mirror.FullPath, true);
+                    total -= mirror.Bytes;
+                    deleted++;
+                    log?.Invoke("evicted git mirror " + System.IO.Path.GetFileName(mirror.FullPath) + " (" + (idle ? "unused since " + mirror.LastUsedUtc.ToString("o") : "cache over " + maxBytes + " bytes") + ")");
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    log?.Invoke("evicting git mirror " + System.IO.Path.GetFileName(mirror.FullPath) + " failed: " + e.Message);
+                }
+                finally { gate.Release(); }
+            }
+            return deleted;
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        private async Task PrepareCoreAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> baseEnvironment, string tenantId, CancellationToken token)
         {
             if (workspace == null) throw new ArgumentNullException(nameof(workspace));
             if (directories == null) throw new ArgumentNullException(nameof(directories));
 
             if (workspace.Kind == WorkspaceKindEnum.GitRepository)
             {
-                await CloneAsync(workspace, directories, baseEnvironment, token).ConfigureAwait(false);
+                await CloneAsync(workspace, directories, baseEnvironment, tenantId, token).ConfigureAwait(false);
             }
 
             foreach (ExecutionWorkspaceFile file in workspace.Files)
@@ -86,16 +161,12 @@ namespace Garrison.Worker.Execution
             }
         }
 
-        #endregion
-
-        #region Private-Methods
-
-        private Task CloneAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> baseEnvironment, CancellationToken token)
+        private Task CloneAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> baseEnvironment, string tenantId, CancellationToken token)
         {
-            return Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("workspace", "git-clone", ct => CloneCoreAsync(workspace, directories, baseEnvironment, ct), token);
+            return Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("workspace", "git-clone", ct => CloneCoreAsync(workspace, directories, baseEnvironment, tenantId, ct), token);
         }
 
-        private async Task CloneCoreAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> baseEnvironment, CancellationToken token)
+        private async Task CloneCoreAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> baseEnvironment, string tenantId, CancellationToken token)
         {
             if (String.IsNullOrEmpty(workspace.GitUrl)) throw new InvalidOperationException("GitRepository workspace has no GitUrl.");
             // SR-22: the control plane validates these too; a worker never hands git a local path, another transport, or
@@ -122,7 +193,7 @@ namespace Garrison.Worker.Execution
             }
 
             workspace.MirrorCacheHit = false;
-            string? mirror = await PrepareMirrorAsync(workspace, directories, environment, token).ConfigureAwait(false);
+            string? mirror = await PrepareMirrorAsync(workspace, directories, environment, tenantId, token).ConfigureAwait(false);
             List<string> arguments = new List<string> { "clone" };
             if (mirror != null)
             {
@@ -167,15 +238,18 @@ namespace Garrison.Worker.Execution
             throw new InvalidOperationException(result.NotInstalled ? "git is not installed." : "git clone failed: " + LastLine(result.StderrTail));
         }
 
-        private Task<string?> PrepareMirrorAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> environment, CancellationToken token)
+        private Task<string?> PrepareMirrorAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> environment, string tenantId, CancellationToken token)
         {
-            return Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("workspace", "git-mirror", ct => PrepareMirrorCoreAsync(workspace, directories, environment, ct), token);
+            return Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("workspace", "git-mirror", ct => PrepareMirrorCoreAsync(workspace, directories, environment, tenantId, ct), token);
         }
 
-        private async Task<string?> PrepareMirrorCoreAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> environment, CancellationToken token)
+        private async Task<string?> PrepareMirrorCoreAsync(ExecutionWorkspace workspace, RunDirectories directories, Dictionary<string, string> environment, string tenantId, CancellationToken token)
         {
             if (String.IsNullOrWhiteSpace(GitCacheRoot)) return null;
-            string identity = workspace.GitUrl + "\n" + workspace.GitUsername + "\n" + workspace.GitPassword;
+            // The key is the tenant, repository, and username, not the password: a rotated or short-lived token reuses the
+            // mirror instead of cloning a new one each time. Access is still proven per run, because the mirror is
+            // refreshed with this run's credential under the lock and a failed refresh falls back to a normal clone.
+            string identity = tenantId + "\n" + workspace.GitUrl + "\n" + workspace.GitUsername;
             string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity))).ToLowerInvariant();
             string root = Path.GetFullPath(GitCacheRoot);
             if (SafePaths.IsLink(root)) throw new IOException("Git cache root is a filesystem link.");
@@ -198,6 +272,7 @@ namespace Garrison.Worker.Execution
                     return null; // An unavailable cache never prevents a normal clone.
                 }
                 workspace.MirrorCacheHit = existing;
+                Directory.SetLastWriteTimeUtc(mirror, DateTime.UtcNow);
                 return mirror;
             }
             finally { gate.Release(); }
@@ -214,6 +289,22 @@ namespace Garrison.Worker.Execution
             request.KillGraceSeconds = 2;
             request.StderrTailBytes = 4000;
             return await _Runner.RunAsync(request, null, null, token).ConfigureAwait(false);
+        }
+
+        private static long DirectoryBytes(string directory)
+        {
+            long total = 0;
+            try
+            {
+                foreach (FileInfo file in new DirectoryInfo(directory).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true }))
+                {
+                    total += file.Length;
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+            }
+            return total;
         }
 
         private static string LastLine(string? text)
