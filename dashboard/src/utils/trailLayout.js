@@ -321,7 +321,10 @@ export function graphLayers(trail) {
 
 /**
  * Summary strip (LP2.7): distinct agents, message hops, the span from the first start to the last end, input and
- * output tokens and cost summed over runs, and the number of failed or refused steps.
+ * output tokens and cost summed over runs, and the number of failed or refused steps. The Reply step is not counted:
+ * it repeats the state of the run that answered, so one failed invoke is one failure, not two (UXP2-216).
+ * `failedAfterReply` is the number of those failures that came after a reply that succeeded: work the answering run
+ * started that failed further along (UXP2-116).
  */
 export function trailSummary(trail) {
   const nodes = trail?.nodes || [];
@@ -331,6 +334,8 @@ export function trailSummary(trail) {
   const runs = nodes.filter((n) => n.kind === 'Run');
   const sum = (key) => runs.reduce((acc, n) => acc + (Number(n[key]) || 0), 0);
   const costs = runs.filter((n) => n.costUsd !== null && n.costUsd !== undefined);
+  const failed = nodes.filter((n) => n.kind !== 'Reply' && stateTone(n.state) === 'danger');
+  const reply = nodes.find((n) => n.kind === 'Reply');
   return {
     agents: agents.size,
     runs: runs.length,
@@ -340,8 +345,19 @@ export function trailSummary(trail) {
     inputTokens: sum('inputTokens'),
     outputTokens: sum('outputTokens'),
     costUsd: costs.length ? costs.reduce((acc, n) => acc + Number(n.costUsd), 0) : null,
-    failures: nodes.filter((n) => stateTone(n.state) === 'danger').length
+    failures: failed.length,
+    failedAfterReply: reply && stateTone(reply.state) === 'success' ? failed.length : 0
   };
+}
+
+/**
+ * The trail with each Reply step marked with `laterFailures`, the number of steps that failed after a reply that
+ * succeeded (UXP2-116), so every view can say so on the step. Returns the trail itself when there is nothing to mark.
+ */
+export function markLaterFailures(trail) {
+  const later = trailSummary(trail).failedAfterReply;
+  if (!later) return trail;
+  return { ...trail, nodes: (trail.nodes || []).map((n) => (n.kind === 'Reply' ? { ...n, laterFailures: later } : n)) };
 }
 
 /** True when the trail is a single run with nothing before or after it but the caller and the reply. */
@@ -402,4 +418,18 @@ export function graphFocusIds(trail, { before = 1, after = 3, slots = 8 } = {}) 
   const at = layers.find((l) => l.id === focusId) || layers[0];
   const picked = layers.filter((l) => l.layer >= at.layer - before && l.layer <= at.layer + after && Math.abs(l.slot - at.slot) < slots);
   return picked.map((l) => l.id);
+}
+
+/**
+ * How many layers back and on from the focus run the graph view can open on (UXP2-210): as many as fit the canvas
+ * width at the smallest opening zoom, so the layer behind the focus run (the request that started it) is always on the
+ * first screen and the layers after it are dropped first. `canvasWidth` 0 or less keeps the defaults (one back, three
+ * on). Padding is React Flow's fit padding, a fraction of the canvas.
+ */
+export function graphFitWindow(canvasWidth, { layerWidth = 268, nodeWidth = 176, minZoom = 0.8, padding = 0.15, before = 1, after = 3 } = {}) {
+  if (!(canvasWidth > 0)) return { before, after };
+  const units = canvasWidth / (minZoom * (1 + padding));
+  const layers = Math.max(1, Math.floor((units - nodeWidth) / layerWidth) + 1);
+  const back = Math.min(before, layers - 1);
+  return { before: back, after: Math.max(0, Math.min(after, layers - 1 - back)) };
 }

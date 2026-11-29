@@ -4847,7 +4847,7 @@ tips.views.studio.discardPending = "Diesen Entwurf nach Bestätigung dauerhaft l
    "duration": "Zeit vom Beginn des ersten Schritts bis zum Ende des letzten.",
    "tokens": "Eingabe- und Ausgabetoken, addiert über alle Läufe des Verlaufs.",
    "cost": "Kosten in US-Dollar, addiert über alle Läufe des Verlaufs, die Kosten gemeldet haben.",
-   "failures": "Schritte, die fehlgeschlagen, abgelaufen, abgelehnt oder verweigert wurden oder die Zeit überschritten haben."
+   "failures": "Schritte, die fehlgeschlagen, abgelaufen, abgelehnt oder verweigert wurden oder die Zeit überschritten haben. Die Antwort zählt nicht mit: Sie wiederholt den Zustand des Laufs, der geantwortet hat."
   },
   "filters": {
    "kind": "Nur Schritte einer Art zeigen, etwa Nachrichten oder Läufe.",
@@ -5479,5 +5479,29 @@ tips.views.studio.discardPending = "Diesen Entwurf nach Bestätigung dauerhaft l
   "keeperUnit": "Die Organisationseinheit, deren Leitung oder Mitglied diesen Wächter hat.",
   "comparedRuns": "Die Schattenläufe dieses Tests: die Kopien des Kandidaten von den echten Läufen der Quelle. Jeder verweist auf den echten Lauf, den er kopiert.",
   "openComparedRuns": "Läufe gefiltert auf die Schattenläufe dieses Tests öffnen."
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-010, 116, K07, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "trail": {
+  "summary": {
+   "afterReply": "Die Antwort an den Aufrufer war erfolgreich, weil der antwortende Lauf gut endete. Diese Schritte sind später fehlgeschlagen, in Arbeit, die dieser Lauf gestartet hat."
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "Aktiv: wie lange die Harness auf dem Worker lief. Insgesamt: von der Einreihung des Laufs bis zu seinem Ende, also zusätzlich das Warten auf einen Worker und der Start von Prozess oder Pod. „Anfang bis Ende“ im Verlauf umfasst jeden Schritt der Anfrage.",
+   "executor": "Wo die Harness lief. Prozess: ein Prozess auf dem Worker, der dessen Benutzer, Dateien und Netzwerk teilt. Kubernetes-Job: ein eigener Pod, für diesen Lauf gestartet und danach entfernt."
+  }
  }
 });

@@ -4847,7 +4847,7 @@ tips.views.studio.discardPending = "Permanently delete this draft after confirma
    "duration": "Time from the start of the first step to the end of the last one.",
    "tokens": "Input and output tokens added up over every run on the trail.",
    "cost": "Cost in US dollars added up over every run on the trail that reported one.",
-   "failures": "Steps that failed, timed out, expired, or were rejected or denied."
+   "failures": "Steps that failed, timed out, expired, or were rejected or denied. The reply is not counted: it repeats the state of the run that answered."
   },
   "filters": {
    "kind": "Show only steps of one kind, such as messages or runs.",
@@ -5473,5 +5473,29 @@ tips.views.studio.discardPending = "Permanently delete this draft after confirma
   "keeperUnit": "The organization unit whose lead or member holds this keeper.",
   "comparedRuns": "The shadow runs of this trial: the candidate's copies of the source's live runs. Each one links to the live run it copies.",
   "openComparedRuns": "Open Runs filtered to this trial's shadow runs."
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-010, 116, K07, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "trail": {
+  "summary": {
+   "afterReply": "The reply to the caller succeeded, because the run that answered finished well. These steps failed later, in work that run started."
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "Running: how long the harness ran on the worker. In all: from when the run was queued until it finished, which adds the wait for a worker and the start of the process or pod. The trail's Start to finish spans every step of the request.",
+   "executor": "Where the harness ran. Process: a process on the worker, sharing its user, files, and network. Kubernetes Job: a pod of its own, started for this run and removed after it."
+  }
  }
 });

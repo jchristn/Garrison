@@ -8195,7 +8195,7 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
   },
   "welcomeItemKeeper": "Créer votre premier gardien : un agent qui se réveille selon un calendrier et travaille vers un objectif.",
   "keeper": {
-   "body": "Un gardien donne un objectif à l'agent d'exemple et le réveille selon un calendrier, en espaçant les réveils tant que rien ne change. Il utilise le harness factice, il ne coûte donc rien. Vous pouvez le mettre en pause ou le supprimer sur la page Gardiens.",
+   "body": "Un gardien donne un objectif à l'agent d'exemple et le réveille selon un calendrier, en espaçant les réveils tant que rien ne change. Il utilise le harness factice, il ne dépense donc rien : les 0,0001 $ affichés pour chaque exécution sont un coût fictif que le harness factice déclare, pour que le suivi des coûts et les budgets aient quelque chose à compter. Vous pouvez le mettre en pause ou le supprimer sur la page Gardiens.",
    "objectiveDefault": "Faire le point de temps en temps et signaler que tout est calme.",
    "description": "Créé par l'assistant de configuration.",
    "create": "Créer le gardien",
@@ -8902,7 +8902,7 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
   "summary": {
    "agents": "Agents",
    "hops": "Sauts de messages",
-   "duration": "Durée",
+   "duration": "Du début à la fin",
    "tokens": "Jetons",
    "cost": "Coût",
    "failures": "Échecs"
@@ -9823,7 +9823,7 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
    "contents_one": "Le chargement applique {{count}} ressource :",
    "contents_other": "Le chargement applique {{count}} ressources :",
    "checking": "Vérification de ce que l'application changerait...",
-   "fake": "Tout tourne sur le harnais factice : aucun identifiant n'est nécessaire et cela ne coûte rien. Ses gardiens commencent à se réveiller en quelques secondes.",
+   "fake": "Tout tourne sur le harnais factice : aucun identifiant n'est nécessaire et rien n'est dépensé (chaque exécution affiche un coût fictif de 0,0001 $). Ses gardiens commencent à se réveiller en quelques secondes.",
    "runsLater": "Les étapes sur l'exécution demandent une exécution. Le premier cycle d'un gardien en crée une quelques secondes après l'application.",
    "load": "Charger l'exemple",
    "loading": "Chargement...",
@@ -10706,5 +10706,40 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
  },
  "runtime": {
   "emptyBody": "Une connexion indique à Garrison avec quel harness ou point de terminaison de modèle un agent s'exécute, avec son modèle, ses réglages et ses secrets. Ajoutez-en une, puis choisissez-la pour un architecte ou un déploiement."
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-007, 010, 012, 116, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+ "trail": {
+  "graphHint": "Faites glisser pour vous déplacer dans le graphe. Pour zoomer, utilisez les boutons, pincez, ou maintenez Ctrl ou Commande en faisant défiler.",
+  "laterFailed_one": "{{count}} étape ultérieure en échec",
+  "laterFailed_other": "{{count}} étapes ultérieures en échec",
+  "summary": {
+   "afterReply": "après une réponse réussie"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "Temps d'exécution",
+   "runTimeValue": "{{running}} d'exécution, {{total}} au total",
+   "telemetryToggleTotal": "Durées, jetons et coût ({{total}} au total, {{cost}})"
+  }
+ },
+ "resources": {
+  "runs": {
+   "filters": {
+    "harnessGeneric": "Générique (harnais factice et connexions personnalisées)"
+   }
+  }
  }
 });

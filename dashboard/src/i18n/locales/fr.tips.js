@@ -4849,7 +4849,7 @@ tips.views.studio.discardPending = "Supprime définitivement ce brouillon après
    "duration": "Temps écoulé entre le début de la première étape et la fin de la dernière.",
    "tokens": "Jetons d'entrée et de sortie additionnés sur toutes les exécutions du parcours.",
    "cost": "Coût en dollars américains additionné sur toutes les exécutions du parcours qui en ont déclaré un.",
-   "failures": "Étapes qui ont échoué, dépassé leur délai, expiré, ou ont été rejetées ou refusées."
+   "failures": "Étapes qui ont échoué, dépassé leur délai, expiré, ou ont été rejetées ou refusées. La réponse n'est pas comptée : elle reprend l'état de l'exécution qui a répondu."
   },
   "filters": {
    "kind": "N'afficher que les étapes d'une nature, comme les messages ou les exécutions.",
@@ -5476,5 +5476,29 @@ tips.views.studio.discardPending = "Supprime définitivement ce brouillon après
   "keeperUnit": "L'unité organisationnelle dont le responsable ou un membre détient ce gardien.",
   "comparedRuns": "Les exécutions fantômes de cet essai : les copies du candidat des exécutions réelles de la source. Chacune renvoie à l'exécution réelle qu'elle copie.",
   "openComparedRuns": "Ouvrir Exécutions filtré sur les exécutions fantômes de cet essai."
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-010, 116, K07, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "trail": {
+  "summary": {
+   "afterReply": "La réponse à l'appelant a réussi, car l'exécution qui a répondu s'est bien terminée. Ces étapes ont échoué plus tard, dans le travail que cette exécution a lancé."
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "Exécution : combien de temps le harness a tourné sur le worker. Au total : de la mise en file de l'exécution jusqu'à sa fin, ce qui ajoute l'attente d'un worker et le démarrage du processus ou du pod. « Du début à la fin » dans le parcours couvre chaque étape de la requête.",
+   "executor": "Où le harness a tourné. Processus : un processus sur le worker, qui partage son utilisateur, ses fichiers et son réseau. Job Kubernetes : un pod à part, lancé pour cette exécution et supprimé ensuite."
+  }
  }
 });

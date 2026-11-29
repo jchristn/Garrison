@@ -8195,7 +8195,7 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
   },
   "welcomeItemKeeper": "Creare il primo custode: un agente che si sveglia secondo una pianificazione e lavora verso un obiettivo.",
   "keeper": {
-   "body": "Un custode dà all'agente di esempio un obiettivo e lo sveglia secondo una pianificazione, diradando i risvegli finché nulla cambia. Usa l'harness fittizio, quindi non costa nulla. Puoi metterlo in pausa o eliminarlo nella pagina Custodi.",
+   "body": "Un custode dà all'agente di esempio un obiettivo e lo sveglia secondo una pianificazione, diradando i risvegli finché nulla cambia. Usa l'harness fittizio, quindi non spende nulla: i 0,0001 $ di ogni esecuzione sono un costo segnaposto dichiarato dall'harness fittizio, perché il conteggio dei costi e i budget abbiano qualcosa da contare. Puoi metterlo in pausa o eliminarlo nella pagina Custodi.",
    "objectiveDefault": "Controllare ogni tanto e riferire che è tutto tranquillo.",
    "description": "Creato dalla procedura guidata di configurazione.",
    "create": "Crea custode",
@@ -8902,7 +8902,7 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
   "summary": {
    "agents": "Agenti",
    "hops": "Salti di messaggi",
-   "duration": "Durata",
+   "duration": "Dall'inizio alla fine",
    "tokens": "Token",
    "cost": "Costo",
    "failures": "Errori"
@@ -9823,7 +9823,7 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
    "contents_one": "Il caricamento applica {{count}} risorsa:",
    "contents_other": "Il caricamento applica {{count}} risorse:",
    "checking": "Controllo di cosa cambierebbe l'applicazione...",
-   "fake": "Tutto gira sull'harness finto, quindi non servono credenziali e non costa niente. I suoi custodi iniziano a svegliarsi entro pochi secondi.",
+   "fake": "Tutto gira sull'harness finto, quindi non servono credenziali e non si spende niente (ogni esecuzione mostra un costo segnaposto di 0,0001 $). I suoi custodi iniziano a svegliarsi entro pochi secondi.",
    "runsLater": "I passi sull'esecuzione richiedono un'esecuzione. Il primo ciclo di un custode ne crea una pochi secondi dopo l'applicazione.",
    "load": "Carica l'esempio",
    "loading": "Caricamento...",
@@ -10706,5 +10706,40 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
  },
  "runtime": {
   "emptyBody": "Una connessione dice a Garrison con quale harness o endpoint di modello viene eseguito un agente, con modello, impostazioni e segreti. Aggiungine una, poi sceglila per un architetto o una distribuzione."
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-007, 010, 012, 116, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(it, {
+ "trail": {
+  "graphHint": "Trascina per spostarti nel grafo. Per lo zoom usa i pulsanti, avvicina due dita o tieni premuto Ctrl o Comando mentre scorri.",
+  "laterFailed_one": "{{count}} passo successivo non riuscito",
+  "laterFailed_other": "{{count}} passi successivi non riusciti",
+  "summary": {
+   "afterReply": "dopo una risposta riuscita"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "Tempo di esecuzione",
+   "runTimeValue": "{{running}} in esecuzione, {{total}} in tutto",
+   "telemetryToggleTotal": "Tempi, token e costo ({{total}} in tutto, {{cost}})"
+  }
+ },
+ "resources": {
+  "runs": {
+   "filters": {
+    "harnessGeneric": "Generico (harness finto e connessioni personalizzate)"
+   }
+  }
  }
 });

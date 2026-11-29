@@ -18,6 +18,7 @@ import { BlockedBadge } from '../components/BlockedRun';
 import { tip } from '../components/Tooltip';
 import { turnSessionMode, turnSessionTone } from '../utils/conversations';
 import NamedId from '../components/NamedId';
+import TruncateText from '../components/TruncateText';
 import ApprovalDecideModal from '../components/ApprovalDecideModal';
 import { ApprovalStatusBadge, ApprovalDecisionBadge, AwaitingApprovalBadge } from '../components/ApprovalBadges';
 import { truncate } from '../i18n/formatters';
@@ -243,7 +244,14 @@ export const runsConfig = {
       options: ['true', 'false'],
       optionLabel: (o, t) => t(o === 'true' ? 'resources.runs.filters.hasHopsTrue' : 'resources.runs.filters.hasHopsFalse')
     },
-    { name: 'harnessType', label: (t) => t('resources.runs.columns.harnessType'), options: ENUMS.harnessType, enumGroup: 'harnessType' },
+    // UXP2-012: the fake harness and every custom connection report the Generic harness type; the option says so.
+    {
+      name: 'harnessType',
+      label: (t) => t('resources.runs.columns.harnessType'),
+      options: ENUMS.harnessType,
+      enumGroup: 'harnessType',
+      optionLabel: (o, t) => (o === 'Generic' ? t('resources.runs.filters.harnessGeneric') : t(`enums.harnessType.${o}`, { defaultValue: o }))
+    },
     { name: 'fromUtc', type: 'datetime', label: (t) => t('components.filters.from') },
     { name: 'toUtc', type: 'datetime', label: (t) => t('components.filters.to') }
   ],
@@ -262,7 +270,9 @@ export const runsConfig = {
         {runHopKind(r) && <RunRequestCell run={r} t={t} navigate={navigate} />}
       </span>
     ), { csv: (r) => r.kind || '' }),
-    col('runs', t, 'callerName', (r) => <RunCaller run={r} t={t} />, { csv: (r) => r.callerName || r.callerId || '' }),
+    // UXP2-201: a long caller (one unbreakable token) is cut to one line with its full text as the tooltip, so it can
+    // never widen the column past the screen.
+    col('runs', t, 'callerName', (r) => <TruncateText className="truncate-caller"><RunCaller run={r} t={t} /></TruncateText>, { csv: (r) => r.callerName || r.callerId || '' }),
     col('runs', t, 'status', (r) => (
       <>
         <RunStatus status={r.status} t={t} />

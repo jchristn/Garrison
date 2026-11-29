@@ -8169,7 +8169,7 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
   },
   "welcomeItemKeeper": "Create your first keeper: an agent that wakes on a schedule and works toward an objective.",
   "keeper": {
-   "body": "A keeper gives the sample agent an objective and wakes it on a schedule, backing off while nothing changes. It uses the fake harness, so it costs nothing. You can pause or delete it on the Keepers page.",
+   "body": "A keeper gives the sample agent an objective and wakes it on a schedule, backing off while nothing changes. It uses the fake harness, so it spends no money: the $0.0001 each run shows is a stand-in cost the fake harness reports, so cost tracking and budgets have something to count. You can pause or delete it on the Keepers page.",
    "objectiveDefault": "Check in once in a while and report that everything is quiet.",
    "description": "Created by the setup wizard.",
    "create": "Create keeper",
@@ -8876,7 +8876,7 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
   "summary": {
    "agents": "Agents",
    "hops": "Message hops",
-   "duration": "Duration",
+   "duration": "Start to finish",
    "tokens": "Tokens",
    "cost": "Cost",
    "failures": "Failures"
@@ -9797,7 +9797,7 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
    "contents_one": "Loading it applies {{count}} resource:",
    "contents_other": "Loading it applies {{count}} resources:",
    "checking": "Checking what the apply would change...",
-   "fake": "Everything runs on the fake harness, so it needs no credential and costs nothing. Its keepers start waking within seconds.",
+   "fake": "Everything runs on the fake harness, so it needs no credential and spends no money (each run shows a stand-in cost of $0.0001). Its keepers start waking within seconds.",
    "runsLater": "The run steps need a run. The first keeper tick makes one a few seconds after the apply.",
    "load": "Load the example",
    "loading": "Loading...",
@@ -10680,5 +10680,40 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
  },
  "runtime": {
   "emptyBody": "A connection tells Garrison which harness or model endpoint runs an agent, with its model, settings, and secrets. Add one, then choose it for an architect or a deployment."
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-007, 010, 012, 116, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "trail": {
+  "graphHint": "Drag to move around the graph. To zoom, use the buttons, pinch, or hold Ctrl or Command while you scroll.",
+  "laterFailed_one": "{{count}} later step failed",
+  "laterFailed_other": "{{count}} later steps failed",
+  "summary": {
+   "afterReply": "after the reply succeeded"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "Run time",
+   "runTimeValue": "{{running}} running, {{total}} in all",
+   "telemetryToggleTotal": "Timing, tokens, and cost ({{total}} in all, {{cost}})"
+  }
+ },
+ "resources": {
+  "runs": {
+   "filters": {
+    "harnessGeneric": "Generic (fake harness and custom connections)"
+   }
+  }
  }
 });

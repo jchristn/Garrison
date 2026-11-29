@@ -121,7 +121,8 @@ export const escalationsConfig = {
       col(t, 'severity', (r) => <EscalationSeverityBadge severity={r.severity} t={t} />, { csv: (r) => r.severity || '' }),
       col(t, 'status', (r) => <EscalationStatusBadge escalation={r} t={t} />, { csv: (r) => r.status || '' }),
       col(t, 'question', (r) => <span className="escalation-question-cell" {...tip(r.question)}>{truncate(r.question || '', 90)}</span>, { csv: (r) => r.question || '' }),
-      col(t, 'agent', (r) => (r.agentName ? <strong>{r.agentName}</strong> : r.agentId || '-'), { csv: (r) => r.agentName || r.agentId || '' }),
+      // The agent's name is a slug (`uptime-keeper`): one line, never broken at its hyphen (UXP2-215).
+      col(t, 'agent', (r) => (r.agentName ? <strong>{r.agentName}</strong> : r.agentId || '-'), { nowrap: true, csv: (r) => r.agentName || r.agentId || '' }),
       col(t, 'target', (r) => target(r), { csv: (r) => target(r) }),
       col(t, 'expiresUtc', (r) => (r.status === 'Open' ? when(r.expiresUtc, lng) : '-'), { cellClass: 'nowrap', csv: (r) => r.expiresUtc || '' }),
       col(t, 'answer', (r) => (answer(r) ? <span {...tip(answer(r))}>{truncate(answer(r), 60)}</span> : '-'), { csv: (r) => answer(r) }),

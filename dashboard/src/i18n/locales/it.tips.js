@@ -4849,7 +4849,7 @@ tips.views.studio.discardPending = "Elimina definitivamente questa bozza dopo la
    "duration": "Tempo dall'inizio del primo passo alla fine dell'ultimo.",
    "tokens": "Token in ingresso e in uscita sommati su tutte le esecuzioni del percorso.",
    "cost": "Costo in dollari statunitensi sommato su tutte le esecuzioni del percorso che lo hanno indicato.",
-   "failures": "Passi non riusciti, scaduti, andati oltre il tempo, respinti o negati."
+   "failures": "Passi non riusciti, scaduti, andati oltre il tempo, respinti o negati. La risposta non è contata: ripete lo stato dell'esecuzione che ha risposto."
   },
   "filters": {
    "kind": "Mostra solo i passi di un tipo, come messaggi o esecuzioni.",
@@ -5476,5 +5476,29 @@ tips.views.studio.discardPending = "Elimina definitivamente questa bozza dopo la
   "keeperUnit": "L'unità organizzativa il cui responsabile o membro ha questo custode.",
   "comparedRuns": "Le esecuzioni in ombra di questa prova: le copie del candidato delle esecuzioni reali dell'origine. Ognuna rimanda all'esecuzione reale che copia.",
   "openComparedRuns": "Apri Esecuzioni filtrata sulle esecuzioni in ombra di questa prova."
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-010, 116, K07, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "trail": {
+  "summary": {
+   "afterReply": "La risposta al chiamante è riuscita, perché l'esecuzione che ha risposto è terminata bene. Questi passi non sono riusciti in seguito, nel lavoro avviato da quell'esecuzione."
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "In esecuzione: quanto a lungo l'harness ha girato sul worker. In tutto: da quando l'esecuzione è entrata in coda a quando è finita, cioè anche l'attesa di un worker e l'avvio del processo o del pod. «Dall'inizio alla fine» nel percorso copre ogni passo della richiesta.",
+   "executor": "Dove ha girato l'harness. Processo: un processo sul worker, che ne condivide utente, file e rete. Job Kubernetes: un pod tutto suo, avviato per questa esecuzione e rimosso dopo."
+  }
  }
 });

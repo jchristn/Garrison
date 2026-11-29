@@ -4846,7 +4846,7 @@ tips.views.studio.discardPending = "確認後永久刪除此草稿，並取消�
    "duration": "從第一個步驟開始到最後一個步驟結束的時間。",
    "tokens": "軌跡上所有執行的輸入和輸出權杖總和。",
    "cost": "軌跡上所有回報了成本的執行的成本總和（美元）。",
-   "failures": "失敗、逾時、過期、被拒絕或被否決的步驟。"
+   "failures": "失敗、逾時、過期、被拒絕或被否決的步驟。回覆不計入：它只重複作答那次執行的狀態。"
   },
   "filters": {
    "kind": "只顯示一種類型的步驟，例如訊息或執行。",
@@ -5473,5 +5473,29 @@ tips.views.studio.discardPending = "確認後永久刪除此草稿，並取消�
   "keeperUnit": "由負責人或成員持有此守護者的組織單位。",
   "comparedRuns": "此試驗的影子執行：候選部署對來源真實執行的副本。每個都連結到其複製的真實執行。",
   "openComparedRuns": "開啟已篩選為此試驗影子執行的「執行」。"
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-010, 116, K07, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "trail": {
+  "summary": {
+   "afterReply": "作答的那次執行順利完成，所以給呼叫者的回覆是成功的。這些步驟是之後在那次執行啟動的工作中失敗的。"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "執行：harness 在 worker 上執行的時長。總計：從執行進入佇列到完成，即另外加上等待 worker 以及啟動處理程序或 Pod 的時間。軌跡中的「從開始到結束」涵蓋請求的每個步驟。",
+   "executor": "harness 在哪裡執行。處理程序：worker 上的一個處理程序，與 worker 共用使用者、檔案和網路。Kubernetes Job：專為此次執行啟動、結束後刪除的獨立 Pod。"
+  }
  }
 });

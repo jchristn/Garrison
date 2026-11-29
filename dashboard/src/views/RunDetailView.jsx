@@ -253,8 +253,9 @@ export default function RunDetailView({ recordId }) {
   const { tenantId } = useApp();
   const { addToast } = useToast();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const requestedTab = searchParams.get(TAB_PARAM);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // A step link (?step=) opens the Trail tab even when the link lost its ?tab= (UXP2-006).
+  const requestedTab = searchParams.get(TAB_PARAM) || (searchParams.get('step') ? 'trail' : null);
   const highlightGroup = searchParams.get('group');
   const [run, setRun] = useState(null);
   const [events, setEvents] = useState([]);
@@ -277,6 +278,8 @@ export default function RunDetailView({ recordId }) {
   const [telemetryOpen, setTelemetryOpen] = useState(readTelemetryOpen);
   const tabsRef = useRef(null);
   const scrolledToTab = useRef(false);
+  // The tab the page was opened on, for the one-time scroll below; later tab changes write the URL but do not scroll.
+  const openedOnTab = useRef(requestedTab);
 
   const loadRun = useCallback(() => {
     if (!apiClient || !recordId) return Promise.resolve(null);
@@ -336,11 +339,32 @@ export default function RunDetailView({ recordId }) {
   // tab's content starts on the first screen (UXP1-V010).
   const runLoaded = !!run;
   useEffect(() => {
-    if (!runLoaded || scrolledToTab.current || !requestedTab || requestedTab === 'transcript' || !TAB_KEYS.includes(requestedTab)) return;
+    const opened = openedOnTab.current;
+    if (!runLoaded || scrolledToTab.current || !opened || opened === 'transcript' || !TAB_KEYS.includes(opened)) return;
     scrolledToTab.current = true;
     const el = tabsRef.current;
     if (el && typeof el.scrollIntoView === 'function') requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
-  }, [runLoaded, requestedTab]);
+  }, [runLoaded]);
+
+  // Choosing a tab writes it to the URL (UXP2-006), so a reload or a copied link opens the same tab; leaving the trail
+  // drops its step, and leaving the run tree drops its group. Choosing Trail brings the tab bar to the top of the
+  // screen, so the trail itself is on the first screen and not below the run summary (UXP2-008).
+  const chooseTab = useCallback(
+    (id) => {
+      setTab(id);
+      const next = new URLSearchParams(searchParams);
+      if (id === 'transcript') next.delete(TAB_PARAM);
+      else next.set(TAB_PARAM, id);
+      if (id !== 'trail') next.delete('step');
+      if (id !== 'children') next.delete('group');
+      if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+      if (id === 'trail') {
+        const el = tabsRef.current;
+        if (el && typeof el.scrollIntoView === 'function') requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
+      }
+    },
+    [searchParams, setSearchParams]
+  );
 
   // Permission approvals of this run (P12.3), reloaded whenever the run's pending count or status changes.
   const loadApprovals = useCallback(() => {
@@ -368,9 +392,19 @@ export default function RunDetailView({ recordId }) {
     if (!apiClient || !deploymentId) return;
     apiClient
       .getDeployment(tenantId, deploymentId)
-      .then((d) => setDeployment({ name: d?.name, deleted: false }))
+      .then((d) => setDeployment({ name: d?.name, deleted: false, harnessProfileId: d?.harnessProfileId || null }))
       .catch((e) => setDeployment({ name: null, deleted: e?.status === 404 }));
   }, [apiClient, tenantId, deploymentId]);
+  // The connection (harness profile) the run's deployment uses, so the Harness field names it: a fake-harness run reads
+  // "builtin/fake", not only its harness type "Generic" (UXP2-012). The type alone shows when the read fails.
+  const harnessProfileId = deployment?.harnessProfileId || null;
+  useEffect(() => {
+    if (!apiClient || !harnessProfileId || typeof apiClient.getHarnessProfile !== 'function') return;
+    apiClient
+      .getHarnessProfile(tenantId, harnessProfileId)
+      .then((h) => setRelated((prev) => ({ ...prev, harnessProfileName: h?.name || null })))
+      .catch(() => {});
+  }, [apiClient, tenantId, harnessProfileId]);
   useEffect(() => {
     if (!apiClient || !agentId) return;
     apiClient
@@ -521,11 +555,17 @@ export default function RunDetailView({ recordId }) {
       />
 
       <BlockedRunNotice run={run} />
-      {run.executor === 'Process' && <div className="warning-banner" role="status" data-testid="process-trusted-only">{t('processSecurity.trustedOnly')}</div>}
+      {/* UXP2-K07: a trusted run on the Process executor is how a fake-harness run normally works, so the note is neutral
+          there; it stays a warning for any run not marked trusted. */}
+      {run.executor === 'Process' && (
+        <div className={(run.trustLevel || 'Trusted') === 'Trusted' ? 'info-banner' : 'warning-banner'} role="status" data-testid="process-trusted-only">
+          {t('processSecurity.trustedOnly')}
+        </div>
+      )}
       {run.awaitingApproval && (
         <div className="warning-banner" role="status" data-testid="awaiting-approval">
           <span>{t('views.runDetail.awaitingApproval', { count: run.pendingApprovals || 1 })}</span>
-          <button type="button" className="button-secondary button-sm" onClick={() => setTab('approvals')} {...tip(t('tips.views.runDetail.reviewApprovals'))}>
+          <button type="button" className="button-secondary button-sm" onClick={() => chooseTab('approvals')} {...tip(t('tips.views.runDetail.reviewApprovals'))}>
             {t('views.runDetail.reviewApprovals')}
           </button>
         </div>
@@ -545,11 +585,11 @@ export default function RunDetailView({ recordId }) {
           navigate={navigate}
           onShowError={() => {
             setFilter('Error');
-            setTab('transcript');
+            chooseTab('transcript');
             requestAnimationFrame(() => tabsRef.current?.scrollIntoView?.({ block: 'start' }));
           }}
           onShowStderr={() => {
-            setTab('stderr');
+            chooseTab('stderr');
             requestAnimationFrame(() => tabsRef.current?.scrollIntoView?.({ block: 'start' }));
           }}
         />
@@ -559,7 +599,24 @@ export default function RunDetailView({ recordId }) {
         <Detail label={t('resources.runs.columns.outcome')} tip={t('tips.resources.runs.outcome')}>
           {run.outcome && run.outcome !== 'None' ? <span {...tip(enumTip(t, 'runOutcome', run.outcome))}>{t(`enums.runOutcome.${run.outcome}`, { defaultValue: run.outcome })}</span> : '-'}
         </Detail>
-        <Detail label={t('resources.runs.columns.harnessType')} tip={t('tips.resources.runs.harnessType')}>{enumLabel(t, 'harnessType', run.harnessType)}</Detail>
+        <Detail label={t('resources.runs.columns.harnessType')} tip={t('tips.resources.runs.harnessType')}>
+          {related.harnessProfileName ? (
+            <span className="inline-meta" data-testid="run-harness">
+              <span>{related.harnessProfileName}</span>
+              <span className="text-muted" {...tip(enumTip(t, 'harnessType', run.harnessType))}>
+                {enumLabel(t, 'harnessType', run.harnessType)}
+              </span>
+            </span>
+          ) : (
+            <span data-testid="run-harness">{enumLabel(t, 'harnessType', run.harnessType)}</span>
+          )}
+        </Detail>
+        {/* UXP2-K07: where the run ran, so a pod-per-run (KubernetesJob) run says so, not only the Process warning. */}
+        <Detail label={t('resources.deployments.columns.executor')} tip={t('tips.views.runDetail.executor')}>
+          <span data-testid="run-executor" {...tip(enumTip(t, 'runExecutor', run.executor || 'Process'))}>
+            {enumLabel(t, 'runExecutor', run.executor || 'Process')}
+          </span>
+        </Detail>
         <Detail label={t('views.runDetail.trustLevel')} tip={t('tips.views.runDetail.trustLevel')}>
           <span data-testid="run-trust-level">{enumLabel(t, 'trustLevel', run.trustLevel || 'Trusted')}</span>
         </Detail>
@@ -598,7 +655,15 @@ export default function RunDetailView({ recordId }) {
           )}
         </Detail>
         <Detail label={t('views.runDetail.model')} tip={t('tips.views.runDetail.model')}>{run.servedModel || '-'}</Detail>
-        <Detail label={t('resources.runs.columns.executionMs')} tip={t('tips.telemetry.executionMs')}>{formatMs(tel.executionMs, i18n.language, na)}</Detail>
+        {/* UXP2-010, UXP2-K08: one duration figure says what it spans: the harness's running time and the whole time
+            from queued to finished, which includes waiting for a worker and starting a process or pod. */}
+        <Detail label={t('views.runDetail.runTime')} tip={t('tips.views.runDetail.runTime')}>
+          <span data-testid="run-time">
+            {tel.totalMs !== null && tel.totalMs !== undefined && tel.executionMs !== null && tel.executionMs !== undefined
+              ? t('views.runDetail.runTimeValue', { running: formatMs(tel.executionMs, i18n.language, na), total: formatMs(tel.totalMs, i18n.language, na) })
+              : formatMs(tel.executionMs ?? tel.totalMs, i18n.language, na)}
+          </span>
+        </Detail>
         <Detail label={t('views.runDetail.tokensLabel')} tip={t('tips.views.runDetail.tokens')}>{t('views.runDetail.tokens', { input: formatNumber(run.inputTokens || 0), output: formatNumber(run.outputTokens || 0) })}</Detail>
         <Detail label={t('resources.runs.columns.costUsd')} tip={t('tips.telemetry.costUsd')}>{`${formatUsd(tel.costUsd, i18n.language, na)}${tel.costUsd !== null && run.costEstimated ? ` (${t('views.runDetail.estimated')})` : ''}`}</Detail>
         <Detail label={t('views.runDetail.caller')} tip={t('tips.views.runDetail.caller')}>
@@ -788,7 +853,9 @@ export default function RunDetailView({ recordId }) {
         }}
       >
         <summary data-testid="run-telemetry-toggle" {...tip(t('tips.views.runDetail.telemetryToggle'))}>
-          {t('views.runDetail.telemetryToggle', { duration: formatMs(tel.totalMs ?? tel.executionMs, i18n.language, na), cost: formatUsd(tel.costUsd, i18n.language, na) })}
+          {tel.totalMs !== null && tel.totalMs !== undefined
+            ? t('views.runDetail.telemetryToggleTotal', { total: formatMs(tel.totalMs, i18n.language, na), cost: formatUsd(tel.costUsd, i18n.language, na) })
+            : t('views.runDetail.telemetryToggle', { duration: formatMs(tel.executionMs, i18n.language, na), cost: formatUsd(tel.costUsd, i18n.language, na) })}
         </summary>
         <RunTelemetryPanel run={run} />
       </details>
@@ -799,7 +866,7 @@ export default function RunDetailView({ recordId }) {
       <Tabs
         label={t('views.runDetail.title')}
         active={tab}
-        onChange={setTab}
+        onChange={chooseTab}
         tabs={[
           { id: 'artifacts', label: t('nav.items.artifacts.label'), tip: t('nav.items.artifacts.tip') },
           { id: 'transcript', label: t('views.runDetail.transcript'), tip: t('tips.views.runDetail.tabs.transcript') },
@@ -814,7 +881,7 @@ export default function RunDetailView({ recordId }) {
       </div>
 
       {/* Opened on a named tab, the panel is at least a screen tall, so the tab bar can scroll to the top (UXP1-V010). */}
-      <div className={requestedTab && requestedTab !== 'transcript' ? 'panel run-tab-panel-tall' : 'panel'}>
+      <div className={(openedOnTab.current && openedOnTab.current !== 'transcript') || tab === 'trail' ? 'panel run-tab-panel-tall' : 'panel'}>
         {tab === 'artifacts' && <ArtifactsView runId={recordId} />}
         {tab === 'transcript' && (
           <>

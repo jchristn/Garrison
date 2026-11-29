@@ -4849,7 +4849,7 @@ tips.views.studio.discardPending = "Elimina permanentemente este borrador tras c
    "duration": "Tiempo desde el inicio del primer paso hasta el final del último.",
    "tokens": "Tokens de entrada y salida sumados en todas las ejecuciones del recorrido.",
    "cost": "Coste en dólares estadounidenses sumado en todas las ejecuciones del recorrido que lo informaron.",
-   "failures": "Pasos que fallaron, agotaron el tiempo, caducaron o fueron rechazados o denegados."
+   "failures": "Pasos que fallaron, agotaron el tiempo, caducaron o fueron rechazados o denegados. La respuesta no se cuenta: repite el estado de la ejecución que respondió."
   },
   "filters": {
    "kind": "Mostrar solo los pasos de un tipo, como mensajes o ejecuciones.",
@@ -5476,5 +5476,29 @@ tips.views.studio.discardPending = "Elimina permanentemente este borrador tras c
   "keeperUnit": "La unidad organizativa cuyo responsable o miembro tiene este guardián.",
   "comparedRuns": "Las ejecuciones en sombra de esta prueba: las copias del candidato de las ejecuciones reales del origen. Cada una enlaza con la ejecución real que copia.",
   "openComparedRuns": "Abre Ejecuciones filtrado por las ejecuciones en sombra de esta prueba."
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-010, 116, K07, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "trail": {
+  "summary": {
+   "afterReply": "La respuesta a quien llamó tuvo éxito, porque la ejecución que respondió terminó bien. Estos pasos fallaron después, en trabajo que esa ejecución inició."
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "En marcha: cuánto tiempo se ejecutó el harness en el worker. En total: desde que la ejecución entró en cola hasta que terminó, lo que suma la espera de un worker y el arranque del proceso o del pod. «De principio a fin» en el recorrido abarca cada paso de la solicitud.",
+   "executor": "Dónde se ejecutó el harness. Proceso: un proceso en el worker, que comparte su usuario, sus archivos y su red. Job de Kubernetes: un pod propio, iniciado para esta ejecución y eliminado después."
+  }
  }
 });

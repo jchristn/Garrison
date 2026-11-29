@@ -2740,3 +2740,55 @@ a.sidebar-utility { text-decoration: none; }
 /* UXP1-V025: in a FilterBar, a date and time field and a text field are wide enough for their value or placeholder. */
 .filter-bar .field:has(input[type='datetime-local']) { flex: 1 1 13rem; min-width: 13rem; }
 .filter-bar .field:has(input[type='text']) { flex: 1 1 12rem; }
+
+/* ------------------------------------------------------------------------------------------------------------------
+   LP6.5 (UX pass 2): the trail and the Runs list.
+   ------------------------------------------------------------------------------------------------------------------ */
+/* UXP2-117: the lane names stay at the top of the sequence canvas while the steps scroll under them, and the canvas is
+   sized so that, with the tab bar at the top of the screen, the whole canvas is on screen below the summary: the steps
+   scroll inside it and the page itself need not scroll under the sticky tab bar. */
+.trail-lane-heads { position: sticky; top: 0; z-index: 2; pointer-events: none; }
+.trail-lane-heads-bg { fill: var(--color-background); }
+.trail-lane-head-bg { fill: var(--color-surface); stroke: var(--color-border); }
+.trail-lane-head.is-caller .trail-lane-head-bg { fill: var(--color-surface-alt); }
+.trail-sequence-scroll { max-height: max(20rem, calc(100vh - var(--header-height) - var(--run-tabs-height) - 15rem)); }
+/* The run page's tab bar sticks to the top edge of the content area, which is the scroll container and starts below
+   the top bar. With the header height as its offset it stuck 80 pixels down, and the content scrolling above it showed
+   through the gap, reading as the tab bar lying over the trail summary. It now covers the content area's top padding
+   with its own background. The step drawer sticks just below the tab bar. */
+.dashboard-content { --run-tabs-height: 2.5rem; }
+.run-detail-tabs { top: calc(-1 * var(--spacing-lg)); padding-top: var(--spacing-lg); margin-top: calc(-1 * var(--spacing-lg)); scroll-margin-top: 0; }
+@media (max-width: 560px) {
+  .run-detail-tabs { top: calc(-1 * var(--spacing-md)); padding-top: var(--spacing-md); margin-top: calc(-1 * var(--spacing-md)); }
+}
+.trail-drawer { top: calc(var(--run-tabs-height) + var(--spacing-sm)); }
+/* UXP2-116: a reply that succeeded while later work failed says so, in the summary and on the step. */
+.trail-summary-item dd.trail-summary-note { font-weight: 400; font-size: var(--font-size-xs); color: var(--color-danger); }
+.trail-later-failed { font-size: var(--font-size-xs); }
+/* UXP2-008: a trail of one run says so in a caption under the steps, not a headline above them. */
+.trail-single-note { margin: var(--spacing-xs) 0 0; font-size: var(--font-size-sm); }
+.trail-single-note strong { display: block; }
+/* UXP2-007: the graph says how to zoom, since the wheel scrolls the page. */
+.trail-graph-hint { margin: 0 0 var(--spacing-xs); font-size: var(--font-size-xs); }
+/* UXP2-201: a value cut to one line with its full text as a tooltip (TruncateText). The Runs list's Caller column
+   gives the rest of the default columns their room: up to 12rem at 1366 to 1440 pixels and 7rem below 1366, so the
+   default columns fit at 1280 in English, German, and Japanese. */
+.truncate-text { display: inline-block; max-inline-size: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.truncate-text > * { white-space: nowrap; }
+.truncate-text.truncate-caller { max-inline-size: 16rem; }
+@media (max-width: 1440px) {
+  .truncate-text.truncate-caller { max-inline-size: 12rem; }
+}
+@media (max-width: 1365px) {
+  .truncate-text.truncate-caller { max-inline-size: 7rem; }
+}
+/* UXP2-215: a run kind such as "Pipeline stage" stays on one line; the hop link under it is its own line. */
+.run-kind-cell > span:first-child { white-space: nowrap; }
+/* UXP2-218: a column heading stays inside its column. Chrome sizes a column for every hyphenation point but breaks the
+   heading only where hyphenate-limit-chars allows, so a long German word could spill into the next column. A heading
+   that still does not fit breaks at the column edge, and below 768 pixels, where a table may scroll sideways, headings
+   are not hyphenated at all: the column takes the whole word and the table scrolls. */
+.data-table th { overflow-wrap: break-word; }
+@media (max-width: 767px) {
+  .data-table th { hyphens: manual; -webkit-hyphens: manual; }
+}

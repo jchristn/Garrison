@@ -62,7 +62,25 @@ export default function TrailList({ trail, selectedId, onOpen, onRefresh }) {
       render: (n) => (n.entrySurface ? <span {...tip(entrySurfaceTip(t, n.entrySurface))}>{entrySurfaceLabel(t, n.entrySurface)}</span> : '-'),
       csv: (n) => n.entrySurface || ''
     },
-    { key: 'state', label: t('trail.columns.state'), tip: t('tips.trail.columns.state'), pinned: true, render: (n) => <TrailState t={t} state={n.state} />, csv: (n) => n.state || '' },
+    {
+      key: 'state',
+      label: t('trail.columns.state'),
+      tip: t('tips.trail.columns.state'),
+      pinned: true,
+      // A reply that succeeded says when work its run started failed further along (UXP2-116).
+      render: (n) => (
+        <>
+          <TrailState t={t} state={n.state} />
+          {n.kind === 'Reply' && n.laterFailures > 0 && (
+            <span className="text-danger trail-later-failed" data-testid="trail-later-failed">
+              {' '}
+              {t('trail.laterFailed', { count: n.laterFailures })}
+            </span>
+          )}
+        </>
+      ),
+      csv: (n) => n.state || ''
+    },
     {
       key: 'reachedBy',
       label: t('trail.columns.reachedBy'),
