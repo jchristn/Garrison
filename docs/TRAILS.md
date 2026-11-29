@@ -71,13 +71,15 @@ When you need the words, open the step. The dashboard's step drawer loads the re
 
 ## Reading a trail in the dashboard
 
-Open a run and choose the **Trail** tab, or use **Open trail** from a run row, a conversation turn, a message thread, an escalation, an approval, a report, a keeper tick, or an item on the board. Each of those opens the trail of the right run with that step selected. The URL has the form `/runs/{id}?tab=trail&step={nodeId}`, so a link to a step can be shared.
+Open a run and choose the **Trail** tab, or use **Open trail** from a run row, a conversation turn, a message thread, an escalation, an approval, a report, a keeper tick, or an item on the board. Each of those opens the trail of the right run with that step selected. The URL has the form `/runs/{id}?tab=trail&step={nodeId}`, so a link to a step can be shared; a link with only `?step=` opens the Trail tab too.
 
-The tab has a summary strip (agents, hops, duration, tokens, cost, and failures), the truncation banner when a cap was hit, an **Export JSON** button that saves the trail exactly as the server returned it, and three views:
+The tab has a summary strip (agents, hops, start to finish, tokens, cost, and failures), the truncation banner when a cap was hit, an **Export JSON** button that saves the trail exactly as the server returned it, and three views:
 
 - **Sequence**, the default: one lane per agent with the caller on the left, steps in time order, and arrows labelled with the edge kind. Long idle gaps are collapsed. The focus run is highlighted and scrolled into view, and redacted steps are drawn as hatched boxes. Arrow keys move between steps and Enter opens the drawer. The view mirrors in right-to-left languages.
-- **Graph**: the same steps laid out in time layers as a node graph, with a minimap once the trail passes 25 nodes. It is easier to read than the sequence view when one run fans out widely.
+- **Graph**: the same steps laid out in time layers as a node graph, with a minimap once the trail passes 25 nodes. It is easier to read than the sequence view when one run fans out widely. It opens on the focus run, the step behind it, and as many steps after it as fit at a readable zoom. The mouse wheel scrolls the page; hold Ctrl or Command while scrolling, pinch, or use the buttons to zoom.
 - **List**: a table with columns you can choose, filters for kind, agent, and state, and a saved page size. It is the only view on screens narrower than 768 pixels.
+
+Start to finish runs from the start of the first step to the end of the last one, so it is longer than any one run's time. Failures counts the failed, timed-out, expired, rejected, and denied steps; the Reply step is left out, since it repeats the state of the run that answered. When that reply succeeded and work its run started failed later, the Failures count says "after the reply succeeded" and the Reply step says how many later steps failed, while keeping its own Succeeded state.
 
 Clicking a step in any view opens the step drawer, which loads the record, shows its fields and any text with provenance, and links to the record's own page with a Copy ID button. While any run in the trail is still going, the tab refreshes every 5 seconds; it stops once every run has finished.
 
