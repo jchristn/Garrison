@@ -16,7 +16,9 @@ namespace Garrison.Worker.Kubernetes
     /// nothing, so every unfinished Job labelled with its node name is orphaned; the control plane requeues or fails
     /// those runs when their leases expire. Spec Secrets need no reconciliation: each is created after its Job with an
     /// owner reference to it, so Kubernetes garbage collects it with the Job (the worker is never granted list or get on
-    /// Secrets). Finished Jobs are left to their TTL. Per-run egress NetworkPolicies (P11.15) are owned by their Job too,
+    /// Secrets). Finished Jobs are left to their TTL. Jobs of a worker that never comes back (its pod deleted, or
+    /// replaced under the same name with a new UID) are not this reconciler's: each Job names its worker pod as owner,
+    /// so the Kubernetes garbage collector deletes them. Per-run egress NetworkPolicies (P11.15) are owned by their Job too,
     /// and are also deleted here once their run is no longer held, finished or not, because the executor deletes them
     /// when the run ends and one that remains was missed. Thread-safe.
     /// </summary>

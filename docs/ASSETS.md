@@ -45,6 +45,8 @@ Every read checks the content against its recorded hash. Changed content is neve
 
 An upload over a limit answers 413 with code `AssetFileTooLarge`, `AssetVersionTooLarge`, or `AssetTooManyFiles` and names the setting. The environment variables are `GARRISON_ASSETS_MAX_FILE_BYTES`, `GARRISON_ASSETS_MAX_VERSION_BYTES`, `GARRISON_ASSETS_MAX_FILES_PER_VERSION`, and `GARRISON_ASSETS_ALLOW_MACRO_FORMATS`.
 
+KubernetesJob runs have a much smaller budget than these upload limits. The worker embeds a run's files, as base64, in the run pod's input, and that input must fit a Kubernetes Secret (about 1 MB) for a cold pod or 16 MiB for a warm pod. `Assets.MaxKubernetesJobInputBytes` (default 16777216, `GARRISON_ASSETS_MAX_KUBERNETES_JOB_INPUT_BYTES`) caps the total for one run: a KubernetesJob run over it, or over 1000000 bytes when the run requires a cold pod, fails at lease with outcome `CompileFailed` and code `RunInputTooLarge`, before any file is downloaded. Set it to 1000000 when your workers have warm pods turned off. Agents with large assets should run with the Process executor. `docs/KUBERNETES.md`, "Input size", has the details.
+
 Office templates can carry macros. Garrison treats templates as style references and never runs them, and it refuses macro-enabled formats unless `Assets.AllowMacroFormats` is set (field code `MacroFormatRefused`). Save templates as `.dotx` or `.docx`.
 
 ## Pinning assets to an agent

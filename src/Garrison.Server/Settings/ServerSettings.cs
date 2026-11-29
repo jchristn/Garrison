@@ -291,6 +291,7 @@ namespace Garrison.Server.Settings
             Int("GARRISON_ASSETS_MAX_VERSION_BYTES", "Assets.MaxVersionBytes", v => Assets.MaxVersionBytes = v);
             Int("GARRISON_ASSETS_MAX_FILES_PER_VERSION", "Assets.MaxFilesPerVersion", v => Assets.MaxFilesPerVersion = v);
             Bool("GARRISON_ASSETS_ALLOW_MACRO_FORMATS", "Assets.AllowMacroFormats", v => Assets.AllowMacroFormats = v);
+            Int("GARRISON_ASSETS_MAX_KUBERNETES_JOB_INPUT_BYTES", "Assets.MaxKubernetesJobInputBytes", v => Assets.MaxKubernetesJobInputBytes = v);
             Int("GARRISON_FILESPACES_MAX_FILE_BYTES", "FileSpaces.MaxFileBytes", v => FileSpaces.MaxFileBytes = v);
             Long("GARRISON_FILESPACES_MAX_TOTAL_BYTES", "FileSpaces.MaxTotalBytes", v => FileSpaces.MaxTotalBytes = v);
             Int("GARRISON_FILESPACES_MAX_FILES", "FileSpaces.MaxFiles", v => FileSpaces.MaxFiles = v);

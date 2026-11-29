@@ -30,9 +30,14 @@ namespace Garrison.Worker.Kubernetes
     /// propagation. The worker keeps the lease and reports completion exactly as for process runs. When the pod is
     /// stopped from outside (its Job deleted, the pod evicted, or its node drained or lost) the result has outcome
     /// NodeLost, which the worker does not report: the lease expires and the control plane requeues or fails the run
-    /// according to the deployment's retryOnNodeLoss, as for a lost worker. Thread-safe; each call is independent.
+    /// according to the deployment's retryOnNodeLoss, as for a lost worker. The run pod receives its files inside its
+    /// input (the spec Secret of a cold Job, up to Kubernetes.MaxSecretSpecBytes, or a warm pod's stdin, up to
+    /// Kubernetes.WarmPods.MaxSpecBytes): a run too large for a Secret waits for a warm pod, and a run too large for
+    /// either fails before its files are downloaded. Each Job is deleted once its result is collected unless
+    /// Kubernetes.KeepFinishedJobs is set, and names the worker pod as its owner so it never outlives the worker.
+    /// Thread-safe; each call is independent.
     /// </summary>
-    public class KubernetesJobRunExecutor : IRunExecutor
+    public class KubernetesJobRunExecutor : IRunExecutor, IRunInputCheck
     {
         #region Public-Members
 
@@ -122,14 +127,59 @@ namespace Garrison.Worker.Kubernetes
         }
 
         /// <summary>
+        /// Lower bound, in bytes, on the run pod input of a run: the serialized envelope as it stands, less the download
+        /// URLs the worker clears, plus the base64 of the files it will download. The real input is never smaller.
+        /// </summary>
+        /// <param name="assignment">Leased run.</param>
+        /// <returns>Bytes.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when assignment is null.</exception>
+        public long MinimumInputBytes(RunAssignment assignment)
+        {
+            if (assignment == null) throw new ArgumentNullException(nameof(assignment));
+            ExecutionSpec spec = assignment.Spec ?? new ExecutionSpec();
+            RunPodRequest request = BuildRequest(assignment, PodLineProtocol.NewNonce(), _Runtime.Namespace);
+            long current = Encoding.UTF8.GetByteCount(request.EnvelopeJson);
+            return Math.Max(0, current - RunInputSize.PendingUrlBytes(spec)) + RunInputSize.PendingDownloadBytes(spec);
+        }
+
+        /// <summary>
+        /// Most bytes of run pod input this worker can deliver for the run: the warm pod limit when the run requires a
+        /// warm pod, the larger of the Secret and warm pod limits when a warm pod may serve it, and the Secret limit
+        /// otherwise.
+        /// </summary>
+        /// <param name="spec">Execution spec.</param>
+        /// <returns>Bytes.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when spec is null.</exception>
+        public long MaxInputBytes(ExecutionSpec spec)
+        {
+            if (spec == null) throw new ArgumentNullException(nameof(spec));
+            long cold = _Runtime.Settings.MaxSecretSpecBytes;
+            long warm = _Runtime.Settings.WarmPods.MaxSpecBytes;
+            if (spec.RequiredCapabilities?.ColdStartClass == ExecutorColdStartEnum.Warm) return warm;
+            return WarmPossible(spec) ? Math.Max(cold, warm) : cold;
+        }
+
+        /// <inheritdoc />
+        public string? CheckInput(RunAssignment assignment)
+        {
+            if (assignment == null) throw new ArgumentNullException(nameof(assignment));
+            ExecutionSpec spec = assignment.Spec ?? new ExecutionSpec();
+            long bytes = MinimumInputBytes(assignment);
+            long limit = MaxInputBytes(spec);
+            if (bytes <= limit) return null;
+            return TooLargeMessage(bytes, spec) + " Its files were not downloaded.";
+        }
+
+        /// <summary>
         /// The reason label for a PodFailed error message: Unschedulable, ImagePull, OOMKilled, Evicted, PendingTimeout,
-        /// SpecSecret, NoCompletion, ApiError, or Other.
+        /// SpecSecret, InputTooLarge, NoCompletion, ApiError, or Other.
         /// </summary>
         /// <param name="message">Error message, or null.</param>
         /// <returns>Reason label.</returns>
         public static string PodFailureReason(string? message)
         {
             if (String.IsNullOrEmpty(message)) return "Other";
+            if (message.Contains("input is too large", StringComparison.Ordinal)) return "InputTooLarge";
             if (message.Contains("OOMKilled", StringComparison.OrdinalIgnoreCase) || message.Contains("out of memory", StringComparison.OrdinalIgnoreCase)) return "OOMKilled";
             if (message.Contains("ImagePull", StringComparison.OrdinalIgnoreCase) || message.Contains("ErrImage", StringComparison.OrdinalIgnoreCase) || message.Contains("image", StringComparison.OrdinalIgnoreCase)) return "ImagePull";
             if (message.Contains("Unschedulable", StringComparison.OrdinalIgnoreCase) || message.Contains("could not be scheduled", StringComparison.OrdinalIgnoreCase)) return "Unschedulable";
@@ -175,18 +225,17 @@ namespace Garrison.Worker.Kubernetes
                 return Fail(RunOutcomeEnum.WorkspaceFailed, claimRefusal);
             }
             bool requireWarm = spec.RequiredCapabilities?.ColdStartClass == ExecutorColdStartEnum.Warm;
-            bool allowWarm = spec.RequiredCapabilities?.ColdStartClass != ExecutorColdStartEnum.Cold;
             if (requireWarm && (_WarmPool?.Available != true || !KubernetesWarmPool.Compatible(spec)))
                 return Fail(RunOutcomeEnum.NoCapableWorker, "This worker cannot satisfy the required warm-pod layout.");
-            if (allowWarm && _WarmPool?.Available == true && KubernetesWarmPool.Compatible(spec))
+            long inputBytes = Encoding.UTF8.GetByteCount(request.EnvelopeJson);
+            bool fitsSecret = inputBytes <= _Runtime.Settings.MaxSecretSpecBytes;
+            if (WarmPossible(spec))
             {
-                RunCompleteRequest? warm = await ExecuteWarmAsync(assignment, request, reporter, nonce, scrubber, requireWarm, token).ConfigureAwait(false);
+                // A run too large for a Secret can only use a warm pod, so it waits for one instead of falling back.
+                RunCompleteRequest? warm = await ExecuteWarmAsync(assignment, request, reporter, nonce, scrubber, requireWarm || !fitsSecret, token).ConfigureAwait(false);
                 if (warm != null) return warm;
             }
-            if (Encoding.UTF8.GetByteCount(request.EnvelopeJson) > 1000000)
-            {
-                return Fail(RunOutcomeEnum.InternalError, "The compiled run spec is larger than a Kubernetes Secret can hold (1 MiB); reduce inline files or prompts.");
-            }
+            if (!fitsSecret) return Fail(RunOutcomeEnum.PodFailed, TooLargeMessage(inputBytes, spec));
 
             // Overall watchdog: the run timeout plus the pending timeout plus the kill grace plus a margin.
             using (CancellationTokenSource watchdog = new CancellationTokenSource(TimeSpan.FromSeconds(_Builder.ActiveDeadlineSeconds(spec))))
@@ -272,7 +321,9 @@ namespace Garrison.Worker.Kubernetes
                             await DeleteAsync(jobName).ConfigureAwait(false);
                             return Lost(reporter, "Run pod " + pod.Metadata.Name + " was stopped outside Garrison before it finished (its Job was deleted, or the pod was evicted or its node drained).");
                         }
-                        if (complete.Outcome == RunOutcomeEnum.TimedOut) await DeleteAsync(jobName).ConfigureAwait(false);
+                        // The result is collected: delete the Job now, which also removes the spec Secret holding the run's
+                        // credentials, instead of leaving both for the Job TTL. A timed-out pod may still be running.
+                        if (complete.Outcome == RunOutcomeEnum.TimedOut || !_Runtime.Settings.KeepFinishedJobs) await DeleteAsync(jobName).ConfigureAwait(false);
                         return complete;
                     }
 
@@ -324,8 +375,13 @@ namespace Garrison.Worker.Kubernetes
         private async Task<RunCompleteRequest?> ExecuteWarmAsync(RunAssignment assignment, RunPodRequest request, IRunReporter reporter,
             string nonce, SecretScrubber scrubber, bool required, CancellationToken token)
         {
-            if (Encoding.UTF8.GetByteCount(request.EnvelopeJson) > _Runtime.Settings.WarmPods.MaxSpecBytes)
-                return Fail(RunOutcomeEnum.InternalError, "The compiled run spec exceeds the configured warm-pod input limit.");
+            long inputBytes = Encoding.UTF8.GetByteCount(request.EnvelopeJson);
+            if (inputBytes > _Runtime.Settings.WarmPods.MaxSpecBytes)
+            {
+                // Too large for a warm pod: a run that fits a Secret takes the cold path; any other run cannot start.
+                if (!required && inputBytes <= _Runtime.Settings.MaxSecretSpecBytes) return null;
+                return Fail(RunOutcomeEnum.PodFailed, TooLargeMessage(inputBytes, assignment.Spec ?? new ExecutionSpec()));
+            }
             using (CancellationTokenSource watchdog = new CancellationTokenSource(TimeSpan.FromSeconds(_Builder.ActiveDeadlineSeconds(assignment.Spec))))
             using (CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(token, watchdog.Token))
             {
@@ -404,6 +460,22 @@ namespace Garrison.Worker.Kubernetes
             }
         }
 
+        private bool WarmPossible(ExecutionSpec spec)
+        {
+            return spec.RequiredCapabilities?.ColdStartClass != ExecutorColdStartEnum.Cold && _WarmPool?.Available == true && KubernetesWarmPool.Compatible(spec);
+        }
+
+        private string TooLargeMessage(long bytes, ExecutionSpec spec)
+        {
+            string limits = "a cold pod's spec Secret holds " + RunInputSize.Describe(_Runtime.Settings.MaxSecretSpecBytes) + " (Kubernetes.MaxSecretSpecBytes)";
+            if (spec.RequiredCapabilities?.ColdStartClass == ExecutorColdStartEnum.Warm) limits = "a warm pod accepts " + RunInputSize.Describe(_Runtime.Settings.WarmPods.MaxSpecBytes) + " (Kubernetes.WarmPods.MaxSpecBytes)";
+            else if (WarmPossible(spec)) limits += " and a warm pod accepts " + RunInputSize.Describe(_Runtime.Settings.WarmPods.MaxSpecBytes) + " (Kubernetes.WarmPods.MaxSpecBytes)";
+            else if (spec.RequiredCapabilities?.ColdStartClass != ExecutorColdStartEnum.Cold) limits += ", and this worker has no warm pod that can take the run";
+            return "This run's input is too large for a run pod: it is at least " + RunInputSize.Describe(bytes)
+                + " (the run spec with its asset, file space, and eval case files embedded as base64), and " + limits
+                + ". Reduce the files the agent's assets or the conversation's file space hold, or run the deployment with the Process executor.";
+        }
+
         private RunPodRequest BuildRequest(RunAssignment assignment, string nonce, string ns)
         {
             RunPodEnvelope envelope = new RunPodEnvelope();
@@ -424,12 +496,14 @@ namespace Garrison.Worker.Kubernetes
             request.ImagePullPolicy = _Runtime.ImagePullPolicy;
             request.ImagePullSecrets = new List<string>(_Runtime.ImagePullSecrets);
             request.EnvelopeJson = Serializer.Serialize(envelope);
+            request.WorkerOwner = _Runtime.WorkerOwnerReference();
             return request;
         }
 
         private async Task<V1Pod?> WaitForStartAsync(IKubernetes client, string ns, string jobName, IRunReporter reporter, CancellationToken token)
         {
             DateTime deadline = DateTime.UtcNow.AddSeconds(_Runtime.Settings.PendingTimeoutSeconds);
+            PollBackoff backoff = new PollBackoff(_Runtime.Settings.PollIntervalMs, _Runtime.Settings.PollMaxIntervalMs);
             V1Pod? pod = null;
             string? lastMessage = null;
             while (true)
@@ -453,8 +527,11 @@ namespace Garrison.Worker.Kubernetes
                     V1JobCondition? failed = job?.Status?.Conditions?.FirstOrDefault(c => c.Type == "Failed" && c.Status == "True");
                     if (job == null || failed != null) return null;
                 }
-                if (DateTime.UtcNow >= deadline) return pod;
-                await Task.Delay(_Runtime.Settings.PollIntervalMs, token).ConfigureAwait(false);
+                DateTime now = DateTime.UtcNow;
+                if (now >= deadline) return pod;
+                TimeSpan wait = backoff.Next();
+                if (deadline - now < wait) wait = deadline - now;
+                await Task.Delay(wait, token).ConfigureAwait(false);
             }
         }
 

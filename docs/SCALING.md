@@ -21,6 +21,7 @@ Use node pools and labels to separate kinds of work: a pool of Claude Code worke
 | Runs per deployment | `maxConcurrentRuns` on the deployment (0 means unlimited) |
 | Queued children of waiting runs | `Runs.DelegationChildQueueDepth` across the cluster (100) |
 | Work per lease call | Up to 64 runs per lease request, bounded by the worker's free slots |
+| Run pods (KubernetesJob) | What the cluster can schedule: each run pod requests 500m CPU, 1Gi memory, and 2Gi ephemeral storage unless its deployment sets `podResources` (`Kubernetes.DefaultResources` on the worker), and each idle warm pod holds the same requests |
 
 The per-deployment limit is exact, however many replicas and workers claim at once. Claims for a deployment that has a limit are serialized in the database (a transaction-scoped PostgreSQL advisory lock; Sqlite has a single writer anyway), and the claiming `UPDATE` itself counts the deployment's `Leased`, `Running`, and `Cancelling` runs. A claim that would exceed the limit changes nothing and the run stays queued. When the run being claimed was delegated, its ancestors in the same deployment that are waiting on a descendant are left out of that count: otherwise a parent waiting on a child in its own deployment could hold the deployment's last slot forever.
 
@@ -206,6 +207,17 @@ All of these are cluster settings and apply live.
 | `Auth.CacheSeconds` | 5 | Fewer authentication reads | Changes made outside the API, or a missed backplane message, show sooner; 0 reads the database on every request |
 
 Workers heartbeat every 5 seconds by default, and the server's registration response tells them the heartbeat interval and lease wait to use.
+
+KubernetesJob workers also poll the Kubernetes API. These are worker settings, not cluster settings:
+
+| Worker setting | Default | Effect of raising it | Effect of lowering it |
+|---|---|---|---|
+| `Kubernetes.PollIntervalMs` | 1000 | Fewer pod reads while a run pod starts | A started pod is noticed sooner |
+| `Kubernetes.PollMaxIntervalMs` | 5000 | Fewer reads for pods that stay Pending for minutes | A slow-starting pod is noticed sooner |
+| `Kubernetes.WarmPods.WaitInitialIntervalMs` | 250 | Fewer pod listings while runs wait for a warm pod | A freed warm pod is taken sooner |
+| `Kubernetes.WarmPods.WaitMaxIntervalMs` | 5000 | Fewer listings during a long wait | Less delay after a long wait |
+
+Each interval doubles after a check that finds nothing, and all runs waiting for a warm pod on one worker share one listing and one stock reconciliation per look, so a burst of waiting runs no longer multiplies the API load.
 
 ## Failure handling
 

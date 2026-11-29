@@ -23,7 +23,7 @@ The worker syncs the space into the run's workspace at two moments:
 
 In the middle of a run, the `garrison_files_*` MCP tools read and write the space directly, so an agent can pick up a file another agent just wrote without waiting for it to finish.
 
-The KubernetesJob executor works the same way. The worker downloads the files and hands their bytes to the run pod; at the end the pod sends changed files back over its log line protocol, and the worker writes them with its own credentials. The pod never holds a credential. A pod relays files up to 6 MiB each (`RunOneCommand.MaxRelayedFileBytes`), which keeps one file per protocol line under the worker's line limit.
+The KubernetesJob executor works the same way. The worker downloads the files and hands their bytes to the run pod inside its input, which holds about 1 MB for a cold pod and 16 MiB for a warm pod (base64 included), so a conversation whose space has outgrown that fails at lease with `RunInputTooLarge` (see `docs/KUBERNETES.md`, "Input size"); at the end the pod sends changed files back over its log line protocol, and the worker writes them with its own credentials. The pod never holds a credential. A pod relays files up to 6 MiB each (`RunOneCommand.MaxRelayedFileBytes`), which keeps one file per protocol line under the worker's line limit.
 
 Every write-back is fenced by the run's lease: a worker that no longer holds the lease at the run's epoch gets 409 `StaleFileUpload`, and nothing is written.
 

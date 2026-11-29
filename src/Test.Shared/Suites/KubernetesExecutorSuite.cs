@@ -55,6 +55,9 @@ namespace Test.Shared.Suites
                 new TestCaseDescriptor("k8s-executor", "manifest-job", "Manifest: Job with backoffLimit 0, TTL, active deadline, labels, no token, garrison-run account, hardened security context, emptyDirs, and the spec Secret mount", ManifestJobAsync),
                 new TestCaseDescriptor("k8s-executor", "manifest-resources", "Manifest: deployment resources override worker defaults per value", ManifestResourcesAsync),
                 new TestCaseDescriptor("k8s-executor", "manifest-options", "Manifest: runtimeClassName, node selector, image pull secrets, pull policy, and a PersistentVolume workspace mounted at the workspace path", ManifestOptionsAsync),
+                new TestCaseDescriptor("k8s-executor", "manifest-owner", "Manifest: a run Job names the worker pod as a non-controlling owner that does not block deletion, and has no owner when the worker pod is unknown", ManifestOwnerAsync),
+                new TestCaseDescriptor("k8s-executor", "poll-backoff", "Backoff: pending and warm-pod waits start at the initial interval and double to the maximum; settings clamp", PollBackoffAsync),
+                new TestCaseDescriptor("k8s-executor", "input-size", "Input size: files too large for a run pod's input fail before download on the worker and at lease on the control plane; runs that fit pass", InputSizeAsync),
                 new TestCaseDescriptor("k8s-executor", "manifest-secret", "Manifest: spec Secret carries the envelope and an owner reference to the Job", ManifestSecretAsync),
                 new TestCaseDescriptor("k8s-executor", "names", "Names: Job names are DNS labels of at most 63 characters, unique per run ID case and epoch; label values are sanitized", NamesAsync),
                 new TestCaseDescriptor("k8s-executor", "diagnosis", "Diagnosis: unschedulable stays pending; image pull, config errors, eviction, deadline, and OOMKilled fail with clear messages", DiagnosisAsync),
@@ -716,27 +719,33 @@ namespace Test.Shared.Suites
             KubernetesExecutorSettings settings = new KubernetesExecutorSettings();
             RunPodManifestBuilder builder = new RunPodManifestBuilder(settings);
             V1ResourceRequirements defaults = builder.BuildJob(Request(settings)).Spec.Template.Spec.Containers[0].Resources;
-            Assert.Equal("100m", defaults.Requests["cpu"].ToString(), "default cpu request");
-            Assert.Equal("256Mi", defaults.Requests["memory"].ToString(), "default memory request");
+            Assert.Equal("500m", defaults.Requests["cpu"].ToString(), "default cpu request");
+            Assert.Equal("1Gi", defaults.Requests["memory"].ToString(), "default memory request");
+            Assert.Equal("2Gi", defaults.Requests["ephemeral-storage"].ToString(), "default ephemeral storage request");
             Assert.Equal("2", defaults.Limits["cpu"].ToString(), "default cpu limit");
             Assert.Equal("4Gi", defaults.Limits["memory"].ToString(), "default memory limit");
             Assert.Equal("10Gi", defaults.Limits["ephemeral-storage"].ToString(), "default ephemeral storage limit");
 
             RunPodRequest request = Request(settings, spec =>
             {
-                spec.PodResources = new RunPodResources { CpuRequest = "500m", MemoryLimit = "1Gi", EphemeralStorageRequest = "2Gi" };
+                spec.PodResources = new RunPodResources { CpuRequest = "750m", MemoryLimit = "2Gi", EphemeralStorageRequest = "3Gi" };
             });
             V1ResourceRequirements merged = builder.BuildJob(request).Spec.Template.Spec.Containers[0].Resources;
-            Assert.Equal("500m", merged.Requests["cpu"].ToString(), "deployment cpu request");
-            Assert.Equal("256Mi", merged.Requests["memory"].ToString(), "default memory request kept");
-            Assert.Equal("2Gi", merged.Requests["ephemeral-storage"].ToString(), "deployment ephemeral storage request");
-            Assert.Equal("1Gi", merged.Limits["memory"].ToString(), "deployment memory limit");
+            Assert.Equal("750m", merged.Requests["cpu"].ToString(), "deployment cpu request");
+            Assert.Equal("1Gi", merged.Requests["memory"].ToString(), "default memory request kept");
+            Assert.Equal("3Gi", merged.Requests["ephemeral-storage"].ToString(), "deployment ephemeral storage request");
+            Assert.Equal("2Gi", merged.Limits["memory"].ToString(), "deployment memory limit");
             Assert.Equal("2", merged.Limits["cpu"].ToString(), "default cpu limit kept");
 
             RunPodRequest big = Request(settings, spec => spec.PodResources = new RunPodResources { MemoryRequest = "8Gi", CpuRequest = "3" });
             V1ResourceRequirements raised = builder.BuildJob(big).Spec.Template.Spec.Containers[0].Resources;
             Assert.Equal("8Gi", raised.Limits["memory"].ToString(), "A request above the default limit raises the limit");
             Assert.Equal("3", raised.Limits["cpu"].ToString(), "CPU limit raised to the request");
+
+            RunPodRequest small = Request(settings, spec => spec.PodResources = new RunPodResources { MemoryLimit = "512Mi" });
+            V1ResourceRequirements lowered = builder.BuildJob(small).Spec.Template.Spec.Containers[0].Resources;
+            Assert.Equal("512Mi", lowered.Limits["memory"].ToString(), "A deployment limit below the default request is kept");
+            Assert.Equal("512Mi", lowered.Requests["memory"].ToString(), "and the default request is lowered to it, so the pod stays valid");
 
             settings.DefaultResources = new RunPodResources();
             V1ResourceRequirements none = new RunPodManifestBuilder(settings).BuildJob(Request(settings)).Spec.Template.Spec.Containers[0].Resources;
@@ -805,6 +814,163 @@ namespace Test.Shared.Suites
             }
             Assert.True(threw, "A missing image is refused");
             return Task.CompletedTask;
+        }
+
+        private static Task ManifestOwnerAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            KubernetesExecutorSettings settings = new KubernetesExecutorSettings();
+            RunPodManifestBuilder builder = new RunPodManifestBuilder(settings);
+            Assert.True(builder.BuildJob(Request(settings)).Metadata.OwnerReferences == null, "No owner when the worker pod is unknown (another namespace, or not readable)");
+            Assert.True(new KubernetesRuntime(settings).WorkerOwnerReference() == null, "An uninitialized runtime has no worker owner");
+
+            RunPodRequest request = Request(settings);
+            request.WorkerOwner = new V1OwnerReference { ApiVersion = "v1", Kind = "Pod", Name = "garrison-worker-0", Uid = "uid-worker-0", Controller = false, BlockOwnerDeletion = false };
+            V1Job job = builder.BuildJob(request);
+            V1OwnerReference owner = job.Metadata.OwnerReferences.Single();
+            Assert.Equal("v1", owner.ApiVersion, "Owner API version");
+            Assert.Equal("Pod", owner.Kind, "Owner is the worker pod");
+            Assert.Equal("garrison-worker-0", owner.Name, "Owner name");
+            Assert.Equal("uid-worker-0", owner.Uid, "Owner UID (a StatefulSet pod recreated under the same name has a new UID, so its old Jobs are collected)");
+            Assert.Equal(false, owner.Controller ?? true, "Not a controlling owner");
+            Assert.Equal(false, owner.BlockOwnerDeletion ?? true, "Never blocks deleting the worker pod");
+            Assert.True(job.Spec.Template.Metadata.OwnerReferences == null, "The pod is owned by its Job, not the worker");
+            job.Metadata.Uid = "uid-job";
+            V1Secret secret = builder.BuildSecret(request, job);
+            Assert.Equal("Job", secret.Metadata.OwnerReferences.Single().Kind, "The spec Secret stays owned by the Job, so it goes with it");
+            return Task.CompletedTask;
+        }
+
+        private static Task PollBackoffAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            PollBackoff backoff = new PollBackoff(1000, 5000);
+            List<double> waits = new List<double>();
+            for (int i = 0; i < 6; i++) waits.Add(backoff.Next().TotalMilliseconds);
+            Assert.Equal("1000,2000,4000,5000,5000,5000", String.Join(",", waits), "Doubles from the initial interval to the maximum");
+            backoff.Reset();
+            Assert.Equal(1000.0, backoff.Next().TotalMilliseconds, "Reset starts again");
+            PollBackoff inverted = new PollBackoff(500, 100);
+            Assert.Equal(500, inverted.MaxMs, "A maximum below the initial interval acts as the initial interval");
+            Assert.Equal(500.0, inverted.Next().TotalMilliseconds, "Constant when the bounds meet");
+            Assert.Equal(1, new PollBackoff(0, 0).InitialMs, "The initial interval is at least 1 ms");
+
+            // A waiter that waits the whole pending timeout makes about log2(max/initial) + timeout/max looks, not one
+            // every 100 ms.
+            WarmPodSettings warm = new WarmPodSettings();
+            Assert.Equal(250, warm.WaitInitialIntervalMs, "Warm wait initial default");
+            Assert.Equal(5000, warm.WaitMaxIntervalMs, "Warm wait maximum default");
+            PollBackoff waiter = new PollBackoff(warm.WaitInitialIntervalMs, warm.WaitMaxIntervalMs);
+            double elapsed = 0;
+            int looks = 0;
+            while (elapsed < 300000)
+            {
+                elapsed += waiter.Next().TotalMilliseconds;
+                looks++;
+            }
+            Assert.True(looks <= 70, "A 300 s wait makes at most 70 looks (was 3000): " + looks);
+            warm.WaitInitialIntervalMs = 1;
+            warm.WaitMaxIntervalMs = 999999;
+            Assert.Equal(50, warm.WaitInitialIntervalMs, "Initial interval clamped to 50");
+            Assert.Equal(60000, warm.WaitMaxIntervalMs, "Maximum interval clamped to 60000");
+
+            KubernetesExecutorSettings settings = new KubernetesExecutorSettings();
+            Assert.Equal(1000, settings.PollIntervalMs, "Pending poll initial default");
+            Assert.Equal(5000, settings.PollMaxIntervalMs, "Pending poll maximum default");
+            settings.PollMaxIntervalMs = 10;
+            Assert.Equal(200, settings.PollMaxIntervalMs, "Pending poll maximum clamped to 200");
+            return Task.CompletedTask;
+        }
+
+        private static ExecutionAssetFile PendingAsset(string path, long size)
+        {
+            ExecutionAssetFile asset = new ExecutionAssetFile();
+            asset.AssetId = "ast_big";
+            asset.AssetName = "big";
+            asset.Path = path;
+            asset.SizeBytes = size;
+            asset.Sha256 = new string('0', 64);
+            asset.DownloadUrl = "http://127.0.0.1:1/v1.0/asset-download/ast_big?ticket=x";
+            return asset;
+        }
+
+        private static async Task InputSizeAsync(CancellationToken token)
+        {
+            Assert.Equal(0L, RunInputSize.Base64Length(0), "Empty file");
+            Assert.Equal(4L, RunInputSize.Base64Length(1), "One byte");
+            Assert.Equal(4L, RunInputSize.Base64Length(3), "Three bytes");
+            Assert.Equal(8L, RunInputSize.Base64Length(4), "Four bytes");
+
+            ExecutionSpec spec = new ExecutionSpec { RunId = "run_size", Executor = RunExecutorEnum.KubernetesJob };
+            spec.AssetFiles.Add(PendingAsset("assets/big/a.bin", 600000));
+            spec.FileSpace = new ExecutionFileSpace();
+            spec.FileSpace.Files.Add(new ExecutionFileSpaceFile { Path = "b.bin", SizeBytes = 300, DownloadUrl = "http://127.0.0.1:1/f" });
+            spec.FileSpace.Files.Add(new ExecutionFileSpaceFile { Path = "c.bin", SizeBytes = 900, DownloadUrl = null });
+            spec.Files.Add(new ExecutionFile { Path = "x", ContentBase64 = "QUJD" });
+            Assert.Equal(800000L + 400L, RunInputSize.PendingDownloadBytes(spec), "Pending downloads count as base64; files without a URL are not pending");
+            Assert.Equal(800404L, RunInputSize.MinimumFileBytes(spec), "Inline plus pending");
+
+            // Control plane, at lease: 16 MiB by default, about 1 MB for a run that requires a cold pod, others pass.
+            RunInputSize.CheckKubernetesJob(spec, 16777216L);
+            spec.RequiredCapabilities = new ExecutorRequirements { ColdStartClass = ExecutorColdStartEnum.Cold };
+            RunInputSize.CheckKubernetesJob(spec, 16777216L);
+            spec.AssetFiles.Add(PendingAsset("assets/big/b.bin", 600000));
+            string? code = null;
+            try
+            {
+                RunInputSize.CheckKubernetesJob(spec, 16777216L);
+            }
+            catch (CompilationException e)
+            {
+                code = e.Code;
+                Assert.True(e.Message.Contains("1.6 MB", StringComparison.Ordinal) && e.Message.Contains("Secret", StringComparison.Ordinal), "Message names the size and the Secret limit: " + e.Message);
+            }
+            Assert.Equal("RunInputTooLarge", code ?? String.Empty, "A cold-only run over the Secret limit fails at lease");
+            spec.RequiredCapabilities = null;
+            RunInputSize.CheckKubernetesJob(spec, 16777216L);
+            code = null;
+            try
+            {
+                RunInputSize.CheckKubernetesJob(spec, 1000000L);
+            }
+            catch (CompilationException e)
+            {
+                code = e.Code;
+                Assert.True(e.Message.Contains("Assets.MaxKubernetesJobInputBytes", StringComparison.Ordinal), "Message names the setting: " + e.Message);
+            }
+            Assert.Equal("RunInputTooLarge", code ?? String.Empty, "A run over Assets.MaxKubernetesJobInputBytes fails at lease");
+            spec.Executor = RunExecutorEnum.Process;
+            RunInputSize.CheckKubernetesJob(spec, 1024L);
+
+            // Worker, before download: this worker has no warm pool, so the Secret limit applies.
+            KubernetesExecutorSettings settings = new KubernetesExecutorSettings();
+            Assert.Equal(1000000, settings.MaxSecretSpecBytes, "Secret input default");
+            KubernetesJobRunExecutor executor = new KubernetesJobRunExecutor(new KubernetesRuntime(settings), "garrison-worker-0", new List<string>(), 1000);
+            ExecutionSpec large = new ExecutionSpec { RunId = "run_large", Executor = RunExecutorEnum.KubernetesJob };
+            large.AssetFiles.Add(PendingAsset("assets/big/a.bin", 800000));
+            RunAssignment largeRun = new RunAssignment { RunId = "run_large", Epoch = 1, Spec = large };
+            Assert.True(executor.MinimumInputBytes(largeRun) > 1066666L, "The estimate includes the asset's base64");
+            Assert.Equal(1000000L, executor.MaxInputBytes(large), "Without warm pods the Secret limit applies");
+            string? refusal = executor.CheckInput(largeRun);
+            Assert.True(refusal != null && refusal.Contains("input is too large", StringComparison.Ordinal) && refusal.Contains("Kubernetes.MaxSecretSpecBytes", StringComparison.Ordinal), "Refusal names the limit: " + refusal);
+            Assert.Equal("InputTooLarge", KubernetesJobRunExecutor.PodFailureReason(refusal), "Metric reason label");
+            large.RequiredCapabilities = new ExecutorRequirements { ColdStartClass = ExecutorColdStartEnum.Warm };
+            Assert.Equal((long)settings.WarmPods.MaxSpecBytes, executor.MaxInputBytes(large), "A warm-only run uses the warm pod limit");
+            large.RequiredCapabilities = null;
+
+            RoutingRunExecutor routing = new RoutingRunExecutor(new RecordingExecutor("process"), executor);
+            Garrison.Worker.Reporting.InMemoryRunReporter reporter = new Garrison.Worker.Reporting.InMemoryRunReporter();
+            RunCompleteRequest failed = await routing.ExecuteAsync(largeRun, reporter, token).ConfigureAwait(false);
+            Assert.Equal(RunOutcomeEnum.PodFailed, failed.Outcome, "Too large for the run pod: PodFailed, not InternalError");
+            Assert.True(failed.ErrorMessage != null && failed.ErrorMessage.Contains("were not downloaded", StringComparison.Ordinal), "Nothing downloaded: " + failed.ErrorMessage);
+            Assert.True(large.AssetFiles[0].DownloadUrl != null && large.Files.Count == 0, "The download URL was never used");
+
+            ExecutionSpec fits = new ExecutionSpec { RunId = "run_fits", Executor = RunExecutorEnum.KubernetesJob };
+            fits.AssetFiles.Add(PendingAsset("assets/big/a.bin", 1000));
+            RunAssignment fitsRun = new RunAssignment { RunId = "run_fits", Epoch = 1, Spec = fits };
+            Assert.True(executor.CheckInput(fitsRun) == null, "A run that fits passes the check");
+            RunCompleteRequest fetched = await routing.ExecuteAsync(fitsRun, reporter, token).ConfigureAwait(false);
+            Assert.Equal(RunOutcomeEnum.AssetIntegrityFailed, fetched.Outcome, "A run that fits goes on to the download (here to an unreachable address)");
         }
 
         private static Task ManifestSecretAsync(CancellationToken token)
@@ -954,7 +1120,8 @@ namespace Test.Shared.Suites
 
         private static Task SettingsAsync(CancellationToken token)
         {
-            string[] names = { "GARRISON_WORKER_KUBERNETES_ENABLED", "GARRISON_WORKER_RUN_NAMESPACE", "GARRISON_WORKER_RUN_IMAGE_PULL_SECRETS", "GARRISON_WORKER_RUN_NODE_SELECTOR", "GARRISON_WORKER_JOB_TTL_SECONDS", "GARRISON_WORKER_RUN_RUNTIME_CLASS", "GARRISON_WORKER_RUN_IMAGE_PULL_POLICY" };
+            string[] names = { "GARRISON_WORKER_KUBERNETES_ENABLED", "GARRISON_WORKER_RUN_NAMESPACE", "GARRISON_WORKER_RUN_IMAGE_PULL_SECRETS", "GARRISON_WORKER_RUN_NODE_SELECTOR", "GARRISON_WORKER_JOB_TTL_SECONDS", "GARRISON_WORKER_RUN_RUNTIME_CLASS", "GARRISON_WORKER_RUN_IMAGE_PULL_POLICY",
+                "GARRISON_WORKER_RUN_CPU_REQUEST", "GARRISON_WORKER_RUN_MEMORY_LIMIT", "GARRISON_WORKER_RUN_EPHEMERAL_STORAGE_REQUEST", "GARRISON_WORKER_KEEP_FINISHED_JOBS", "GARRISON_WORKER_RUN_MAX_SECRET_SPEC_BYTES", "GARRISON_WORKER_WARM_PODS_WAIT_INITIAL_MS", "GARRISON_WORKER_WARM_PODS_WAIT_MAX_MS" };
             Dictionary<string, string?> saved = names.ToDictionary(n => n, n => Environment.GetEnvironmentVariable(n));
             try
             {
@@ -965,7 +1132,15 @@ namespace Test.Shared.Suites
                 Environment.SetEnvironmentVariable("GARRISON_WORKER_JOB_TTL_SECONDS", "9999999");
                 Environment.SetEnvironmentVariable("GARRISON_WORKER_RUN_RUNTIME_CLASS", "kata");
                 Environment.SetEnvironmentVariable("GARRISON_WORKER_RUN_IMAGE_PULL_POLICY", "IfNotPresent");
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_RUN_CPU_REQUEST", "1");
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_RUN_MEMORY_LIMIT", "8Gi");
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_RUN_EPHEMERAL_STORAGE_REQUEST", "none");
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_KEEP_FINISHED_JOBS", "true");
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_RUN_MAX_SECRET_SPEC_BYTES", "99999999");
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_WARM_PODS_WAIT_INITIAL_MS", "500");
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_WARM_PODS_WAIT_MAX_MS", "8000");
                 WorkerSettings settings = new WorkerSettings();
+                Assert.True(!settings.Kubernetes.KeepFinishedJobs, "Finished Jobs are deleted by default");
                 Assert.True(!settings.Kubernetes.Enabled, "Disabled by default");
                 settings.ApplyEnvironment();
                 Assert.True(settings.Kubernetes.Enabled, "Enabled from the environment");
@@ -975,6 +1150,14 @@ namespace Test.Shared.Suites
                 Assert.Equal(604800, settings.Kubernetes.JobTtlSeconds, "TTL clamped");
                 Assert.Equal("kata", settings.Kubernetes.RuntimeClassName ?? String.Empty, "Runtime class");
                 Assert.Equal("IfNotPresent", settings.Kubernetes.ImagePullPolicy ?? String.Empty, "Pull policy");
+                Assert.Equal("1", settings.Kubernetes.DefaultResources.CpuRequest ?? String.Empty, "CPU request from the environment");
+                Assert.Equal("8Gi", settings.Kubernetes.DefaultResources.MemoryLimit ?? String.Empty, "Memory limit from the environment");
+                Assert.True(settings.Kubernetes.DefaultResources.EphemeralStorageRequest == null, "none unsets the ephemeral storage request");
+                Assert.Equal("1Gi", settings.Kubernetes.DefaultResources.MemoryRequest ?? String.Empty, "Unset variables keep the defaults");
+                Assert.True(settings.Kubernetes.KeepFinishedJobs, "Keep finished Jobs from the environment");
+                Assert.Equal(1048576, settings.Kubernetes.MaxSecretSpecBytes, "Secret input limit clamped to 1 MiB");
+                Assert.Equal(500, settings.Kubernetes.WarmPods.WaitInitialIntervalMs, "Warm wait initial from the environment");
+                Assert.Equal(8000, settings.Kubernetes.WarmPods.WaitMaxIntervalMs, "Warm wait maximum from the environment");
             }
             finally
             {
@@ -1002,6 +1185,22 @@ namespace Test.Shared.Suites
                 threw = true;
             }
             Assert.True(threw, "Invalid pull policy");
+            string? savedCpu = Environment.GetEnvironmentVariable("GARRISON_WORKER_RUN_CPU_REQUEST");
+            threw = false;
+            try
+            {
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_RUN_CPU_REQUEST", "lots");
+                new KubernetesExecutorSettings().ApplyEnvironment();
+            }
+            catch (ArgumentException)
+            {
+                threw = true;
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_RUN_CPU_REQUEST", savedCpu);
+            }
+            Assert.True(threw, "Invalid resource quantity in the environment");
             Assert.Equal("garrison-run", guarded.ServiceAccountName, "Default run service account");
             return Task.CompletedTask;
         }
