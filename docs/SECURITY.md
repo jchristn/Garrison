@@ -11,7 +11,7 @@ Every one of these defaults is public, so change them all:
 | `Auth.AdminApiKey` (`GARRISON_ADMIN_API_KEY`) | `garrisonadmin` | A long random value, kept out of day-to-day use |
 | `Auth.SigningKey` (`GARRISON_AUTH_SIGNING_KEY`) | placeholder | A random value; it protects every session token |
 | `Security.MasterKey` (`GARRISON_MASTER_KEY`) | placeholder | Base64 of 32 random bytes; back it up, because losing it makes every secret unreadable |
-| `Security.AdminPassword` | `password` | Allowed, so a new install signs in as `admin@garrison` / `password`. Change it after the first sign-in, or set a strong one before first start (it only seeds). Only an empty value is refused |
+| `Security.AdminPassword` | `password` | Allowed, so a new install signs in as `admin@garrison` / `password`. Change it after the first sign-in, or set a strong one before first start (it only seeds). Only an empty value is refused. While a signed-in user's password is still `password`, Home shows a notice that links to their row on Access, Users; each person can dismiss it for their browser |
 | `Security.DefaultAccessKey` / `DefaultSecretKey` | `access_garrison_default` / `secret_garrison_default_change_me` | Random values before first start, or rotate the credential afterwards |
 | `Security.NodeAccessKey` / `NodeSecretKey` | `access_garrison_node` / `secret_garrison_node_change_me` | Random values, set identically on the server and every worker |
 
@@ -173,7 +173,7 @@ Evaluations (resource types `EvalSet`, `EvalRun`, `ShadowTrial`, and `CanaryRele
 
 Permission approvals (resource type `Approval`): `Viewer`, `Auditor`, `AgentDeveloper`, and `AgentOperator` can read them; `Editor`, `AgentOperator`, `ResourceAdmin`, and `TenantAdmin` can decide them (Update on `Approval`). Deciding with `remember`, which adds a rule to the deployment, also needs Update on that deployment.
 
-Built-in roles and permissions cannot be changed. Create custom roles and map permissions to them with `POST .../role-permissions`.
+Built-in roles and permissions cannot be changed. Create custom roles and map permissions to them with `POST .../role-permissions`, or in the dashboard: Access, Roles lists a role's permissions in its details and edit dialogs and in its Permissions row action, where a custom role takes Add permission and the bin icon removes one. A new role opens straight onto that list.
 
 ## Tenant isolation
 

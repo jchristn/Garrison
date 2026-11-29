@@ -43,6 +43,7 @@ namespace Test.Shared.Suites
                 cases.Add(new TestCaseDescriptor(id, "request-history", "Request history capture, redaction, list, and gap-filled summary (" + provider + ")", ct => IdentityHttpCases.RequestHistoryAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "audit", "Authorization denials are audited and queryable (" + provider + ")", ct => IdentityHttpCases.AuditAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "settings", "Settings metadata, validation, live cluster settings, and file writes (" + provider + ")", ct => IdentityHttpCases.SettingsAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "default-password", "Token details say whether the password is still the documented default, never the hash, and name the tenant (" + provider + ")", ct => IdentityHttpCases.DefaultPasswordAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "password-upgrade", "Legacy SHA-256 password hashes are upgraded to PBKDF2 on sign-in (" + provider + ")", ct => IdentityHttpCases.PasswordUpgradeAsync(provider, ct)));
                 suites.Add(new TestSuiteDescriptor(id, "Identity over HTTP (" + provider + ")", cases));
             }

@@ -53,6 +53,7 @@ namespace Test.Shared.Suites
                 cases.Add(new TestCaseDescriptor(id, "guards", "A scripted ping-pong stops at the hop limit and at the thread budget; hops carry across threads; Frozen and LineRate are stored and counted (" + provider + ")", ct => GuardsAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "coalesce", "Ten messages arriving during a tick, one urgent, are handled by one following run (" + provider + ")", ct => CoalesceAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "urgent", "Urgent mail to an agent without a keeper starts one Message run carrying the inbox; normal mail waits; UrgentWakesPerHour and the kill switch hold it (" + provider + ")", ct => UrgentAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "cross-tenant-admin", "UXP2-111: urgent mail from a run a system administrator of another tenant started wakes the recipient; a plain user of another tenant still does not (" + provider + ")", ct => CrossTenantAdminAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "escalation", "An agent-targeted escalation arrives as an urgent message linked to it (" + provider + ")", ct => EscalationAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "expiry", "Undelivered messages past their expiry are expired by the sweep with a moved clock; stale claims are released (" + provider + ")", ct => ExpiryAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "mcp", "A replayed send creates one journaled message; the recipient reads and acknowledges; another agent cannot read, reply to, or acknowledge it; people send and list (" + provider + ")", ct => McpAsync(provider, ct)));
@@ -340,6 +341,44 @@ namespace Test.Shared.Suites
                 AgentMessage held = await service.SendFromRunAsync(RunOf(host, sender), urgentRequest, token).ConfigureAwait(false);
                 Assert.True(!held.WokeRecipient && held.Status == MessageStatusEnum.Queued, "The kill switch makes urgent mail wait");
                 Assert.Equal(1, await MessageRunsAsync(host, solo, token).ConfigureAwait(false), "Still one Message run");
+            }
+        }
+
+        private static async Task CrossTenantAdminAsync(DatabaseTypeEnum provider, CancellationToken token)
+        {
+            await using (TestReplicaCluster cluster = await QuietClusterAsync(provider, 1, token).ConfigureAwait(false))
+            {
+                TestServerHost host = cluster.Replicas[0];
+                MessageService service = host.Server.Context.Get<MessageService>();
+                Agent recipient = await cluster.CreateAgentAsync(0, "xt-recipient", null, token).ConfigureAwait(false);
+                Agent sender = await cluster.CreateAgentAsync(0, "xt-sender", null, token).ConfigureAwait(false);
+                await AppAsync(host, "xt-team", sender, new[] { recipient }, token).ConfigureAwait(false);
+
+                // The people live in another tenant, the way a system administrator's user lives in their own.
+                Tenant home = await HttpTestHelpers.SendAsync<Tenant>(host.AdminClient, HttpMethod.Post, "/v1.0/api/tenants", new Tenant { Name = "xt-home-" + provider.ToString().ToLowerInvariant() }, 201, token).ConfigureAwait(false);
+                User admin = await HttpTestHelpers.SendAsync<User>(host.AdminClient, HttpMethod.Post, "/v1.0/api/tenants/" + home.Id + "/users", new UserRequest { Email = "xt-admin@example.com", Password = "password123", IsAdmin = true }, 201, token).ConfigureAwait(false);
+                User plain = await HttpTestHelpers.SendAsync<User>(host.AdminClient, HttpMethod.Post, "/v1.0/api/tenants/" + home.Id + "/users", new UserRequest { Email = "xt-plain@example.com", Password = "password123" }, 201, token).ConfigureAwait(false);
+
+                Run byPlain = RunOf(host, sender);
+                byPlain.CallerType = PrincipalTypeEnum.User;
+                byPlain.CallerId = plain.Id;
+                byPlain.CallerName = plain.Email;
+                AgentMessageSendRequest first = Send(recipient.Name, "From another tenant's user");
+                first.Urgency = MessageUrgencyEnum.Urgent;
+                AgentMessage waiting = await service.SendFromRunAsync(byPlain, first, token).ConfigureAwait(false);
+                Assert.True(!waiting.WokeRecipient && waiting.Status == MessageStatusEnum.Queued, "A user of another tenant does not wake an agent here: " + Serializer.Serialize(waiting));
+                Assert.Equal(0, await MessageRunsAsync(host, recipient, token).ConfigureAwait(false), "No Message run for a user of another tenant");
+
+                Run byAdmin = RunOf(host, sender);
+                byAdmin.CallerType = PrincipalTypeEnum.User;
+                byAdmin.CallerId = admin.Id;
+                byAdmin.CallerName = admin.Email;
+                AgentMessageSendRequest second = Send(recipient.Name, "From the system administrator");
+                second.Urgency = MessageUrgencyEnum.Urgent;
+                AgentMessage woke = await service.SendFromRunAsync(byAdmin, second, token).ConfigureAwait(false);
+                Assert.True(woke.WokeRecipient && woke.Status == MessageStatusEnum.Delivered && woke.DeliveredRunId != null, "A system administrator's request wakes the recipient in any tenant: " + Serializer.Serialize(woke));
+                Run run = Assert.NotNull(await host.Server.Context.Database.Runs.ReadAsync(host.TenantId, woke.DeliveredRunId!, token).ConfigureAwait(false), "The Message run");
+                Assert.True(run.Kind == RunKindEnum.Message && run.CallerId == admin.Id, "The Message run keeps the administrator as its caller");
             }
         }
 

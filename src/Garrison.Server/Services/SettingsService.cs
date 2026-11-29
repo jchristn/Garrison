@@ -94,6 +94,9 @@ namespace Garrison.Server.Services
             SettingsView view = new SettingsView();
             view.SettingsFile = _Settings.SourceFile;
             view.SettingsFileWritable = FileWritable();
+            string readOnlySource = InKubernetes() ? "ConfigMap" : "ReadOnlyFile";
+            view.SettingsFileManagedBy = view.SettingsFileWritable ? null : InKubernetes() ? "Kubernetes" : "File";
+            view.SettingsFileHint = String.IsNullOrWhiteSpace(_Settings.Cluster.SettingsFileHint) ? null : _Settings.Cluster.SettingsFileHint.Trim();
             view.RestartPending = _RestartPending;
 
             foreach (FileSettingDescriptor field in _Fields)
@@ -116,7 +119,7 @@ namespace Garrison.Server.Services
                     f.IsSet = value != null;
                 }
                 if (_Settings.EnvironmentOverrides.Contains(field.Path)) f.Source = "Environment";
-                else if (!FileWritable()) f.Source = "ConfigMap";
+                else if (!FileWritable()) f.Source = readOnlySource;
                 else f.Source = "File";
                 f.Editable = f.Source == "File";
                 f.ApplyMode = field.Live ? "Live" : "RestartRequired";
@@ -191,7 +194,7 @@ namespace Garrison.Server.Services
                         }
                         if (!FileWritable())
                         {
-                            errors[item.Path] = "The settings file is managed externally (for example a ConfigMap) and is read-only.";
+                            errors[item.Path] = InKubernetes() ? "The settings file is a Kubernetes ConfigMap and is read-only here. Change it in your manifests." : "The settings file is read-only here. Change the file and restart the server.";
                             codes[item.Path] = "SettingsFileReadOnly";
                             continue;
                         }
@@ -301,6 +304,14 @@ namespace Garrison.Server.Services
         #endregion
 
         #region Private-Methods
+
+        // UXP2-203: Kubernetes sets KUBERNETES_SERVICE_HOST in every pod, so a read-only settings file there is a ConfigMap;
+        // anywhere else (Docker Compose, a plain host) it is a read-only file, and the page must not send people looking
+        // for manifests.
+        private static bool InKubernetes()
+        {
+            return !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("KUBERNETES_SERVICE_HOST"));
+        }
 
         private static string? Validate(FileSettingDescriptor field, string? value, out string code)
         {

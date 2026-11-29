@@ -287,7 +287,7 @@ curl -s -X GET "http://127.0.0.1:8700/v1.0/token" \
 
 #### `GET /v1.0/token/details`
 
-Describe the authenticated principal.
+Describe the authenticated principal. `tenantName` is the name of the principal's tenant, so a person who may not read tenants still sees it. `passwordIsDefault` is true while a signed-in user's password is still the default the documentation publishes (`password`); the dashboard then asks them to change it. Only that true or false answer is returned, never the password or its hash, and it is always false for access keys and run tokens.
 
 | | |
 |---|---|
@@ -1161,7 +1161,7 @@ curl -s -X DELETE "http://127.0.0.1:8700/v1.0/api/request-history" \
 
 #### `GET /v1.0/api/settings`
 
-Read settings with source, apply mode, and editability metadata.
+Read settings with source, apply mode, and editability metadata. A field's `source` is `File` (the writable settings file), `ReadOnlyFile` (a settings file the server may not write, such as a Docker Compose bind mount), `ConfigMap` (the read-only settings file of a server running in a Kubernetes pod), `Environment`, or `Database`. When the file is read-only, `settingsFileManagedBy` says `Kubernetes` or `File`, and `settingsFileHint` carries `Cluster.SettingsFileHint`, the place a person changes it (Docker Compose sets `docker/server/garrison.json`).
 
 | | |
 |---|---|

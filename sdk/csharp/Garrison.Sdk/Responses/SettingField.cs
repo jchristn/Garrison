@@ -45,7 +45,8 @@ namespace Garrison.Sdk.Responses
         public bool IsSet { get; set; } = false;
 
         /// <summary>
-        /// Source: File, Environment, ConfigMap, or Database.
+        /// Source: File, ReadOnlyFile (a settings file the server may not write), ConfigMap (the settings file of a Kubernetes
+        /// pod), Environment, or Database.
         /// </summary>
         public string Source { get; set; } = "File";
 

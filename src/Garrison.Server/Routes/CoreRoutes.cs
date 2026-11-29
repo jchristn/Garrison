@@ -22,6 +22,7 @@ namespace Garrison.Server.Routes
         private readonly ServerContext _Context;
         private readonly AuthRateLimiter _RateLimiter;
         private readonly int _ExpectedSchemaVersion = Garrison.Core.Database.Ado.SchemaBuilder.LatestVersion;
+        private readonly DefaultPasswordDetector _DefaultPassword = new DefaultPasswordDetector();
 
         #endregion
 
@@ -194,6 +195,12 @@ namespace Garrison.Server.Routes
                 details.Email = ctx.User.Email;
                 details.FirstName = ctx.User.FirstName;
                 details.LastName = ctx.User.LastName;
+                if (ctx.PrincipalType == PrincipalTypeEnum.User) details.PasswordIsDefault = _DefaultPassword.IsDocumentedDefault(ctx.User.Id, ctx.User.PasswordHash);
+            }
+            if (!String.IsNullOrEmpty(ctx.TenantId))
+            {
+                Tenant? tenant = await _Context.Database.Tenants.ReadAsync(ctx.TenantId, context.Token).ConfigureAwait(false);
+                details.TenantName = tenant?.Name;
             }
             string? bearer = context.Request.Headers["Authorization"];
             string? raw = !String.IsNullOrEmpty(bearer) && bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? bearer.Substring(7) : context.Request.Headers[Constants.HeaderToken];

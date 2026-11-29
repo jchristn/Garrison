@@ -66,7 +66,7 @@ Normal mail waits in the inbox. When the recipient's keeper next ticks, the tick
 Urgent mail wakes the recipient now:
 
 - If the agent has an active keeper, Garrison brings that keeper's next wake forward to now with wake source `Message`. A keeper that is paused, frozen, or over its daily budget is not woken; its mail waits.
-- If the agent has no keeper, Garrison starts a run of kind `Message` on its default active deployment. The run's input is `builtin/message-wake` followed by the whole inbox, and every message it carries is marked delivered to it. The run executes as the person behind the sender: the one who started the sending run, or the person who sent the message.
+- If the agent has no keeper, Garrison starts a run of kind `Message` on its default active deployment. The run's input is `builtin/message-wake` followed by the whole inbox, and every message it carries is marked delivered to it. The run executes as the person behind the sender: the one who started the sending run, or the person who sent the message. That person must still be active and allowed to run the agent in this tenant. A system administrator qualifies in every tenant, even though their user belongs to their own. When the person no longer qualifies, the message waits in the inbox and the server log says why.
 
 Urgent wakes are limited to `Messaging.UrgentWakesPerHour` per recipient (12 by default). Above the limit, and while the [autonomy kill switch](BRAKES.md) is on, an urgent message waits like a normal one.
 
