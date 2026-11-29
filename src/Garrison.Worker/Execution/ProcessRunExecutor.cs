@@ -6,7 +6,6 @@ namespace Garrison.Worker.Execution
     using System.IO;
     using System.Linq;
     using System.Net.Http;
-    using System.Security.Cryptography;
     using Garrison.Core.Models;
     using System.Threading;
     using System.Threading.Tasks;
@@ -30,7 +29,38 @@ namespace Garrison.Worker.Execution
     /// </summary>
     public class ProcessRunExecutor : IRunExecutor
     {
+        #region Public-Members
+
+        /// <summary>
+        /// Worker-owned staging root for large run inputs and outputs: &lt;WorkRoot&gt;/.staging. Each run stages under its
+        /// own directory there, which the run removes when it ends and <see cref="SweepRunDirectories"/> removes when a
+        /// worker stopped mid-run.
+        /// </summary>
+        public string StagingRoot
+        {
+            get
+            {
+                return Path.Combine(Path.GetFullPath(_Options.WorkRoot), ".staging");
+            }
+        }
+
+        /// <summary>
+        /// Prepared workspace cache keys whose archive was too large to store; later runs on this node skip the capture
+        /// for them until the entry expires. Shared by every run of this executor.
+        /// </summary>
+        public PreparedCacheRefusals PreparedCacheRefusals
+        {
+            get
+            {
+                return _PreparedCacheRefusals;
+            }
+        }
+
+        #endregion
+
         #region Private-Members
+
+        private readonly PreparedCacheRefusals _PreparedCacheRefusals = new PreparedCacheRefusals();
 
         private readonly ExecutorOptions _Options;
         private readonly ProcessRunner _Runner = new ProcessRunner();
@@ -70,6 +100,7 @@ namespace Garrison.Worker.Execution
             ExecutionSpec spec = assignment.Spec ?? new ExecutionSpec();
             SecretScrubber scrubber = new SecretScrubber(CollectSecrets(spec));
             RunDirectories directories = RunDirectories.For(_Options.WorkRoot, assignment.RunId, spec);
+            string staging = StagedFiles.RunDirectory(StagingRoot, assignment.RunId);
             RunCompleteRequest complete = new RunCompleteRequest();
             HarnessTiming timing = new HarnessTiming();
             bool succeeded = false;
@@ -86,34 +117,29 @@ namespace Garrison.Worker.Execution
                 {
                     try
                     {
-                    if (Directory.Exists(directories.Root)) Directory.Delete(directories.Root, true);
-                    using (HttpClient download = new HttpClient { Timeout = TimeSpan.FromSeconds(spec.Artifacts?.TimeoutSeconds ?? 30) })
-                    using (HttpResponseMessage response = await Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("snapshot", "download-headers", ct => download.GetAsync(restoreUrl, HttpCompletionOption.ResponseHeadersRead, ct), token).ConfigureAwait(false))
-                    {
-                        response.EnsureSuccessStatusCode();
+                        if (Directory.Exists(directories.Root)) Directory.Delete(directories.Root, true);
                         long limit = spec.Artifacts?.MaxFileBytes ?? 16 * 1024 * 1024;
-                        if (response.Content.Headers.ContentLength > limit) throw new IOException("Checkpoint download exceeds the configured limit.");
-                        using (Stream source = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
-                        using (MemoryStream archive = new MemoryStream())
+                        // The archive streams to a staged file, hashed as it arrives and refused at the limit, then is
+                        // restored from disk, so the checkpoint never sits whole in worker memory.
+                        string archivePath = StagedFiles.NewPath(staging, "restore-", ".zip");
+                        try
                         {
-                            await Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("snapshot", "download-body", async ct =>
+                            StagedDownload downloaded;
+                            using (HttpClient download = new HttpClient { Timeout = TimeSpan.FromSeconds(spec.Artifacts?.TimeoutSeconds ?? 30) })
                             {
-                                byte[] buffer = new byte[16384];
-                                while (true)
-                                {
-                                    int read = await source.ReadAsync(buffer, ct).ConfigureAwait(false);
-                                    if (read == 0) break;
-                                    if (archive.Length + read > limit) throw new IOException("Checkpoint download exceeds the configured limit.");
-                                    await archive.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-                                }
-                            }, token).ConfigureAwait(false);
-                            string hash = Convert.ToHexString(SHA256.HashData(archive.ToArray())).ToLowerInvariant();
-                            if (String.IsNullOrEmpty(restoreHash) || !String.Equals(hash, restoreHash, StringComparison.Ordinal)) throw new IOException("Checkpoint integrity check failed.");
-                            archive.Position = 0;
-                            await new WorkspaceSnapshot { IncludeSession = !preparedRestore }.RestoreAsync(archive, directories, token).ConfigureAwait(false);
+                                downloaded = await Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("snapshot", "download", ct => StagedFiles.DownloadAsync(download, restoreUrl!, archivePath, limit, ct), token).ConfigureAwait(false);
+                            }
+                            if (String.IsNullOrEmpty(restoreHash) || !String.Equals(downloaded.Sha256, restoreHash, StringComparison.Ordinal)) throw new IOException("Checkpoint integrity check failed.");
+                            using (FileStream archive = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read, 16384, FileOptions.Asynchronous))
+                            {
+                                await new WorkspaceSnapshot { IncludeSession = !preparedRestore }.RestoreAsync(archive, directories, token).ConfigureAwait(false);
+                            }
                             if (portableRestore) await SessionSnapshotPaths.RestoreAsync(directories, spec.HarnessType, spec.Continuation!.SessionFormat, spec.Continuation.SessionId, token).ConfigureAwait(false);
                         }
-                    }
+                        finally
+                        {
+                            StagedFiles.TryDelete(archivePath);
+                        }
                     }
                     catch (Exception ex) when (preparedRestore && (ex is IOException || ex is HttpRequestException || (ex is OperationCanceledException && !token.IsCancellationRequested)))
                     {
@@ -155,18 +181,7 @@ namespace Garrison.Worker.Execution
                         if (spec.RepairAttempt == 0 && !resuming && !portableRestore && !preparedRestore) await _Workspace.PrepareAsync(spec.Workspace, directories, environment, spec.TenantId, token).ConfigureAwait(false);
                         if (spec.Workspace.CacheKey != null && !portableRestore && !preparedRestore && spec.RepairAttempt == 0)
                         {
-                            try
-                            {
-                                using (MemoryStream prepared = new MemoryStream())
-                                {
-                                    await new WorkspaceSnapshot { IncludeSession = false }.CaptureAsync(directories, prepared, token).ConfigureAwait(false);
-                                    await ArtifactUploader.StoreSnapshotAsync(assignment, prepared.ToArray(), token, ".garrison/prepared-" + spec.Workspace.CacheKey + ".zip").ConfigureAwait(false);
-                                }
-                            }
-                            catch (Exception ex) when (ex is IOException || ex is HttpRequestException || ex is Garrison.Sdk.GarrisonException)
-                            {
-                                Lifecycle(reporter, "WorkspaceCacheUnavailable", "Prepared workspace cache could not be stored (" + ex.GetType().Name + ").");
-                            }
+                            await CapturePreparedAsync(assignment, spec, directories, staging, reporter, token).ConfigureAwait(false);
                         }
                         if (spec.Workspace.Kind == WorkspaceKindEnum.GitRepository)
                         {
@@ -346,17 +361,32 @@ namespace Garrison.Worker.Execution
                         return Fail(complete, RunOutcomeEnum.InternalError, "ContinuationUnsupported: harness did not reach a durable session boundary.");
                     complete.SessionId ??= appServer?.ThreadId;
                     await SessionSnapshotPaths.WriteAsync(directories, complete.SessionId!, spec.Continuation.SessionFormat, token).ConfigureAwait(false);
-                    using (MemoryStream archive = new MemoryStream())
+                    // The checkpoint streams to a staged file that refuses writes past the artifact size limit, so an
+                    // oversized checkpoint fails at the limit instead of after the whole archive was built in memory.
+                    string checkpointPath = StagedFiles.NewPath(staging, "checkpoint-", ".zip");
+                    try
                     {
                         Stopwatch snapshotTimer = Stopwatch.StartNew();
-                        long bytes = await new WorkspaceSnapshot { ExcludedWorkspaceDirectory = spec.FileSpace?.MountPath }.CaptureAsync(directories, archive, token).ConfigureAwait(false);
-                        Artifact artifact = await ArtifactUploader.StoreSnapshotAsync(assignment, archive.ToArray(), token).ConfigureAwait(false);
+                        long bytes;
+                        long archiveBytes;
+                        using (FileStream file = StagedFiles.Create(checkpointPath))
+                        using (SizeLimitedStream archive = new SizeLimitedStream(file, spec.Artifacts?.MaxFileBytes ?? 16 * 1024 * 1024))
+                        {
+                            bytes = await new WorkspaceSnapshot { ExcludedWorkspaceDirectory = spec.FileSpace?.MountPath }.CaptureAsync(directories, archive, token).ConfigureAwait(false);
+                            await file.FlushAsync(token).ConfigureAwait(false);
+                            archiveBytes = file.Length;
+                        }
+                        Artifact artifact = await ArtifactUploader.StoreSnapshotFileAsync(assignment, checkpointPath, token).ConfigureAwait(false);
                         complete.SnapshotArtifactId = artifact.Id;
                         complete.SessionFormat = spec.Continuation.SessionFormat;
                         complete.Status = RunStatusEnum.Suspended;
                         complete.CompletedUtc = default;
                         snapshotTimer.Stop();
-                        Lifecycle(reporter, "RunSuspended", "Stored portable checkpoint (" + bytes + " uncompressed bytes, " + archive.Length + " archive bytes, " + snapshotTimer.ElapsedMilliseconds + " ms capture and upload). Slot and lease will be released after acceptance.");
+                        Lifecycle(reporter, "RunSuspended", "Stored portable checkpoint (" + bytes + " uncompressed bytes, " + archiveBytes + " archive bytes, " + snapshotTimer.ElapsedMilliseconds + " ms capture and upload). Slot and lease will be released after acceptance.");
+                    }
+                    finally
+                    {
+                        StagedFiles.TryDelete(checkpointPath);
                     }
                 }
 
@@ -390,6 +420,7 @@ namespace Garrison.Worker.Execution
                 // Checkpoint capture/upload can fail after a successful harness exit. Retention follows the final
                 // execution result; failed checkpoints must preserve KeepOnFailure work while scrubbing HOME/config.
                 succeeded = complete.Status == RunStatusEnum.Succeeded || complete.Status == RunStatusEnum.Suspended;
+                DeleteEmptyDirectory(staging);
                 bool keepForRepair = (spec.RetainForRepair && succeeded) || spec.RepairAttempt > 0;
                 if (spec.Conversation != null) TouchConversation(directories);
                 else if (!keepForRepair) Cleanup(directories, spec.Workspace, succeeded, RunTracing.LogFields(assignment.RunId, RunTracing.TraceIdOf(spec.TraceParent)));
@@ -461,6 +492,17 @@ namespace Garrison.Worker.Execution
             if (!Directory.Exists(root)) return 0;
             int deleted = 0;
             DateTime cutoff = DateTime.UtcNow - retention;
+            string stagingRoot = StagingRoot;
+            if (Directory.Exists(stagingRoot) && !SafePaths.IsLink(stagingRoot))
+            {
+                // A run's staged downloads and archives go when the run ends; ones left by a stopped worker go here.
+                foreach (string staged in Directory.GetFileSystemEntries(stagingRoot))
+                {
+                    string owner = Path.GetFileName(staged);
+                    if (activeRunIds.Contains(owner)) continue;
+                    if (StagedFiles.TryDelete(staged)) _Log?.Invoke("removed the staged files left by run " + owner);
+                }
+            }
             foreach (string directory in Directory.GetDirectories(root, "run_*"))
             {
                 string name = Path.GetFileName(directory);
@@ -498,6 +540,58 @@ namespace Garrison.Worker.Execution
         #endregion
 
         #region Private-Methods
+
+        private async Task CapturePreparedAsync(RunAssignment assignment, ExecutionSpec spec, RunDirectories directories, string staging, IRunReporter reporter, CancellationToken token)
+        {
+            string key = spec.Workspace.CacheKey!;
+            // Capture only what can be stored: with no archive transport (run-one in a pod) or no artifact store the
+            // archive would be thrown away, and a key this node already found too large would be refused again.
+            if (assignment.SnapshotUploader == null || spec.Artifacts == null) return;
+            if (_PreparedCacheRefusals.Contains(key))
+            {
+                Lifecycle(reporter, "WorkspaceCacheSkipped", "Prepared workspace cache was not captured: this workspace was too large to store on an earlier run on this node.");
+                return;
+            }
+            long limit = spec.Artifacts.MaxFileBytes;
+            string archivePath = StagedFiles.NewPath(staging, "prepared-", ".zip");
+            SizeLimitedStream? limited = null;
+            try
+            {
+                using (FileStream file = StagedFiles.Create(archivePath))
+                using (SizeLimitedStream archive = new SizeLimitedStream(file, limit))
+                {
+                    // Stops as soon as the compressed archive passes the upload limit, so a large repository costs one
+                    // partial capture on this node instead of a full one on every run.
+                    limited = archive;
+                    await new WorkspaceSnapshot { IncludeSession = false }.CaptureAsync(directories, archive, token).ConfigureAwait(false);
+                }
+                await ArtifactUploader.StoreSnapshotFileAsync(assignment, archivePath, token, ".garrison/prepared-" + key + ".zip").ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is TransferLimitExceededException || (limited != null && limited.Exceeded && (ex is IOException || ex is InvalidOperationException)))
+            {
+                _PreparedCacheRefusals.Add(key);
+                Lifecycle(reporter, "WorkspaceCacheUnavailable", "Prepared workspace cache was not stored: the archive passed the artifact size limit of " + limit + " bytes. Later runs on this node skip the capture for this workspace.");
+            }
+            catch (Exception ex) when (ex is IOException || ex is HttpRequestException || ex is UnauthorizedAccessException || ex is Garrison.Sdk.GarrisonException)
+            {
+                Lifecycle(reporter, "WorkspaceCacheUnavailable", "Prepared workspace cache could not be stored (" + ex.GetType().Name + ").");
+            }
+            finally
+            {
+                StagedFiles.TryDelete(archivePath);
+            }
+        }
+
+        private static void DeleteEmptyDirectory(string directory)
+        {
+            try
+            {
+                if (Directory.Exists(directory) && !SafePaths.IsLink(directory) && !Directory.EnumerateFileSystemEntries(directory).Any()) Directory.Delete(directory, false);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+            }
+        }
 
         private static TagList WorkspaceCacheTags(ExecutionSpec spec, string cache, bool hit)
         {

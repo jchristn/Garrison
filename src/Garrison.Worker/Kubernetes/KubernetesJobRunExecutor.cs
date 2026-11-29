@@ -211,6 +211,8 @@ namespace Garrison.Worker.Kubernetes
             string jobName = RunPodNames.JobName(assignment.RunId, assignment.Epoch);
             string ns = _Runtime.Namespace;
             SecretScrubber scrubber = new SecretScrubber(spec.ScrubValues);
+            // Asset and file space files arrive staged on the worker's disk; the pod receives their bytes in the envelope.
+            await StagedFiles.InlineAsync(spec, token).ConfigureAwait(false);
             RunPodRequest request = BuildRequest(assignment, nonce, ns);
             bool egress = RunPodManifestBuilder.HasEgressRules(request);
             if (egress && !_Runtime.EgressAvailable)

@@ -81,7 +81,7 @@ Placements are data, so when a harness moves its skill directory you can change 
 
 When a run is leased, the compiled spec lists each asset file with its target path and SHA-256. The control plane gives every file a short-lived, download-only URL. Before the executor starts, the worker downloads each file, checks the hash, and writes it into the workspace. If any file is missing or does not match, the run fails before the harness starts, with outcome `AssetIntegrityFailed`.
 
-The KubernetesJob executor works the same way: the worker fetches and checks the files, then passes their bytes to the run pod in its envelope. The pod never sees a download URL or a credential.
+The worker streams each file to a staged file under `<WorkRoot>/.staging`, hashing it as it arrives and refusing it once it passes 256 MiB, and copies it into the workspace from disk, so asset bytes are not kept in worker memory for the run. The staged copies are removed when the run's executor finishes. The KubernetesJob executor works the same way: the worker fetches and checks the files, then passes their bytes to the run pod in its envelope. The pod never sees a download URL or a credential.
 
 Asset files are excluded from artifact collection even when a deployment's globs match them.
 

@@ -18,8 +18,8 @@ Delegated children resolve through their root run, so a whole delegation tree un
 
 The worker syncs the space into the run's workspace at two moments:
 
-1. **Run start.** Every current file is downloaded into the deployment's `fileSpaceMountPath` (default `files`), so `notes/a.md` lands at `files/notes/a.md`. Each file is checked against its SHA-256 first.
-2. **Run end.** After the harness exits and before the workspace is cleaned up, every new or changed regular file under the mount path is written back, with the version the run started from as its base. Links are skipped, and files over `FileSpaces.MaxFileBytes` are reported as warnings.
+1. **Run start.** Every current file is downloaded into the deployment's `fileSpaceMountPath` (default `files`), so `notes/a.md` lands at `files/notes/a.md`. Each file streams to a staged file on the worker's disk, is hashed as it arrives and checked against its SHA-256, and is refused as soon as it passes `FileSpaces.MaxFileBytes`.
+2. **Run end.** After the harness exits and before the workspace is cleaned up, every new or changed regular file under the mount path is written back, with the version the run started from as its base. The worker hashes the files to find the changes, then reads and uploads them one at a time, so only one file's bytes are in memory at once. Links and other non-regular files are skipped, and files over `FileSpaces.MaxFileBytes` are reported as warnings.
 
 In the middle of a run, the `garrison_files_*` MCP tools read and write the space directly, so an agent can pick up a file another agent just wrote without waiting for it to finish.
 
