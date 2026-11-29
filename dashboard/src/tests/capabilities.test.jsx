@@ -20,6 +20,7 @@ import AgentRevisionsPanel from '../components/AgentRevisionsPanel';
 import ActionMenu from '../components/ActionMenu';
 import { BlockedRunNotice } from '../components/BlockedRun';
 import { capabilitiesConfig, harnessProfilesConfig } from '../views/resourceConfigs';
+import { connectionLaunchErrors } from '../views/HarnessProfilesView';
 import { PAGE_VIEWS } from '../views/hubs/hubPanels';
 import { findPage, pathFor } from '../config/navConfig';
 import ApiClient, { ApiError } from '../utils/api';
@@ -479,6 +480,13 @@ describe('tool probes on harness profiles', () => {
     expect(harnessProfilesConfig.toBody({ ...form, successExitCodes: ['0'] }).toolProbes).toEqual([{ name: 'pandoc', executable: 'pandoc', arguments: ['--version'] }]);
     expect(harnessProfilesConfig.validate({ ...form, toolProbes: [{ name: 'pandoc', executable: '../pandoc', argument: '' }] }, t).toolProbes).toMatch(/Item 1: .*bare file name/);
     expect(harnessProfilesConfig.validate(form, t)).toEqual({});
+  });
+
+  it('keeps the probe checks on the Connections form, without a second missing-executable error', () => {
+    const form = harnessProfilesConfig.toForm({ name: 'p', executable: 'claude', toolProbes: [{ name: 'pandoc', executable: '/usr/bin/pandoc', arguments: ['--version'] }] });
+    expect(connectionLaunchErrors(form, t).toolProbes).toMatch(/Item 1: .*bare file name/);
+    expect(connectionLaunchErrors({ ...form, toolProbes: [] }, t)).toEqual({});
+    expect(connectionLaunchErrors({ name: 'p', executable: '', toolProbes: [] }, t)).toEqual({});
   });
 });
 

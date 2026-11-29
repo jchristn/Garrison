@@ -467,7 +467,7 @@ test('the setup wizard creates the architect with the default prompt when the se
   // A tenant whose only agent is the seeded architect counts as empty, so the wizard opens.
   await expect(page.locator('.wizard-steps')).toBeVisible();
   await expect(page.locator('.wizard-steps li')).toHaveText(['Welcome', 'Credential', 'Agent Studio', 'Sample agent', 'First keeper', 'Test run']);
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Skip this step' }).click();
   await expect(page.locator('.wizard-steps li.active')).toHaveText('Agent Studio');
   await page.getByTestId('wizard-studio').locator('.connection-advanced > summary').click();
@@ -489,7 +489,7 @@ test('the setup wizard creates the architect with the default prompt when the se
 test('skipping the Agent Studio step leaves the wizard working as before', async ({ page }) => {
   const state = await installStudioFlow(page);
   await login(page);
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Skip this step' }).click();
   await expect(page.getByTestId('wizard-studio')).toBeVisible();
   await page.getByTestId('wizard-skip-studio').click();
@@ -507,7 +507,7 @@ test('end to end: wizard architect, two-agent app built by the architect, apply,
 
   // 1. The setup wizard creates the architect with the guided prompt.
   await expect(page.locator('.wizard-steps')).toBeVisible();
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Skip this step' }).click();
   await page.getByTestId('wizard-studio').locator('.connection-advanced > summary').click();
   await page.getByTestId('architect-prompt').selectOption('pt_builtin_agent_architect_guided');

@@ -331,7 +331,7 @@ test('setup wizard opens for an empty tenant', async ({ page }) => {
   );
   await login(page);
   await expect(page.locator('.wizard-steps')).toBeVisible();
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('.wizard-steps li.active')).toContainText('Credential');
 });
 

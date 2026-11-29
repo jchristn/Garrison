@@ -242,7 +242,7 @@ test('the setup wizard creates a first keeper on the fake harness deployment (AA
   await login(page);
   await page.locator('.sidebar-utility').first().click();
   await expect(page.locator('.wizard-steps li')).toHaveText(['Welcome', 'Credential', 'Agent Studio', 'Sample agent', 'First keeper', 'Test run']);
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Skip this step' }).click();
   await page.getByTestId('wizard-skip-studio').click();
   await page.locator('.modal-footer').getByRole('button', { name: 'Apply' }).click();
