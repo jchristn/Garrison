@@ -25,7 +25,7 @@ fdc2d044 (server, SDKs, API docs, guides), 5eeae10b (dashboard and locales), and
 - `dotnet build src/Garrison.sln`: 0 warnings, 0 errors.
 - Touchstone, `GARRISON_TEST_PROVIDERS=sqlite,postgresql`, suites `board-`, `canary-`, `agent-memory`: 32 of 32 pass. New checks: failed runs in the board's attention (window, eval runs, long runs, outsiders), canary progress on read for plain and gated steps (pending, passed, failed eval run, no progress in lists or after abort, no eval run started by reading), server info memory flag on and off.
 - `npm run lint` and `npm run build` pass. Vitest: 21 files, 398 tests pass (`i18nKeys`, `tooltips`, `i18n`, `board`, `changeRules`, `freezes`, `performance`, `runTrail`, `keepers`, `evaluations`, `memory`, `messages`, `escalations`, `reports`, `orgDesigner`, `enumLabels`, `autonomyUsability`, `autonomyFollowUps`, `runsTrailFixes`, `runTrailApi`, and the new `uxPass2Autonomy`).
-- `scripts/run-sdk-harnesses.sh` on its own ports (19320, 19321, 19330): the C#, Python, JavaScript, and Go harnesses pass with no failures (276 PASS lines); the interactive console smoke checks were still running when this was written.
+- `scripts/run-sdk-harnesses.sh` on its own ports (19320, 19321, 19330): the C#, Python, JavaScript, and Go harnesses pass with no failures (276 PASS lines), and so do the console smoke checks (exit 0).
 - `scripts/check-em-dash.sh`, `scripts/check-csharp-style.sh`, `scripts/check-version.sh` pass.
 - New strings (88 keys) are in one block at the end of each of the nine locale files.
 
