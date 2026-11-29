@@ -78,7 +78,7 @@ Field errors (a name that is too long, an agent, mandate, or app that does not e
 
 ## Designing in the dashboard
 
-The Design tab on an organization's page is a canvas over the working tree. Units are drawn as boxes nested inside their parents, so the reporting lines are the nesting itself. Each box shows the unit's lead and members, and peer lines run between the boxes. The canvas is the same one the studio uses for draft organizations ([STUDIO.md](STUDIO.md#organizations-on-the-canvas)). Here every change goes through the unit routes above, with the permissions they already need. Nothing on the Design tab is live. The page header's Publish button snapshots the working tree and publishes it exactly as before, and the pending-changes banner still says how far the tree has drifted from the live revision.
+The Design tab on an organization's page is a canvas over the working tree. Units are drawn as a tree of boxes, top down, with the root at the top. Each box shows the unit's lead and members, and a solid reporting line runs down from each unit to every unit that reports to it. Peer lines are dotted and run between the two units they join. Opening the Design tab brings its tab bar to the top of the window, so the canvas starts on the first screen. The canvas is the same one the studio uses for draft organizations ([STUDIO.md](STUDIO.md#organizations-on-the-canvas)). Here every change goes through the unit routes above, with the permissions they already need. Nothing on the Design tab is live. The page header's Publish button snapshots the working tree and publishes it exactly as before, and the pending-changes banner still says how far the tree has drifted from the live revision.
 
 ![The site reliability example on the Design tab, with the latency unit selected and its People tab open](images/organization-design-light.png)
 
@@ -86,20 +86,26 @@ The same view in the dark theme:
 
 ![The site reliability example on the Design tab in the dark theme](images/organization-design-dark.png)
 
-Below 768 pixels the canvas has no room, so the Design tab falls back to the chart cards with their Edit, Add unit below, and Remove buttons. Those buttons write to the same working tree.
+Below 768 pixels the canvas has no room, so the Design tab falls back to the chart cards with their Edit, Add unit below, and Remove buttons. Those buttons write to the same working tree. The page keeps the selected unit, the panel tab, and any budget you typed and did not save, so widening the window again brings them back.
+
+A person without Update on the organization, or anyone looking at a retired one, sees a notice at the top of the Design tab that says the design is read-only and why. The canvas, the palette, and the unit panel stay open for looking, and their hints stop telling you to drag or edit.
+
+A link may name the unit to select by name or by its record ID (`?tab=design&unit=oun_...`), which is what the unit links on the trail and on agent and keeper pages write.
 
 You add a unit from the toolbar: its name, its parent, and optionally a lead and the lead's title. Selecting a unit opens its panel, which has four tabs:
 
 | Tab | What you can do there |
 |---|---|
-| People | Change the lead and its title, move the unit under another parent, add and remove members, start or remove peer lines, add a unit below, or remove the unit (after a confirmation) |
-| Keepers | See the keeper attached to each person's position and when it wakes next. Attach another of that agent's keepers, detach one, create a new keeper with the keeper form (the agent is filled in, and the new keeper is attached to the position), or open New revision to change the wake schedule |
+| People | Change the lead and its title, move the unit under another parent, add and remove members, start or remove peer lines, add a unit below, or remove the unit (after a confirmation that lists the keepers the unit's people carry; see below) |
+| Keepers | See the keeper attached to each person's position and when it wakes next. Attach another of that agent's keepers, detach one, create a new keeper with the keeper form (the agent is filled in, and the new keeper is attached to the position), or open New revision to change the wake schedule. A position carries one keeper at a time. On a position that already has one, the action reads Add another keeper: it makes a second keeper for the agent and leaves the attached one in place, and the agent's other keepers are listed above it to attach instead. If the agent has no deployment yet, the keeper form says so and offers New deployment, which opens the deployment form and comes back to the keeper form with the new deployment chosen. Closing the keeper form keeps what you typed for the next time you open it, with Start over to clear it |
 | Budget | Set or clear the Day and Month budgets. The tab shows what the subtree has spent in the current window, the most the budget may be (the budget of the nearest unit above with one for the same period), and how much of that the parent has left. A budget the server refuses with `BudgetExceedsParent` or `BudgetInvalid` stays in the field, with the server's reason under it |
 | Rules | The [change rules](EXECUTIVES.md) that cover the unit, which are the rules set on it or on any unit above it. Add rule and Edit open the change rule form with the organization and unit filled in |
 
 Change rules are written by people only, and the canvas keeps it that way: the Rules tab lists rules and opens the existing rule form, and nothing on the canvas or in a studio draft writes a rule. A caller signed in with a run token sees the tab read-only, with the reason in place of the buttons, because the rule routes answer 403 `RulesArePeopleOnly` to runs.
 
 People are placed from the palette beside the canvas, which lists the tenant's agents with the unit each one already sits in. Drag an agent onto a unit box to add it as a member, or onto the box's lead row to make it the lead. A member who becomes the lead leaves the member list, because an agent holds one position per organization. From the keyboard, pick an agent in the palette and either choose a unit and a position in the bar that opens, or focus a unit on the canvas and press Enter for a member or L for the lead. New agent opens the agent form, and the new agent joins the selected unit when you save it.
+
+Removing a unit does not stop the keepers its lead and members carry. A keeper belongs to its agent, not to the unit, so an active one would go on waking after the unit is gone, outside the organization's budgets, freezes, and chain of command. The Remove unit confirmation therefore lists those keepers and, for the active ones, offers Pause these keepers too, checked by default. Pausing uses the keeper's own Pause action, so it needs Execute on the keeper, the same as on its page. The Publish changes dialog makes the same check against the live revision: an active keeper that the live revision attaches to a position and the working tree no longer does is listed with a warning before you publish.
 
 Undo and Redo sit in the toolbar, with Ctrl+Z and Ctrl+Shift+Z or Ctrl+Y (Cmd on a Mac). Undo sends the opposite change through the same routes rather than restoring a saved copy: a removed member is added again with its title, a moved unit goes back under its old parent, and a removed unit is rebuilt with its lead, members, peer lines, budgets, and keepers. If someone else changed the unit in the meantime, the opposite change is checked like any other edit and may be refused.
 

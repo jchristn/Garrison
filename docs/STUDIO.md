@@ -72,7 +72,7 @@ A run can never decide a draft approval: 403, whatever its permissions.
 
 `GET .../graph` draws a draft's apps and organizations: a node per app and per agent (agents the draft holds, plus members its apps refer to), each app's call edges, the apps each agent belongs to or is the entry of, the capabilities each drafted agent names, and canvas positions. Each edge carries its fan-out flag and the delegation depth it needs: one plus the longest chain of calls below the called member.
 
-For each `Organization` item the graph adds an `Organization` node and an `OrgUnit` node per unit, keyed `OrgUnit/{organization}/{unit}`, with its `organization`, `parentUnit` (none for the root), and `lead`. Agents list the units they lead or work in under `unitOf`, as `organization/unit`. A peer line is an edge with `kind` `Peer`, its `organization`, and unit names in `from` and `to`; app call edges have `kind` `Call`. Reporting lines follow from `parentUnit`, so a canvas can draw units nested inside their parents.
+For each `Organization` item the graph adds an `Organization` node and an `OrgUnit` node per unit, keyed `OrgUnit/{organization}/{unit}`, with its `organization`, `parentUnit` (none for the root), and `lead`. Agents list the units they lead or work in under `unitOf`, as `organization/unit`. A peer line is an edge with `kind` `Peer`, its `organization`, and unit names in `from` and `to`; app call edges have `kind` `Call`. Reporting lines follow from `parentUnit`, so a canvas can draw each unit below its parent.
 
 `POST .../graph-operations` changes the graph with one operation at a time:
 
@@ -140,9 +140,9 @@ Saved edits appear in Diff and apply like any other item change. Mistakes show w
 
 ### Organizations on the canvas
 
-When a draft holds an `Organization` item, the Graph tab switches between apps and organizations. An organization is drawn as nested unit boxes, the same way the Design tab of a published organization draws it ([ORGANIZATIONS.md](ORGANIZATIONS.md#designing-in-the-dashboard)). Both are one canvas component fed by a different source. In the studio, the source turns each change into one of the unit operations listed under [The graph](#the-graph): `AddUnit`, `RemoveUnit`, `AddUnitMember`, `RemoveUnitMember`, `ConnectUnits`, and `DisconnectUnits`. Each one rewrites the draft's `Organization` item, queued and versioned like every other canvas change.
+When a draft holds an `Organization` item, the Graph tab switches between apps and organizations. An organization is drawn as a top-down tree of unit boxes, each joined to the unit it reports to by a solid line, with dotted peer lines between units, the same way the Design tab of a published organization draws it ([ORGANIZATIONS.md](ORGANIZATIONS.md#designing-in-the-dashboard)). Both are one canvas component fed by a different source. In the studio, the source turns each change into one of the unit operations listed under [The graph](#the-graph): `AddUnit`, `RemoveUnit`, `AddUnitMember`, `RemoveUnitMember`, `ConnectUnits`, and `DisconnectUnits`. Each one rewrites the draft's `Organization` item, queued and versioned like every other canvas change.
 
-![An organization on the canvas: units nested under the root, peer lines between them, the people palette, and the selected unit's panel. This one is the Design tab of a published organization, shown in the dark theme](images/organization-design-dark.png)
+![An organization on the canvas: units below the root joined by reporting lines, dotted peer lines between them, the people palette, and the selected unit's panel. This one is the Design tab of a published organization, shown in the dark theme](images/organization-design-dark.png)
 
 A draft's organization looks the same, minus what a draft cannot change, which the next paragraph lists. [ORGANIZATIONS.md](ORGANIZATIONS.md#designing-in-the-dashboard) has the light theme and the Chart tab's read-only canvas.
 
