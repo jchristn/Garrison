@@ -9,7 +9,9 @@
 #    3. still-down  the second 503 raises a non-blocking escalation to the on-call role and completes Escalated
 #    4. answered    the script answers "wait"; the answer wakes the keeper, which records it in memory
 #  Each step applies a scenario file (the gerbil deployment with that tick's scripted tool calls) and wakes the keeper.
-#  The server needs agent memory on (GARRISON_AGENT_MEMORY_ENABLE=true) for the memory checks; without it they warn.
+#  With agent memory on (GARRISON_AGENT_MEMORY_ENABLE=true) the ticks write to memory and the script checks each entry.
+#  With memory off it says so, skips the memory checks, and plays scenarios/answered-no-memory.yaml, whose tick says it
+#  could not remember the instruction instead of claiming it did.
 #
 #  With --variant claude-code it applies the Claude Code deployment instead, wakes the keeper once, and reports how the
 #  tick ended. That needs a secret named claude-credential and a worker with Claude Code.
@@ -135,6 +137,7 @@ memory_has() {
 check_memory() {
   # check_memory KEY TICK LABEL
   local writer
+  if [ "${MEMORY}" != "true" ]; then info "skipped: $3 (agent memory is off on this server)"; return 0; fi
   writer="$(memory_has "$1")"
   if [ -n "${writer}" ] && [ "${writer}" = "$(printf '%s' "$2" | jq -r .runId)" ]; then
     pass "$3"
@@ -179,6 +182,18 @@ fi
 
 NODES="$(curl -s -m 10 "${URL}/v1.0/api/nodes" -H "Authorization: Bearer ${TOKEN}" | jq -r '[.objects[]? | select(.status == "Ready")] | length' 2>/dev/null)"
 if [ "${NODES:-0}" -ge 1 ] 2>/dev/null; then pass "workers ready (${NODES})"; else fail "workers ready" "no worker reports Ready; ticks would stay queued"; exit 1; fi
+
+# Agent memory decides which answered scenario is honest: with memory off the tick cannot remember the instruction.
+MEMORY="$(curl -s -m 10 "${URL}/v1.0/api/server-info" -H "Authorization: Bearer ${TOKEN}" | jq -r '.agentMemoryEnabled // empty' 2>/dev/null)"
+if [ "${MEMORY}" = "true" ]; then
+  pass "agent memory is on"
+  ANSWERED="answered"
+else
+  MEMORY="false"
+  info "agent memory is off on this server: the ticks cannot remember anything, so the memory checks are skipped and the"
+  info "answered tick says it could not remember the instruction. Turn it on with GARRISON_AGENT_MEMORY_ENABLE=true."
+  ANSWERED="answered-no-memory"
+fi
 
 # --- Apply ----------------------------------------------------------------------
 if [ "${VARIANT}" = "fake" ]; then
@@ -231,15 +246,22 @@ else
     if [ -n "${ESCALATION}" ]; then
       pass "a non-blocking escalation to the on-call role"
       info "$(printf '%s' "${ESCALATION}" | jq -r '"\(.id) \(.mode) \(.severity) to \(.targetKind) \(.targetName // .targetId): \(.question)"')"
-      result="$(apply scenarios/answered.yaml)"
-      applied_ok "${result}" "apply scenario answered"
+      result="$(apply "scenarios/${ANSWERED}.yaml")"
+      applied_ok "${result}" "apply scenario ${ANSWERED}"
       known="$(tick_ids)"
       answered="$(api POST "/escalations/$(printf '%s' "${ESCALATION}" | jq -r .id)/answer" '{"choice":"wait","text":"The provider is on it. Keep watching."}')"
       if [ "$(printf '%s' "${answered}" | jq -r .status)" = "Answered" ]; then pass "answer the escalation: wait"; else fail "answer the escalation" "$(printf '%s' "${answered}" | head -c 300)"; fi
       if tick="$(wait_tick "${known}")"; then
         if [ "$(printf '%s' "${tick}" | jq -r .wakeSource)" = "EscalationAnswer" ] && [ "$(printf '%s' "${tick}" | jq -r .outcome)" = "Acted" ]; then
-          pass "the answer wakes the keeper, which records it"; info "tick $(printf '%s' "${tick}" | jq -r '"\(.id): \(.summary)"')"
-          check_memory on-call-instruction "${tick}" "the instruction is in memory"
+          pass "the answer wakes the keeper"; info "tick $(printf '%s' "${tick}" | jq -r '"\(.id): \(.summary)"')"
+          summary="$(printf '%s' "${tick}" | jq -r '.summary // empty')"
+          if [ "${MEMORY}" = "true" ]; then
+            check_memory on-call-instruction "${tick}" "the instruction is in memory"
+          elif printf '%s' "${summary}" | grep -q "could not be remembered"; then
+            pass "with memory off the tick says it could not remember the instruction"
+          else
+            fail "with memory off the tick says it could not remember the instruction" "summary: ${summary}"
+          fi
         else
           fail "the answer wakes the keeper" "$(printf '%s' "${tick}" | jq -c '{wakeSource, outcome, summary}')"
         fi

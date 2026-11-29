@@ -1,6 +1,8 @@
 # Fake gerbil, scenario 4 of 4: the on-call person answers "wait".
 # The answer wakes the keeper (wake source EscalationAnswer). The tick records the instruction in memory and keeps
-# watching; it completes Acted, which leaves the interval where it is.
+# watching; it completes Acted, which leaves the interval where it is. This needs agent memory on
+# (GARRISON_AGENT_MEMORY_ENABLE=true); on a server with memory off, apply scenarios/answered-no-memory.yaml instead, whose
+# tick says it could not remember the instruction.
 apiVersion: garrison/v1
 kind: Deployment
 metadata:

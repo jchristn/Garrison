@@ -28,7 +28,7 @@ The keeper remembers three things, each tagged `recall` so it arrives with the n
 
 ## Run it on the fake harness
 
-You need a running server and worker; the worker needs the fake harness (`garrison-fake-harness`), which the worker image has. Turn agent memory on in the server (`GARRISON_AGENT_MEMORY_ENABLE=true`, or `compose.agent-memory.yaml` in Docker Compose) so the memory steps work.
+You need a running server and worker; the worker needs the fake harness (`garrison-fake-harness`), which the worker image has. Turn agent memory on in the server (`GARRISON_AGENT_MEMORY_ENABLE=true`, or `compose.agent-memory.yaml` in Docker Compose) for the memory part of the walkthrough: remembering what each tick saw and the on-call instruction. Agent memory is off by default. With it off the keeper still checks, escalates, and acts on the answer, but it cannot remember anything: the memory writes are refused, the script says memory is off and skips its memory checks, and the answered tick comes from `scenarios/answered-no-memory.yaml`, which says it could not remember the instruction.
 
 The script plays the whole walkthrough and checks every step:
 
@@ -61,7 +61,7 @@ What happens, step by step:
      -H "Content-Type: application/json" -d '{"choice":"wait","text":"The provider is on it. Keep watching."}'
    ```
 
-   The answer wakes the keeper with wake source `EscalationAnswer`. Its input carries the answer, framed as data. The tick writes `on-call-instruction` to memory and completes `Acted`.
+   The answer wakes the keeper with wake source `EscalationAnswer`. Its input carries the answer, framed as data. The tick writes `on-call-instruction` to memory and completes `Acted`. With agent memory off, apply `scenarios/answered-no-memory.yaml` instead: that tick completes `Acted` and says it could not remember the instruction, since nothing can be written.
 
 Open Autonomy > Keepers and select `gerbil-keeper` to see the interval chart, the four ticks with their runs, and the revision. Autonomy > Memory shows the three entries and which tick wrote each one.
 
