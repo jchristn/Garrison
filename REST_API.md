@@ -4412,7 +4412,7 @@ Eval sets (AA9) are versioned lists of cases, each with an input, optional expec
 | `POST /shadow-trials/{trialId}/stop` | Update on `ShadowTrial` | `ShadowTrial`, 200 |
 | `GET /canary-releases` | Read on `CanaryRelease` | `EnumerationResult<CanaryRelease>`, newest first, 200. Query: `agent`, `status`, `maxResults`, `skip` |
 | `POST /canary-releases` | Create on `CanaryRelease`, and Update on both deployments | `CanaryRelease`, 201 |
-| `GET /canary-releases/{releaseId}` | Read on `CanaryRelease` | `CanaryRelease`, 200 |
+| `GET /canary-releases/{releaseId}` | Read on `CanaryRelease` | `CanaryRelease` with `progress` while it runs, 200 |
 | `POST /canary-releases/{releaseId}/abort` | Update on `CanaryRelease` | `CanaryRelease`, 200 |
 
 Paths are relative to `/v1.0/api/tenants/{tenantId}`; another tenant's records answer 404. `{setId}` takes a version identifier (`evs_`) or a set name, which means its newest version. Run tokens of executives (deployments with `managementAccess: OrgSubtree`) may read sets, create sets (recorded with origin `Evaluator`), start eval runs of their own studio drafts, and read the eval runs their agent started; they see hidden cases and their results redacted. Every other route answers a run token 403, and shadow trial and canary routes refuse run tokens with 403 `PeopleOnly`. The case and judge runs of hidden cases answer 404 to every run token but their own on `GET .../runs/{id}` and its sub-routes, and are left out of run lists. Every `Eval` run (case runs, recent-input replays, and judges) is restricted like a shadow run: its MCP effects are refused with `EvalRunRefused` and its approvals are denied (AA-074).
@@ -7716,7 +7716,9 @@ The board of an organization (AA10.2), computed on every request.
 | `openEscalations` | `int` | `Open` escalations raised by the unit's lead and members. |
 | `frozen` | `bool` | An active freeze covers the unit, an ancestor unit, or the organization. |
 | `overBudget` | `bool` | A spend row of the unit has `amountUsd` and `spentUsd` at or above it. |
-| `needsAttention` | `bool` | Read only: `openEscalations` is above 0 or `overBudget` is true. A unit with a `Healthy` report can still need attention. |
+| `failedRuns` | `int` | Runs of the unit's lead and members that failed or timed out in the last hour (ended in the window, or created in it when they have no end time). Eval, shadow, and playground runs are not counted. |
+| `lastFailedRunId`, `lastFailedRunUtc` | `string?`, `DateTime?` | The newest of those runs and when it ended; null when `failedRuns` is 0. |
+| `needsAttention` | `bool` | Read only: `openEscalations` or `failedRuns` is above 0, or `overBudget` is true. A unit with a `Healthy` report can still need attention. |
 
 #### `BoardDirectionRequest`
 
@@ -8649,10 +8651,11 @@ Server information for the dashboard.
 | `expectedReplicas` | `int` | Configured control-plane replicas. |
 | `telemetryEnabled` | `bool` | Whether telemetry is active. |
 | `requestHistoryEnabled` | `bool` | Whether request history capture is enabled. |
+| `agentMemoryEnabled` | `bool` | Whether agent memory is turned on (`AgentMemory.Enabled`). While it is off the memory tools refuse every write. |
 | `routeCount` | `int` | Registered routes and tools in the operation scope map. |
 | `repositoryUrl` | `string` | Repository URL. |
 | `startedUtc` | `DateTime` | Process start (UTC). |
-| `features` | `List<string>` | Enabled feature flags. |
+| `features` | `List<string>` | Enabled feature flags: `mcp`, `a2a`, `request-history`, `telemetry`, and `agent-memory`. |
 | `observability` | `ObservabilityInfo` | Observability URLs and Grafana UIDs; always present, with `null` fields when not configured. |
 
 #### `SettingsSaveResponse`
@@ -9828,8 +9831,27 @@ One version of an eval set (AA9). See [docs/EVALS.md](docs/EVALS.md#eval-sets).
 | `minEvalScore`, `evalSetId` | `double?`, `string?` | Optional eval gate; both or neither. |
 | `status` | `CanaryStatusEnum` | Default `Running`. |
 | `rollbackReason` | `string?` | Why it rolled back or was aborted. |
+| `progress` | `CanaryStepProgress?` | How far the current step has got. Set on a running release read alone (`GET .../canary-releases/{releaseId}`); null in lists, on create, and once the release stops running. Never stored. |
 | `createdByType`, `createdById`, `createdByName` | `PrincipalTypeEnum`, `string?`, `string?` | Who started it. |
 | `createdUtc`, `completedUtc`, `lastUpdateUtc` | `DateTime`, `DateTime?`, `DateTime` | UTC timestamps. |
+
+#### `CanaryStepProgress`
+
+Worked out each time one running release is read. Reading it never starts an eval run or moves the release; the leader's maintenance pass does that.
+
+| Field | Type | Description |
+|---|---|---|
+| `stepNumber` | `int` | The current step, from 1. |
+| `stepStartedUtc`, `evaluatedUtc` | `DateTime` | When the step started and when the progress was worked out. |
+| `finishedRuns`, `failedRuns` | `long` | The candidate's runs created since the step started that succeeded, failed, or timed out, and of those the failed and timed-out ones. Shadow, eval, cancelled, and rejected runs are not counted. |
+| `minimumRuns`, `minimumMinutes` | `int` | The step's minimums. |
+| `elapsedMinutes` | `double` | Minutes since the step started, rounded down to two decimals. |
+| `errorRatePercent` | `double?` | `failedRuns` as a percent of `finishedRuns`, or null before any run finished. |
+| `maxErrorRatePercent` | `double` | The release's limit. |
+| `evalGated` | `bool` | The release has an eval gate. |
+| `evalRunId`, `evalRunStatus`, `evalScore` | `string?`, `EvalRunStatusEnum?`, `double?` | The eval run that decides the step's gate (the newest completed one, else the oldest pending or running one, else the newest that ended without a score) and its score once completed. Null without a gate or before the step's eval run starts. |
+| `waitingFor` | `CanaryWaitEnum` | `Runs`, `Minutes`, `EvalRun`, or `NextSweep` (nothing holds the step; the next pass advances it, promotes the candidate, or rolls the release back). |
+| `summary` | `string` | The step's state in one sentence. |
 
 #### Evaluation enums
 
@@ -9843,6 +9865,7 @@ One version of an eval set (AA9). See [docs/EVALS.md](docs/EVALS.md#eval-sets).
 | `EvalRunStatusEnum` | `Pending`, `Running`, `Completed`, `Failed`, `Cancelled` |
 | `ShadowTrialStatusEnum` | `Running`, `Completed`, `Stopped`, `Failed` |
 | `CanaryStatusEnum` | `Running`, `Promoted`, `RolledBack`, `Aborted` |
+| `CanaryWaitEnum` | `Runs`, `Minutes`, `EvalRun`, `NextSweep` |
 
 #### `StudioGraph`
 

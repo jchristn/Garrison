@@ -82,7 +82,7 @@ Over MCP, an `Agent` scope also needs Execute on that agent, as in 0.2. The REST
 | `GET /v1.0/api/tenants/{tenantId}/memory/entries/{id}/content` | The entry's text with its metadata |
 | `DELETE /v1.0/api/tenants/{tenantId}/memory/entries/{id}` | Deletes the entry and its text; `expectedVersion` makes it conditional |
 
-See [REST_API.md](../REST_API.md#memory) for the models. The dashboard shows the same under Autonomy > Memory.
+See [REST_API.md](../REST_API.md#memory) for the models. The dashboard shows the same under Autonomy > Memory. `GET /server-info` says whether memory is on (`agentMemoryEnabled`, and the `agent-memory` feature flag); while it is off the Memory page says so and how to turn it on, instead of showing an empty list, because a keeper that says it recorded something has written nothing.
 
 ## Recall into keeper ticks
 

@@ -228,6 +228,13 @@ namespace Garrison.Core.Models
         public string? CreatedByName { get; set; } = null;
 
         /// <summary>
+        /// How far the current step has got (UXP2-205): runs, minutes, error rate, and the eval gate. Set on a running
+        /// release when one release is read (GET .../canary-releases/{id} and garrison_get_canary_release); null in lists,
+        /// on a release that is no longer running, and on create. Never stored.
+        /// </summary>
+        public CanaryStepProgress? Progress { get; set; } = null;
+
+        /// <summary>
         /// Creation time (UTC).
         /// </summary>
         public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;

@@ -57,7 +57,10 @@ Each `unitHealth` row reads the unit's newest report and a few facts about it:
 | `openEscalations` | Open escalations raised in the unit |
 | `frozen` | True when an active freeze covers the unit or the whole organization |
 | `overBudget` | True when any of the unit's budgets has been spent in its current window |
-| `needsAttention` | True when the unit has open escalations or a spent budget, whatever its report says. The dashboard marks such a unit "Needs a person" |
+| `failedRuns`, `lastFailedRunId`, `lastFailedRunUtc` | Runs of the unit's lead and members that failed or timed out in the last hour, and the newest of them. Eval, shadow, and playground runs are not counted |
+| `needsAttention` | True when the unit has open escalations, a run that failed or timed out in the last hour, or a spent budget, whatever its report says. The dashboard marks such a unit "Needs a person" |
+
+A run that times out is something the board should see even when nobody files a report about it, so Needs attention on the dashboard lists every unit with a failed run in the last hour, links to the newest one, and offers Freeze unit beside it.
 
 `Unknown` is the honest answer for a unit whose agents have not reported yet. It does not mean anything is wrong.
 

@@ -48,9 +48,9 @@ namespace Test.Shared.Suites
                 List<TestCaseDescriptor> cases = new List<TestCaseDescriptor>();
                 cases.Add(new TestCaseDescriptor(id, "rollback", "A failing candidate rolls back at step one before its minimum time, the weights return to where they started, and a signed CanaryRolledBack notification arrives (" + provider + ")", ct => RollbackAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "promote", "A healthy candidate advances step by step to 100 percent and is promoted; shadow and eval runs do not count (" + provider + ")", ct => PromoteAsync(provider, ct)));
-                cases.Add(new TestCaseDescriptor(id, "eval-gate", "A gated step whose minimums are met starts one eval run as the release creator, waits for it, cancels duplicates, advances on a passing score, needs a new run per step, and rolls back when the run cannot start or fails; clamps are echoed (" + provider + ")", ct => EvalGateAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "eval-gate", "A gated step whose minimums are met starts one eval run as the release creator, waits for it, cancels duplicates, reports its progress (UXP2-205), advances on a passing score, needs a new run per step, and rolls back when the run cannot start or fails; clamps are echoed (" + provider + ")", ct => EvalGateAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "eval-gate-runner", "Nobody runs the eval: the sweep starts it, the runner scores the candidate on the fake harness, and the release is promoted (" + provider + ")", ct => EvalGateRunnerAsync(provider, ct)));
-                cases.Add(new TestCaseDescriptor(id, "routes", "POST /canary-releases validation and 409, GET list and one, POST abort restores weights and conflicts the second time, cross-tenant 404, Viewer reads only, MCP tools (" + provider + ")", ct => RoutesAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "routes", "POST /canary-releases validation and 409, GET list and one (UXP2-205: one running release carries its step progress), POST abort restores weights and conflicts the second time, cross-tenant 404, Viewer reads only, MCP tools (" + provider + ")", ct => RoutesAsync(provider, ct)));
                 suites.Add(new TestSuiteDescriptor(id, "Canary releases (" + provider + ")", cases));
             }
             return suites;
@@ -215,6 +215,9 @@ namespace Test.Shared.Suites
                 EvalRun gate = runs[0];
                 Assert.True(gate.Status == EvalRunStatusEnum.Pending && gate.TargetType == EvalRunTargetEnum.Deployment && gate.DeploymentId == candidate.Id && gate.Threshold == 0.8 && gate.TotalCases == 1, "Against the candidate with minEvalScore as the threshold: " + Serializer.Serialize(gate));
                 Assert.True(gate.StartedByName == "canary:" + started.Id && gate.StartedById == started.CreatedById && gate.StartedByType == started.CreatedByType, "Started as the release's creator, named for the release: " + Serializer.Serialize(gate));
+                CanaryStepProgress waiting = Assert.NotNull((await canaries.ReadWithProgressAsync(host.TenantId, started.Id, token).ConfigureAwait(false)).Progress, "Progress of a gated step");
+                Assert.True(waiting.EvalGated && waiting.WaitingFor == CanaryWaitEnum.EvalRun && waiting.EvalRunId == gate.Id && waiting.EvalRunStatus == EvalRunStatusEnum.Pending && waiting.EvalScore == null && waiting.ErrorRatePercent == null, "UXP2-205: the step waits on its pending eval run, not the replay: " + Serializer.Serialize(waiting));
+                Assert.Equal(1, (await GateRunsAsync(host, set, candidate, token).ConfigureAwait(false)).Count, "Reading the progress starts no eval run");
 
                 // Later sweeps wait for it instead of starting another.
                 CanaryStepDecision second = await canaries.EvaluateAsync(await canaries.ReadAsync(host.TenantId, started.Id, token).ConfigureAwait(false), token).ConfigureAwait(false);
@@ -230,6 +233,8 @@ namespace Test.Shared.Suites
 
                 // A passing score advances the step; the next step needs an eval run of its own.
                 await FinishEvalRunAsync(host, gate, EvalRunStatusEnum.Completed, 0.9, token).ConfigureAwait(false);
+                CanaryStepProgress passed = Assert.NotNull((await canaries.ReadWithProgressAsync(host.TenantId, started.Id, token).ConfigureAwait(false)).Progress, "Progress after the eval run passed");
+                Assert.True(passed.WaitingFor == CanaryWaitEnum.NextSweep && passed.EvalRunId == gate.Id && passed.EvalScore == 0.9 && passed.EvalRunStatus == EvalRunStatusEnum.Completed && passed.Summary.StartsWith("On the next maintenance pass", StringComparison.Ordinal), "A passing score leaves the step to the next pass: " + Serializer.Serialize(passed));
                 CanaryStepDecision advanced = await canaries.EvaluateAsync(await canaries.ReadAsync(host.TenantId, started.Id, token).ConfigureAwait(false), token).ConfigureAwait(false);
                 Assert.Equal(CanaryDecisionEnum.Advance, advanced.Decision, "A passing eval run advances: " + advanced.Reason);
                 await WeightsAsync(host, candidate, baseline, 1000, 0, "Step two is 100 percent", token).ConfigureAwait(false);
@@ -241,6 +246,8 @@ namespace Test.Shared.Suites
 
                 // A failed eval run cannot pass the gate: the release rolls back.
                 await FinishEvalRunAsync(host, next, EvalRunStatusEnum.Failed, null, token).ConfigureAwait(false);
+                CanaryStepProgress doomed = Assert.NotNull((await canaries.ReadWithProgressAsync(host.TenantId, started.Id, token).ConfigureAwait(false)).Progress, "Progress after the eval run failed");
+                Assert.True(doomed.StepNumber == 2 && doomed.WaitingFor == CanaryWaitEnum.NextSweep && doomed.EvalRunId == next.Id && doomed.EvalRunStatus == EvalRunStatusEnum.Failed && doomed.Summary.Contains("rolls back", StringComparison.Ordinal), "A failed eval run: the next pass rolls back: " + Serializer.Serialize(doomed));
                 CanaryStepDecision failed = await canaries.EvaluateAsync(await canaries.ReadAsync(host.TenantId, started.Id, token).ConfigureAwait(false), token).ConfigureAwait(false);
                 Assert.True(failed.Decision == CanaryDecisionEnum.RollBack && failed.Reason.Contains(next.Id, StringComparison.Ordinal) && failed.Reason.Contains("Failed", StringComparison.Ordinal), "A failed eval run rolls back: " + failed.Reason);
                 await WeightsAsync(host, candidate, baseline, 100, 100, "Weights restored", token).ConfigureAwait(false);
@@ -341,10 +348,23 @@ namespace Test.Shared.Suites
                 EnumerationResult<CanaryRelease> byAgent = await HttpTestHelpers.SendAsync<EnumerationResult<CanaryRelease>>(host.AdminClient, HttpMethod.Get, T(host) + "/canary-releases?agent=" + agent.Id + "&status=Running", null, 200, token).ConfigureAwait(false);
                 Assert.True(byAgent.TotalRecords == 1 && byAgent.Objects[0].Id == started.Id && byAgent.Objects[0].Steps.Count == 2, "Filter by agent and status, with steps");
                 Assert.Equal(started.Id, (await HttpTestHelpers.SendAsync<CanaryRelease>(host.AdminClient, HttpMethod.Get, T(host) + "/canary-releases/" + started.Id, null, 200, token).ConfigureAwait(false)).Id, "Read one");
+                Assert.True(byAgent.Objects[0].Progress == null, "Lists carry no progress");
+
+                // UXP2-205: reading one running release says how far its step has got, without acting on it.
+                await RunsAsync(host, agent, candidate, RunStatusEnum.Succeeded, 3, RunKindEnum.Invoke, token).ConfigureAwait(false);
+                await RunsAsync(host, agent, candidate, RunStatusEnum.TimedOut, 1, RunKindEnum.Invoke, token).ConfigureAwait(false);
+                await RunsAsync(host, agent, candidate, RunStatusEnum.Failed, 2, RunKindEnum.Shadow, token).ConfigureAwait(false);
+                CanaryRelease withProgress = await HttpTestHelpers.SendAsync<CanaryRelease>(host.AdminClient, HttpMethod.Get, T(host) + "/canary-releases/" + started.Id, null, 200, token).ConfigureAwait(false);
+                CanaryStepProgress progress = Assert.NotNull(withProgress.Progress, "A running release read alone carries its progress");
+                Assert.True(progress.StepNumber == 1 && progress.FinishedRuns == 4 && progress.FailedRuns == 1 && progress.MinimumRuns == 10 && progress.MinimumMinutes == 10 && progress.ErrorRatePercent == 25 && progress.MaxErrorRatePercent == 5 && !progress.EvalGated && progress.EvalRunId == null && progress.WaitingFor == CanaryWaitEnum.Runs && progress.ElapsedMinutes >= 0 && progress.ElapsedMinutes < 10 && progress.Summary.Contains("(4 so far)", StringComparison.Ordinal), "Four finished candidate runs of ten, one timed out, shadow runs left out: " + Serializer.Serialize(progress));
+                TestResponse rawProgress = await HttpTestHelpers.SendAsync(host.AdminClient, HttpMethod.Get, T(host) + "/canary-releases/" + started.Id, null, token).ConfigureAwait(false);
+                Assert.True(rawProgress.Body.Contains("\"waitingFor\":\"Runs\"", StringComparison.Ordinal) && rawProgress.Body.Contains("\"finishedRuns\":4", StringComparison.Ordinal), "The route sends progress with the enum as a string: " + rawProgress.Body);
+                Assert.True((await host.Server.Context.Get<CanaryService>().ReadAsync(host.TenantId, started.Id, token).ConfigureAwait(false)).CurrentStepIndex == 0, "Reading the progress does not move the release");
 
                 CanaryRelease aborted = await HttpTestHelpers.SendAsync<CanaryRelease>(host.AdminClient, HttpMethod.Post, T(host) + "/canary-releases/" + started.Id + "/abort", new CanaryAbortRequest { Reason = "Pausing the release." }, 200, token).ConfigureAwait(false);
                 Assert.True(aborted.Status == CanaryStatusEnum.Aborted && aborted.RollbackReason == "Pausing the release.", "Aborted with the reason");
                 await WeightsAsync(host, candidate, baseline, 50, 100, "Abort restores the weights", token).ConfigureAwait(false);
+                Assert.True((await HttpTestHelpers.SendAsync<CanaryRelease>(host.AdminClient, HttpMethod.Get, T(host) + "/canary-releases/" + started.Id, null, 200, token).ConfigureAwait(false)).Progress == null, "A release that is no longer running has no progress");
                 TestResponse again = await HttpTestHelpers.SendAsync(host.AdminClient, HttpMethod.Post, T(host) + "/canary-releases/" + started.Id + "/abort", null, token).ConfigureAwait(false);
                 Assert.True(again.StatusCode == 409 && again.Body.Contains("CanaryNotRunning", StringComparison.Ordinal), "Aborting twice is a conflict: " + again.Body);
 

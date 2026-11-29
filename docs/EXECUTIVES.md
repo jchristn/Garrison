@@ -123,7 +123,7 @@ A change rule is a standing yes from a person. It names an organization, a unit,
 | `gateThreshold` | Score from 0 to 1 the gate's eval run must reach. Default 1 when `gateEvalSet` is set; values outside the range are clamped. Only allowed with `gateEvalSet` |
 | `createdByType`, `createdById`, `createdByName`, `updatedByName` | Who wrote and last changed it. Set by the server |
 
-`organizationName` and `unitName` are filled in on read.
+`organizationName` and `unitName` are filled in on read. In the dashboard, the rule form (Autonomy > Change rules, or a unit's Rules tab on the Design tab) has Eval gate and Gate score fields for these two; the gate picker lists the tenant's eval sets and marks the ones no person approved yet.
 
 Limit names depend on the class:
 

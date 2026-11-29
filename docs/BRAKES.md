@@ -199,6 +199,7 @@ Every freeze, lift, and kill switch change is written to the audit log as `Freez
 | Notifications | `FreezeApplied` (including the kill switch turning on), `MandateCapReached`, and `OrgBudgetFrozen`. See [NOTIFICATIONS.md](NOTIFICATIONS.md) |
 | Metrics | `garrison.freezes` by target kind and action (`applied`, `lifted`, `refused`, `skipped`, `cancelled`), `garrison.spend.cap.hits` by scope (`mandate_tick`, `mandate_day`, `org_unit_day`, `org_unit_month`), the `garrison.org.budgets.exhausted` gauge by period, `garrison.brakes.cascade_cancels` by organization, and `garrison.brakes.auto_freezes`. See [TELEMETRY.md](TELEMETRY.md) |
 | SDKs | A Freezes client in C#, Python, JavaScript/TypeScript, and Go |
+| Dashboard | Autonomy > Freezes lists every freeze, and its Freeze something dialog freezes an agent, deployment, keeper, app, unit (`OrgUnit`), or whole organization. Agent, deployment, keeper, and app pages have Freeze in their header; the board has Freeze unit and Freeze organization in its brakes panel and beside a unit with a failed run; a trail step that names a unit has Freeze unit in its drawer |
 
 ## How it works across replicas
 

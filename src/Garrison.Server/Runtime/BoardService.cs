@@ -82,6 +82,39 @@ namespace Garrison.Server.Runtime
         }
 
         /// <summary>
+        /// Minutes back the board looks for a unit's failed and timed out runs (UXP2-115): a unit with one that ended in
+        /// this window needs attention. Minimum 5, maximum 1440 (a day), default 60.
+        /// </summary>
+        public int FailedRunWindowMinutes
+        {
+            get
+            {
+                return _FailedRunWindowMinutes;
+            }
+            set
+            {
+                _FailedRunWindowMinutes = Math.Clamp(value, 5, 1440);
+            }
+        }
+
+        /// <summary>
+        /// Most runs read to find the organization's failed runs: the newest runs of its agents created in the failed run
+        /// window and the day before it (so a long run that ended in the window counts). Minimum 100, maximum 20000,
+        /// default 2000.
+        /// </summary>
+        public int FailedRunScanLimit
+        {
+            get
+            {
+                return _FailedRunScanLimit;
+            }
+            set
+            {
+                _FailedRunScanLimit = Math.Clamp(value, 100, 20000);
+            }
+        }
+
+        /// <summary>
         /// Longest direction, in characters: 4000.
         /// </summary>
         public static int MaxDirectionLength
@@ -122,6 +155,8 @@ namespace Garrison.Server.Runtime
         private int _DefaultLimit = 20;
         private int _UnhealthyReportDays = 7;
         private int _EscalationScanLimit = 1000;
+        private int _FailedRunWindowMinutes = 60;
+        private int _FailedRunScanLimit = 2000;
 
         #endregion
 
@@ -228,6 +263,7 @@ namespace Garrison.Server.Runtime
             bool organizationFrozen = organization.Status == OrganizationStatusEnum.Frozen
                 || active.Any(f => f.TargetKind == FreezeTargetKindEnum.Organization && f.TargetId == organization.Id);
             HashSet<string> frozenUnits = new HashSet<string>(active.Where(f => f.TargetKind == FreezeTargetKindEnum.OrgUnit && unitIds.Contains(f.TargetId)).Select(f => f.TargetId), StringComparer.Ordinal);
+            List<Run> failedRuns = await FailedRunsAsync(tenantId, agentIds, now, token).ConfigureAwait(false);
             foreach (OrgChartUnit unit in board.Chart.Units)
             {
                 BoardUnitHealth health = new BoardUnitHealth();
@@ -250,6 +286,13 @@ namespace Garrison.Server.Runtime
                 }
                 HashSet<string> members = new HashSet<string>(unitAgents, StringComparer.Ordinal);
                 health.OpenEscalations = open.Count(e => !String.IsNullOrEmpty(e.AgentId) && members.Contains(e.AgentId));
+                List<Run> unitFailures = failedRuns.Where(r => !String.IsNullOrEmpty(r.AgentId) && members.Contains(r.AgentId)).ToList();
+                health.FailedRuns = unitFailures.Count;
+                if (unitFailures.Count > 0)
+                {
+                    health.LastFailedRunId = unitFailures[0].Id;
+                    health.LastFailedRunUtc = unitFailures[0].CompletedUtc ?? unitFailures[0].CreatedUtc;
+                }
                 health.Frozen = organizationFrozen || frozenUnits.Contains(unit.Id) || (unitIds.Contains(unit.Id) && tree.Ancestors(unit.Id).Any(a => frozenUnits.Contains(a.Id)));
                 health.OverBudget = board.Spend.Any(s => s.UnitId == unit.Id && s.AmountUsd.HasValue && s.SpentUsd >= s.AmountUsd.Value);
                 board.UnitHealth.Add(health);
@@ -520,6 +563,21 @@ namespace Garrison.Server.Runtime
             return page.Objects
                 .Where(e => !String.IsNullOrEmpty(e.AgentId) && agentIds.Contains(e.AgentId))
                 .OrderByDescending(e => e.CreatedUtc).ThenByDescending(e => e.Id, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        private async Task<List<Run>> FailedRunsAsync(string tenantId, HashSet<string> agentIds, DateTime now, CancellationToken token)
+        {
+            // UXP2-115: a run that failed or timed out in the window needs a person even when nobody reported it. Real
+            // work only (ListForPerformanceAsync leaves out Eval, Shadow, and Playground runs). Runs are read by creation
+            // time, so the read reaches a day before the window to catch a long run that ended inside it. Newest first.
+            if (agentIds.Count == 0) return new List<Run>();
+            DateTime windowStart = now.AddMinutes(-_FailedRunWindowMinutes);
+            List<Run> runs = await _Server.Database.Runs.ListForPerformanceAsync(tenantId, agentIds.ToList(), windowStart.AddDays(-1), now.AddMinutes(1), _FailedRunScanLimit, token).ConfigureAwait(false);
+            return runs
+                .Where(r => r.Status == RunStatusEnum.Failed || r.Status == RunStatusEnum.TimedOut)
+                .Where(r => (r.CompletedUtc ?? r.CreatedUtc) >= windowStart)
+                .OrderByDescending(r => r.CompletedUtc ?? r.CreatedUtc).ThenByDescending(r => r.Id, StringComparer.Ordinal)
                 .ToList();
         }
 

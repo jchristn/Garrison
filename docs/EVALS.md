@@ -288,6 +288,22 @@ Then it decides, in this order:
 
 Every move is a compare-and-set on the release's status and step index, so two replicas, or a sweep and a person's abort, never apply weights twice.
 
+### Step progress
+
+Reading one running release (`GET .../canary-releases/{releaseId}` or `garrison_get_canary_release`) also returns `progress`, so you can tell why a release has not moved and when it will. Garrison works it out on each read with the same counting as the maintenance pass, and reading never starts an eval run or moves the release. Lists leave it out, and a release that is no longer running has none.
+
+| Field | Meaning |
+|---|---|
+| `stepNumber`, `stepStartedUtc` | The current step, from 1, and when it started |
+| `finishedRuns`, `failedRuns`, `minimumRuns` | The candidate's finished runs in the step, the failed and timed-out ones among them, and the step's minimum |
+| `elapsedMinutes`, `minimumMinutes` | Minutes in the step and the step's minimum |
+| `errorRatePercent`, `maxErrorRatePercent` | The failed share of finished runs (null before any finished) and the limit |
+| `evalGated`, `evalRunId`, `evalRunStatus`, `evalScore` | Whether the release has a gate, and the eval run that decides it with its status and score |
+| `waitingFor` | `Runs`, `Minutes`, `EvalRun`, or `NextSweep`: nothing holds the step, and the next pass advances it, promotes the candidate, or rolls the release back |
+| `summary` | The same in one sentence, for example "Waiting for 20 finished runs at step 1 of 3 (10 percent) (6 so far)." |
+
+The dashboard's canary release page shows this as a Step progress panel with each condition marked met or not yet, and refreshes it every 15 seconds while the release runs.
+
 ### Rollback, abort, and notification
 
 A rollback puts both deployments back to the weights they had before the release, sets `status` to `RolledBack` with a `rollbackReason` that says which threshold crossed at which step (for example "The candidate's error rate was 15 percent (3 of 20 runs) at step 1 of 3 (10 percent), above the 5 percent limit."), and queues the `CanaryRolledBack` notification. Its payload's `canary` carries the release, the agent, both deployments, the step and step count, the reason, and `rolledBackUtc` ([NOTIFICATIONS.md](NOTIFICATIONS.md)).
@@ -345,7 +361,7 @@ Every create, edit, approval, start, stop, abort, and weight change is written t
 | `garrison_start_shadow_trial` | People, Create on `ShadowTrial` and Execute on the agent | `sourceDeployment`, `candidateDeployment`; optional `samplePercent`, `name`, `endsUtc`, `comparisonEvalSetId`, `useJudge` |
 | `garrison_stop_shadow_trial` | People, Update on `ShadowTrial` | `trialId`; optional `reason` |
 | `garrison_list_canary_releases` | People, Read on `CanaryRelease` | Optional `agent`, `status`, `skip`, `maxResults` |
-| `garrison_get_canary_release` | People, Read on `CanaryRelease` | `releaseId` |
+| `garrison_get_canary_release` | People, Read on `CanaryRelease` | `releaseId`. A running release comes back with `progress` (see [Step progress](#step-progress)) |
 | `garrison_start_canary` | People, Create on `CanaryRelease` and Update on both deployments | `agent`, `candidateDeployment`, `baselineDeployment`, `steps`; optional `maxErrorRatePercent`, `minEvalScore` with `evalSetId` |
 | `garrison_abort_canary` | People, Update on `CanaryRelease` | `releaseId`; optional `reason` |
 

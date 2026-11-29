@@ -52,7 +52,7 @@ namespace Test.Shared.Suites
                 cases.Add(new TestCaseDescriptor(id, "brief-facts", "AA12.7 a due brief carries the board's facts for its period: unit health with the degraded unit named, spend, published revisions, decided proposals, and open escalations, with agent-written text framed by a random marker (" + provider + ")", ct => BriefFactsAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "messages", "Board messages start and continue a board conversation on the CEO deployment with builtin/board-conversation, and the board lists it (" + provider + ")", ct => MessagesAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "permissions", "BoardMember scoped to one organization governs it and nothing else, a Viewer reads only, the scope map covers routes and tools, run tokens are refused, and another tenant answers 404 (" + provider + ")", ct => PermissionsAsync(provider, ct)));
-                cases.Add(new TestCaseDescriptor(id, "attention", "UT-10 Needs attention lists each author once at its newest unhealthy report with a count of earlier ones, and UT-14 the same direction twice answers 409 RevisionUnchanged without a new revision (" + provider + ")", ct => AttentionAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "attention", "UT-10 Needs attention lists each author once at its newest unhealthy report with a count of earlier ones, UXP2-115 a unit whose run failed or timed out in the last hour needs attention, and UT-14 the same direction twice answers 409 RevisionUnchanged without a new revision (" + provider + ")", ct => AttentionAsync(provider, ct)));
                 suites.Add(new TestSuiteDescriptor(id, "Board (" + provider + ")", cases));
             }
             return suites;
@@ -218,6 +218,42 @@ namespace Test.Shared.Suites
                 Board board = await HttpTestHelpers.SendAsync<Board>(host.AdminClient, HttpMethod.Get, b + "/" + f.Org.Id + "/board", null, 200, token).ConfigureAwait(false);
                 Assert.True(board.UnhealthyReports.Count == 2 && board.UnhealthyReports.Any(r => r.Id == newest.Id) && board.UnhealthyReports.Any(r => r.Id == lead.Id), "One report per author, the newest: " + Serializer.Serialize(board.UnhealthyReports.Select(r => r.Title)));
                 Assert.True(board.UnhealthyEarlierCounts.Count == 1 && board.UnhealthyEarlierCounts.TryGetValue(newest.Id, out int earlier) && earlier == 2, "The worker's two earlier reports are counted: " + Serializer.Serialize(board.UnhealthyEarlierCounts));
+                Assert.True(board.UnitHealth.All(u => u.FailedRuns == 0 && u.LastFailedRunId == null), "No failed runs yet: " + Serializer.Serialize(board.UnitHealth));
+
+                // UXP2-115: a run of the unit that failed or timed out in the last hour makes it need attention; an older
+                // failure, an eval run, and a run of an agent outside the organization do not count.
+                DateTime now = DateTime.UtcNow;
+                Run old = OrganizationSuite.RunOf(host, f.Worker);
+                old.Status = RunStatusEnum.Failed;
+                old.CreatedUtc = now.AddHours(-3);
+                old.CompletedUtc = now.AddHours(-2);
+                await host.Server.Context.Database.Runs.CreateAsync(old, token).ConfigureAwait(false);
+                Run eval = OrganizationSuite.RunOf(host, f.Ceo);
+                eval.Kind = RunKindEnum.Eval;
+                eval.Status = RunStatusEnum.Failed;
+                eval.CompletedUtc = now;
+                await host.Server.Context.Database.Runs.CreateAsync(eval, token).ConfigureAwait(false);
+                Run outside = OrganizationSuite.RunOf(host, f.Stranger);
+                outside.Status = RunStatusEnum.TimedOut;
+                outside.CompletedUtc = now;
+                await host.Server.Context.Database.Runs.CreateAsync(outside, token).ConfigureAwait(false);
+                Run longRun = OrganizationSuite.RunOf(host, f.Worker);
+                longRun.Status = RunStatusEnum.Failed;
+                longRun.CreatedUtc = now.AddHours(-5);
+                longRun.CompletedUtc = now.AddMinutes(-20);
+                await host.Server.Context.Database.Runs.CreateAsync(longRun, token).ConfigureAwait(false);
+                Run timedOut = OrganizationSuite.RunOf(host, f.Lead);
+                timedOut.Status = RunStatusEnum.TimedOut;
+                timedOut.CreatedUtc = now.AddMinutes(-3);
+                timedOut.CompletedUtc = now.AddMinutes(-1);
+                await host.Server.Context.Database.Runs.CreateAsync(timedOut, token).ConfigureAwait(false);
+                Board failing = await HttpTestHelpers.SendAsync<Board>(host.AdminClient, HttpMethod.Get, b + "/" + f.Org.Id + "/board", null, 200, token).ConfigureAwait(false);
+                BoardUnitHealth ops = failing.UnitHealth.Single(u => u.UnitId == f.Ops.Id);
+                BoardUnitHealth root = failing.UnitHealth.Single(u => u.UnitId == f.Root.Id);
+                Assert.True(ops.FailedRuns == 2 && ops.LastFailedRunId == timedOut.Id && ops.LastFailedRunUtc.HasValue && ops.NeedsAttention && ops.OpenEscalations == 0 && !ops.OverBudget, "Ops: the lead's timeout and the worker's long run that ended 20 minutes ago, the newest first: " + Serializer.Serialize(ops));
+                Assert.True(root.FailedRuns == 0 && root.LastFailedRunId == null && !root.NeedsAttention, "Root: the CEO's eval run does not count: " + Serializer.Serialize(root));
+                TestResponse failingRaw = await HttpTestHelpers.SendAsync(host.AdminClient, HttpMethod.Get, b + "/" + f.Org.Id + "/board", null, token).ConfigureAwait(false);
+                Assert.True(failingRaw.Body.Contains("\"failedRuns\":2", StringComparison.Ordinal) && failingRaw.Body.Contains("\"lastFailedRunId\":\"" + timedOut.Id + "\"", StringComparison.Ordinal), "The board route sends failedRuns and lastFailedRunId");
 
                 // UT-14: the same direction twice publishes once.
                 Mandate mandate = (await host.Server.Context.Database.Mandates.ReadByNameAsync(host.TenantId, "att-ceo-mandate", token).ConfigureAwait(false))!;

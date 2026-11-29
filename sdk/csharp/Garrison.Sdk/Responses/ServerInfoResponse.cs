@@ -67,6 +67,12 @@ namespace Garrison.Sdk.Responses
         public bool RequestHistoryEnabled { get; set; } = true;
 
         /// <summary>
+        /// Whether agent memory is turned on (AgentMemory.Enabled). While it is off the memory tools refuse every write.
+        /// Default false.
+        /// </summary>
+        public bool AgentMemoryEnabled { get; set; } = false;
+
+        /// <summary>
         /// Registered routes and tools in the operation scope map.
         /// </summary>
         public int RouteCount { get; set; } = 0;

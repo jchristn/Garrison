@@ -4,11 +4,13 @@ namespace Garrison.Core.Models
     using Garrison.Core.Enums;
 
     /// <summary>
-    /// Health of one unit on the board (AA10.2): its latest report, open escalations, freezes, and budgets. Not
-    /// thread-safe.
+    /// Health of one unit on the board (AA10.2): its latest report, open escalations, recent failed runs, freezes, and
+    /// budgets. Not thread-safe.
     /// </summary>
     public class BoardUnitHealth
     {
+        private int _FailedRuns = 0;
+
         /// <summary>
         /// Unit identifier.
         /// </summary>
@@ -50,15 +52,43 @@ namespace Garrison.Core.Models
         public bool OverBudget { get; set; } = false;
 
         /// <summary>
-        /// True when a person should look at the unit whatever its report says: it has open escalations or a spent
-        /// budget. Read only; derived from <see cref="OpenEscalations"/> and <see cref="OverBudget"/>. A unit with a
-        /// Healthy report can still need attention.
+        /// Runs of the unit's lead and members that failed or timed out within the board's failed run window (one hour by
+        /// default, the server's BoardService.FailedRunWindowMinutes). Eval, shadow, and
+        /// playground runs are not counted. Minimum 0.
+        /// </summary>
+        public int FailedRuns
+        {
+            get
+            {
+                return _FailedRuns;
+            }
+            set
+            {
+                _FailedRuns = Math.Max(0, value);
+            }
+        }
+
+        /// <summary>
+        /// The newest of those failed or timed out runs, or null when <see cref="FailedRuns"/> is 0.
+        /// </summary>
+        public string? LastFailedRunId { get; set; } = null;
+
+        /// <summary>
+        /// When the newest of those runs ended (UTC), or null.
+        /// </summary>
+        public DateTime? LastFailedRunUtc { get; set; } = null;
+
+        /// <summary>
+        /// True when a person should look at the unit whatever its report says: it has open escalations, a run that
+        /// failed or timed out within the failed run window, or a spent budget (UXP2-115). Read only; derived from
+        /// <see cref="OpenEscalations"/>, <see cref="FailedRuns"/>, and <see cref="OverBudget"/>. A unit with a Healthy
+        /// report can still need attention.
         /// </summary>
         public bool NeedsAttention
         {
             get
             {
-                return OpenEscalations > 0 || OverBudget;
+                return OpenEscalations > 0 || FailedRuns > 0 || OverBudget;
             }
         }
     }

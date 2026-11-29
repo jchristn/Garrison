@@ -2070,7 +2070,7 @@ namespace Garrison.Server.Protocols
                     return await canaries.EnumerateAsync(tenantId, arguments.Agent, status, query, token).ConfigureAwait(false);
                 }
                 case "garrison_get_canary_release":
-                    return await ToolCallAsync(() => canaries.ReadAsync(tenantId, arguments.ReleaseId, token)).ConfigureAwait(false);
+                    return await ToolCallAsync(() => canaries.ReadWithProgressAsync(tenantId, arguments.ReleaseId, token)).ConfigureAwait(false);
                 case "garrison_start_canary":
                 {
                     CanaryRelease body = new CanaryRelease
