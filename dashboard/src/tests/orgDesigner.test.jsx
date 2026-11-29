@@ -19,6 +19,7 @@ import OrgKeepersTab from '../components/orgDesigner/OrgKeepersTab';
 import OrgProblemsList from '../components/orgDesigner/OrgProblemsList';
 import CanvasUnitNode from '../components/studio/canvas/CanvasUnitNode';
 import OrgCanvas from '../components/studio/canvas/OrgCanvas';
+import { overlayLines } from '../components/orgDesigner/OrgChartCanvas';
 
 // React Flow measures the DOM, which jsdom cannot do, so the canvas renders its nodes as plain focusable boxes.
 vi.mock('@xyflow/react', async () => {
@@ -598,5 +599,20 @@ describe('organization canvas over the working tree', () => {
     expect(api.state.units.find((u) => u.id === 'oun_3').members).toEqual([{ agentId: 'agt_5', title: null, mandateId: null }]);
     click(c.querySelector('[data-testid="org-problem-show-0"]'));
     expect(c.querySelector('[data-unit-panel="Support"]')).not.toBeNull();
+  });
+});
+
+describe('chart overlay lines (LP3.9)', () => {
+  it('labels the activity counts so a count of one reads correctly in every range', () => {
+    const t = i18n.getFixedT('en');
+    expect(overlayLines(t, 'en', { metrics: { runs: 1, escalationsRaised: 1, costUsd: 0.0001 }, days: 7 })).toEqual(['Last 7 days: runs 1, escalations 1, cost $0.0001']);
+    expect(overlayLines(t, 'en', { metrics: { runs: 6, escalationsRaised: 0, costUsd: 0.0006 }, days: 1 })).toEqual(['Last day: runs 6, escalations 0, cost $0.0006']);
+  });
+
+  it('puts spend against each budget before the activity line', () => {
+    const t = i18n.getFixedT('en');
+    const lines = overlayLines(t, 'en', { spendRows: [{ period: 'Day', amountUsd: 10, spentUsd: 0.0006 }], metrics: { runs: 0, escalationsRaised: 0, costUsd: 0 }, days: 30 });
+    expect(lines[0]).toBe('Day: $0.0006 of $10.00');
+    expect(lines[1]).toMatch(/^Last 30 days: runs 0, escalations 0, cost \$0/);
   });
 });

@@ -174,6 +174,7 @@ The autonomous agents release, tracked in `AUTONOMOUS_AGENTS_PLAN.md` (task IDs 
 
 - Dashboard: empty lists, panels, and tabs (an agent's Inbox, revisions, eval cases, report sections, studio panels, and about 70 others) showed a bare line of muted text; they now share one boxed empty state. Compact tables, the Studio playground transcript, the MCP worker test form, and a usage quota warning had classes with no styles and are styled.
 - A2A: a refusal (`-32007`) carries `data.code` like the other Garrison errors: `AuthorizationDenied`, or `ShadowRunRefused` and `EvalRunRefused` for a shadow or eval run's token, the codes REST sends with its 403. Before, an A2A client had to read the message to tell a shadow refusal from a missing permission.
+- Dashboard: the organization Chart canvas read "1 runs, 1 escalations" on a unit with one run. The activity line now names each count, "Last 7 days: runs 1, escalations 1, cost $0.0001", in English, German, Spanish, French, and Italian (LP3.9).
 - Dashboard: publishing an agent revision that matches the latest one showed the keeper message "the keeper did not wake". The shared `RevisionUnchanged` text no longer names keepers; the keeper and board dialogs keep their own wording.
 
 ### Changed

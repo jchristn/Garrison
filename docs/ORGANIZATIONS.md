@@ -80,6 +80,12 @@ Field errors (a name that is too long, an agent, mandate, or app that does not e
 
 The Design tab on an organization's page is a canvas over the working tree. Units are drawn as boxes nested inside their parents, so the reporting lines are the nesting itself. Each box shows the unit's lead and members, and peer lines run between the boxes. The canvas is the same one the studio uses for draft organizations ([STUDIO.md](STUDIO.md#organizations-on-the-canvas)). Here every change goes through the unit routes above, with the permissions they already need. Nothing on the Design tab is live. The page header's Publish button snapshots the working tree and publishes it exactly as before, and the pending-changes banner still says how far the tree has drifted from the live revision.
 
+![The site reliability example on the Design tab, with the latency unit selected and its People tab open](images/organization-design-light.png)
+
+The same view in the dark theme:
+
+![The site reliability example on the Design tab in the dark theme](images/organization-design-dark.png)
+
 Below 768 pixels the canvas has no room, so the Design tab falls back to the chart cards with their Edit, Add unit below, and Remove buttons. Those buttons write to the same working tree.
 
 You add a unit from the toolbar: its name, its parent, and optionally a lead and the lead's title. Selecting a unit opens its panel, which has four tabs:
@@ -117,6 +123,12 @@ The two example templates go through the manifest apply route, the same as the s
 ### The chart as a canvas
 
 The Chart tab keeps the card tree, and above 768 pixels a Tree and Canvas switch draws the same units on a read-only canvas instead. Each box shows the unit's health from its latest report, its spend against each budget in the current window, and its runs, escalations, and cost over the last day, 7 days, or 30 days. The activity numbers come from the [Performance](#performance) response, so they match that page. Selecting a unit lists a sample of its recent runs, each with a link to the run and to its activity trail.
+
+![The Chart tab's canvas for the site reliability example over the last 7 days, with the reliability unit's recent runs listed beside it](images/organization-chart-canvas-light.png)
+
+![The same chart canvas in the dark theme](images/organization-chart-canvas-dark.png)
+
+The screenshots in this section are of the site reliability example on a live server at 1366 pixels wide, a few minutes after its first keeper round. To get the same data, run `node tests/audit/seed.mjs --out <dir> --steps gerbil,sre` in `dashboard/`, which builds and starts a server, a worker, and the dashboard from your checkout.
 
 ## Revisions, publish, and rollback
 
