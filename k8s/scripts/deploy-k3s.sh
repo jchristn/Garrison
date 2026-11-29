@@ -75,7 +75,7 @@ fi
 "${SCRIPT_DIR}/generate-secrets.sh"
 OVERLAY="$(overlay_name k3s)"
 log "applying overlays/${OVERLAY}"
-kubectl apply -k "${K8S_DIR}/overlays/${OVERLAY}"
+apply_overlay "${OVERLAY}"
 wait_for_rollout
 
 log "sign in to tenant default as admin@garrison with GARRISON_ADMIN_PASSWORD (default: password)"

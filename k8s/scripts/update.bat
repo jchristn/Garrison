@@ -7,6 +7,8 @@ if "%GARRISON_NAMESPACE%"=="" set GARRISON_NAMESPACE=garrison
 set OVERLAY=%1
 if "%OVERLAY%"=="" set OVERLAY=k3s
 if "%OBSERVABILITY%"=="1" if exist "%~dp0..\overlays\%OVERLAY%-observability" set OVERLAY=%OVERLAY%-observability
+rem A finished bootstrap Job cannot be re-applied with a changed pod template; it is idempotent, so it runs again.
+kubectl -n garrison delete job garrison-bootstrap --ignore-not-found >nul 2>&1
 kubectl apply -k "%~dp0..\overlays\%OVERLAY%" || exit /b 1
 kubectl -n %GARRISON_NAMESPACE% rollout restart deployment/garrison-server deployment/garrison-dashboard statefulset/garrison-worker || exit /b 1
 kubectl -n %GARRISON_NAMESPACE% rollout status deployment/garrison-server --timeout=600s

@@ -8,7 +8,7 @@ need kubectl
 OVERLAY="$(overlay_name "${1:-k3s}")"
 [ -d "${K8S_DIR}/overlays/${OVERLAY}" ] || fail "unknown overlay ${OVERLAY}"
 
-kubectl apply -k "${K8S_DIR}/overlays/${OVERLAY}"
+apply_overlay "${OVERLAY}"
 kubectl -n "${GARRISON_NAMESPACE}" rollout restart deployment/garrison-server deployment/garrison-dashboard statefulset/garrison-worker
 kubectl -n "${GARRISON_NAMESPACE}" rollout status deployment/garrison-server --timeout=600s
 kubectl -n "${GARRISON_NAMESPACE}" rollout status statefulset/garrison-worker --timeout=900s

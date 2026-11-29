@@ -55,3 +55,11 @@ print_observability() {
   log "  Grafana user admin, password from GARRISON_GRAFANA_PASSWORD at secret creation (otherwise random, printed once);"
   log "  read it back with: kubectl -n ${GARRISON_NAMESPACE} get secret garrison-grafana -o jsonpath='{.data.admin-password}' | base64 -d"
 }
+
+# Applies an overlay. The bootstrap Job's pod template cannot change once the Job exists, so applying an overlay whose
+# bootstrap script or image changed fails while a finished Job is still kept (ttlSecondsAfterFinished is a day). The
+# Job is idempotent, so it is deleted first and runs again.
+apply_overlay() {
+  kubectl -n "${GARRISON_NAMESPACE}" delete job garrison-bootstrap --ignore-not-found >/dev/null
+  kubectl apply -k "${K8S_DIR}/overlays/$1"
+}
