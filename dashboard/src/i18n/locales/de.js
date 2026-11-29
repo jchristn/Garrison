@@ -10755,3 +10755,76 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
   "emptyBody": "Eine Verbindung legt fest, mit welchem Harness oder Modell-Endpunkt ein Agent läuft, samt Modell, Einstellungen und Geheimnissen. Fügen Sie eine hinzu und wählen Sie sie dann für einen Architekten oder eine Bereitstellung."
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "components": {
+  "orgDesigner": {
+   "readOnlyBanner": "Sie können diesen Entwurf ansehen, aber nicht ändern. {{reason}}",
+   "narrowKept": "Das nicht gespeicherte Budget für {{units}} bleibt erhalten. Verbreitern Sie das Fenster, um es auf der Arbeitsfläche abzuschließen.",
+   "palette": {
+    "readOnlyHint": "Die Agenten des Mandanten, jeweils mit der Einheit, in der sie bereits sind."
+   },
+   "keepers": {
+    "hint": "Ein Wächter ist eine dauerhafte Aufgabe, die ein Agent nach einem Weckplan erledigt. Jede Position trägt jeweils einen Wächter. Ein Agent kann mehrere haben, und Sie wählen, welcher hier angehängt ist.",
+    "wakingNow": "Wird gerade geweckt",
+    "createAnother": "Weiteren Wächter hinzufügen",
+    "createAnotherTitle": "Weiterer Wächter für {{name}}",
+    "others": "Wächter von {{name}}, die Sie anhängen können:",
+    "othersAttached": "Weitere Wächter von {{name}}, hier nicht angehängt:",
+    "noDeployment": "{{name}} hat noch keine Bereitstellung, daher hätte ein Wächter nichts, worauf seine Ticks laufen. Legen Sie mit Neue Bereitstellung eine an. Was Sie hier eingegeben haben, bleibt erhalten.",
+    "newDeployment": "Neue Bereitstellung",
+    "noDeploymentElsewhere": "Legen Sie auf der Seite Bereitstellungen eine Bereitstellung für diesen Agenten an und öffnen Sie dieses Formular dann erneut. Ihre Eingaben bleiben erhalten.",
+    "deploymentTitle": "Neue Bereitstellung für {{name}}",
+    "restored": "Dieses Formular enthält, was Sie beim letzten Mal eingegeben haben.",
+    "startOver": "Neu beginnen"
+   },
+   "removeKeepers": {
+    "warning_one": "Die Personen dieser Einheit tragen {{count}} aktiven Wächter. Er wird nach dem Entfernen der Einheit weiter geweckt, außerhalb der Budgets, Sperren und Befehlskette dieser Organisation.",
+    "warning_other": "Die Personen dieser Einheit tragen {{count}} aktive Wächter. Sie werden nach dem Entfernen der Einheit weiter geweckt, außerhalb der Budgets, Sperren und Befehlskette dieser Organisation.",
+    "inactive_one": "Die Personen dieser Einheit tragen {{count}} Wächter. Er ist nicht aktiv und wird daher nicht geweckt.",
+    "inactive_other": "Die Personen dieser Einheit tragen {{count}} Wächter. Keiner ist aktiv, daher wird keiner geweckt.",
+    "pause_one": "Den aktiven Wächter ebenfalls pausieren",
+    "pause_other": "Die {{count}} aktiven Wächter ebenfalls pausieren",
+    "cannotPause": "Pausieren ist hier nicht möglich. Pausieren Sie den Wächter auf seiner Seite.",
+    "paused_one": "{{names}}, der Wächter in {{unit}}, wurde pausiert.",
+    "paused_other": "{{count}} Wächter in {{unit}} wurden pausiert: {{names}}.",
+    "pauseFailed": "{{name}} konnte nicht pausiert werden: {{reason}}"
+   }
+  },
+  "studio": {
+   "canvas": {
+    "org": {
+     "orgHintReadOnly": "Wählen Sie eine Einheit, um ihre Leitung, Mitglieder und Querverbindungen zu sehen. Einheiten stehen unter der Einheit, der sie berichten, durch eine Linie verbunden.",
+     "removeMessageTree": "Einheit {{name}} aus dem Arbeitsbaum der Organisation {{organization}} entfernen? Querverbindungen, die sie nennen, entfallen ebenfalls. Live ändert sich nichts, bis Sie veröffentlichen. Eine Einheit mit Einheiten darunter kann nicht entfernt werden."
+    }
+   }
+  }
+ },
+ "views": {
+  "organizationDetail": {
+   "keepersLeftOutside_one": "{{count}} aktiver Wächter verliert mit dieser Veröffentlichung seinen Platz in der Organisation. Er wird weiter geweckt, außerhalb der Budgets, Sperren und Befehlskette der Organisation. Pausieren Sie ihn auf seiner Seite oder hängen Sie ihn wieder an eine Position an.",
+   "keepersLeftOutside_other": "{{count}} aktive Wächter verlieren mit dieser Veröffentlichung ihren Platz in der Organisation. Sie werden weiter geweckt, außerhalb der Budgets, Sperren und Befehlskette der Organisation. Pausieren Sie sie auf ihren Seiten oder hängen Sie sie wieder an Positionen an.",
+   "keeperWasIn": "war in {{unit}}"
+  }
+ },
+ "tours": {
+  "buildATeam": {
+   "steps": {
+    "canvas": {
+     "body": "Jedes Feld ist eine Einheit mit ihrer Leitung und ihren Mitgliedern. Eine durchgezogene Linie führt von einer Einheit nach unten zu jeder Einheit, die ihr berichtet. Gepunktete Linien sind Querverbindungen, über die zwei Einheiten einander direkt Nachrichten senden können."
+    }
+   }
+  }
+ }
+});

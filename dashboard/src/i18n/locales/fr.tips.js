@@ -5478,3 +5478,36 @@ tips.views.studio.discardPending = "Supprime définitivement ce brouillon après
   "openComparedRuns": "Ouvrir Exécutions filtré sur les exécutions fantômes de cet essai."
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "studio": {
+  "canvas": {
+   "org": {
+    "fit": "Zoomer et déplacer pour que chaque unité de l'organisation soit visible.",
+    "unit": "Une unité de l'organisation. Sélectionnez-la pour modifier ses membres et ses liens entre pairs. Les unités qui lui rendent compte se trouvent en dessous, reliées par un trait."
+   }
+  }
+ },
+ "orgDesigner": {
+  "keepers": {
+   "createAnother": "Créer un autre gardien pour cet agent. Le gardien rattaché ici le reste ; rattachez le nouveau depuis la liste quand vous voulez changer.",
+   "others": "Gardiens que cet agent a déjà. Un poste porte un gardien à la fois.",
+   "newDeployment": "Ouvrir le formulaire de déploiement pour cet agent. Une fois enregistré, le formulaire du gardien revient avec le nouveau déploiement choisi.",
+   "startOver": "Effacer ce que vous avez saisi et repartir d'un formulaire de gardien vide."
+  },
+  "removeKeepers": {
+   "pause": "Mettre en pause les gardiens actifs au retrait de l'unité, pour qu'ils cessent de se réveiller hors de l'organisation. Reprenez-les plus tard depuis Autonomie, Gardiens."
+  }
+ }
+});

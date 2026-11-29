@@ -10708,3 +10708,76 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
   "emptyBody": "Una connessione dice a Garrison con quale harness o endpoint di modello viene eseguito un agente, con modello, impostazioni e segreti. Aggiungine una, poi sceglila per un architetto o una distribuzione."
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(it, {
+ "components": {
+  "orgDesigner": {
+   "readOnlyBanner": "Puoi vedere questa progettazione, ma non modificarla. {{reason}}",
+   "narrowKept": "Il budget non salvato di {{units}} resta conservato. Allarga la finestra per completarlo sulla tela.",
+   "palette": {
+    "readOnlyHint": "Gli agenti del tenant, ognuno con l'unità in cui si trova già."
+   },
+   "keepers": {
+    "hint": "Un custode è un compito permanente che un agente svolge secondo un calendario di risveglio. Ogni posizione porta un custode alla volta. Un agente può averne di più, e scegli tu quale è collegato qui.",
+    "wakingNow": "Risveglio in corso",
+    "createAnother": "Aggiungi un altro custode",
+    "createAnotherTitle": "Altro custode per {{name}}",
+    "others": "Custodi di {{name}} che puoi collegare:",
+    "othersAttached": "Altri custodi di {{name}}, non collegati qui:",
+    "noDeployment": "{{name}} non ha ancora una distribuzione, quindi un custode non avrebbe dove eseguire i suoi cicli. Creane una con Nuova distribuzione. Quello che hai scritto qui resta conservato.",
+    "newDeployment": "Nuova distribuzione",
+    "noDeploymentElsewhere": "Crea una distribuzione per questo agente nella pagina Distribuzioni, poi riapri questo modulo. Quello che hai scritto resta conservato.",
+    "deploymentTitle": "Nuova distribuzione per {{name}}",
+    "restored": "Questo modulo contiene quello che hai scritto l'ultima volta.",
+    "startOver": "Ricomincia"
+   },
+   "removeKeepers": {
+    "warning_one": "Le persone di questa unità portano {{count}} custode attivo. Continua a risvegliarsi dopo la rimozione dell'unità, fuori dai budget, dai blocchi e dalla catena di comando di questa organizzazione.",
+    "warning_other": "Le persone di questa unità portano {{count}} custodi attivi. Continuano a risvegliarsi dopo la rimozione dell'unità, fuori dai budget, dai blocchi e dalla catena di comando di questa organizzazione.",
+    "inactive_one": "Le persone di questa unità portano {{count}} custode. Non è attivo, quindi non si risveglia.",
+    "inactive_other": "Le persone di questa unità portano {{count}} custodi. Nessuno è attivo, quindi nessuno si risveglia.",
+    "pause_one": "Metti in pausa anche il custode attivo",
+    "pause_other": "Metti in pausa anche i {{count}} custodi attivi",
+    "cannotPause": "Qui non si può mettere in pausa. Metti in pausa il custode dalla sua pagina.",
+    "paused_one": "{{names}}, il custode di {{unit}}, è in pausa.",
+    "paused_other": "{{count}} custodi di {{unit}} sono in pausa: {{names}}.",
+    "pauseFailed": "Impossibile mettere in pausa {{name}}: {{reason}}"
+   }
+  },
+  "studio": {
+   "canvas": {
+    "org": {
+     "orgHintReadOnly": "Seleziona un'unità per vederne responsabile, membri e collegamenti tra pari. Le unità stanno sotto l'unità a cui riportano, unite da una linea.",
+     "removeMessageTree": "Rimuovere l'unità {{name}} dall'albero di lavoro dell'organizzazione {{organization}}? Vengono rimossi anche i collegamenti tra pari che la nominano. Niente cambia in produzione finché non pubblichi. Un'unità con unità sotto non può essere rimossa."
+    }
+   }
+  }
+ },
+ "views": {
+  "organizationDetail": {
+   "keepersLeftOutside_one": "{{count}} custode attivo perde il suo posto nell'organizzazione con questa pubblicazione. Continua a risvegliarsi, fuori dai budget, dai blocchi e dalla catena di comando dell'organizzazione. Mettilo in pausa dalla sua pagina o ricollegalo a una posizione.",
+   "keepersLeftOutside_other": "{{count}} custodi attivi perdono il loro posto nell'organizzazione con questa pubblicazione. Continuano a risvegliarsi, fuori dai budget, dai blocchi e dalla catena di comando dell'organizzazione. Mettili in pausa dalle loro pagine o ricollegali a delle posizioni.",
+   "keeperWasIn": "era in {{unit}}"
+  }
+ },
+ "tours": {
+  "buildATeam": {
+   "steps": {
+    "canvas": {
+     "body": "Ogni riquadro è un'unità, con responsabile e membri. Una linea continua scende da un'unità a ogni unità che le riporta. Le linee tratteggiate sono collegamenti tra pari, con cui due unità si scrivono direttamente."
+    }
+   }
+  }
+ }
+});

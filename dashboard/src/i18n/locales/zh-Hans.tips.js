@@ -5475,3 +5475,36 @@ tips.views.studio.discardPending = "确认后永久删除此草稿，并取消�
   "openComparedRuns": "打开已筛选到此试验影子运行的“运行”。"
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "studio": {
+  "canvas": {
+   "org": {
+    "fit": "缩放并平移，让组织的每个单元都可见。",
+    "unit": "组织中的一个单元。选择它即可编辑成员和同级连线。向它汇报的单元位于它的下方，以连线相连。"
+   }
+  }
+ },
+ "orgDesigner": {
+  "keepers": {
+   "createAnother": "为此智能体再创建一个守护者。挂在这里的守护者保持不变；想切换时，从列表中挂接新的守护者。",
+   "others": "此智能体已有的守护者。一个职位一次只挂一个守护者。",
+   "newDeployment": "打开此智能体的部署表单。保存后会回到守护者表单，并选好新部署。",
+   "startOver": "清除之前输入的内容，从空白的守护者表单开始。"
+  },
+  "removeKeepers": {
+   "pause": "移除单元时暂停活动的守护者，让它们不再在组织之外唤醒。之后可在自治、守护者中恢复。"
+  }
+ }
+});

@@ -64,7 +64,8 @@ export default function OrgPeoplePalette({ choices = [], placed = {}, units = []
         data-testid="org-palette-search"
         {...tip(t('tips.orgDesigner.palette.search'))}
       />
-      <p className="field-hint">{t('components.orgDesigner.palette.hint')}</p>
+      {/* UXP2-119: a person who cannot edit is not told to drag. */}
+      <p className="field-hint">{blocked ? t('components.orgDesigner.palette.readOnlyHint') : t('components.orgDesigner.palette.hint')}</p>
       {shown.length === 0 ? (
         <EmptyNote data-testid="org-palette-empty">{choices.length ? t('components.orgDesigner.palette.noMatch') : t('components.orgDesigner.palette.none')}</EmptyNote>
       ) : (

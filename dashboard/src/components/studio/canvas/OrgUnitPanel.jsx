@@ -79,7 +79,7 @@ export default function OrgUnitPanel({ flow, unit, peer, choices, blocked, onAdd
             {formatNumber(flow.peers.length, {}, lng)}
           </Fact>
         </div>
-        <p className="field-hint">{flow.deleted ? t('components.studio.canvas.org.deleted') : t('components.studio.canvas.org.orgHint')}</p>
+        <p className="field-hint">{flow.deleted ? t('components.studio.canvas.org.deleted') : blocked ? t('components.studio.canvas.org.orgHintReadOnly') : t('components.studio.canvas.org.orgHint')}</p>
       </div>
     );
   }

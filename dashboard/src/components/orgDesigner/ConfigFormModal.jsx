@@ -14,9 +14,11 @@ import { errorDetail, errorMessage, fieldErrorMessages, withListItemErrors } fro
  * LP3.6): the organization designer opens the existing agent, keeper, and change rule forms here, prefilled, instead of
  * keeping copies of them. It uses the configuration's own fields, pick lists, checks, request body, and API, so the
  * form behaves the way it does on its page. `initial` is merged over the configuration's blank record; `mode` is
- * 'create' or 'edit'. onSaved(result) receives what the server stored.
+ * 'create' or 'edit'. onSaved(result) receives what the server stored. onClose(data) receives what was typed, so a
+ * host can keep it as a draft and offer it again (UXP2-102). `notice(data, options)`, when given, renders above the
+ * fields (for example to say that a choice the form needs does not exist yet).
  */
-export default function ConfigFormModal({ config, mode = 'create', initial = {}, title, onClose, onSaved, testId = 'config-form' }) {
+export default function ConfigFormModal({ config, mode = 'create', initial = {}, title, onClose, onSaved, notice = null, testId = 'config-form' }) {
   const { t, i18n } = useTranslation();
   const { apiClient, principal } = useAuth();
   const { tenantId } = useApp();
@@ -72,11 +74,11 @@ export default function ConfigFormModal({ config, mode = 'create', initial = {},
     <Modal
       open
       size={config.formSize || 'large'}
-      onClose={() => !busy && onClose?.()}
+      onClose={() => !busy && onClose?.(data)}
       title={title || t(`resources.${config.id}.${mode === 'edit' ? 'edit' : 'create'}`)}
       footer={
         <>
-          <button type="button" className="button-secondary" onClick={onClose} disabled={busy} {...tip(t('tips.modal.cancelForm'))}>
+          <button type="button" className="button-secondary" onClick={() => onClose?.(data)} disabled={busy} {...tip(t('tips.modal.cancelForm'))}>
             {t('common.actions.cancel')}
           </button>
           <button type="button" className="button-primary" onClick={save} disabled={busy} data-testid={`${testId}-save`} {...tip(t(mode === 'edit' ? 'tips.modal.saveEdit' : 'tips.modal.saveCreate'))}>
@@ -88,6 +90,7 @@ export default function ConfigFormModal({ config, mode = 'create', initial = {},
       <div data-testid={testId}>
         {Object.keys(errors).length > 0 && <div className="error-banner">{t('common.errors.fixFields')}</div>}
         {mode !== 'create' && config.formNotice && config.formNotice(data, { ...ctx, options })}
+        {notice ? notice(data, options) : null}
         <FormFields fields={fields} data={data} errors={errors} onChange={setData} idPrefix={`${testId}-${config.id}`} />
       </div>
     </Modal>

@@ -10,10 +10,18 @@ import { formatDateTime, formatRelativeTime } from '../../i18n/formatters';
 import { formatInterval } from '../../utils/keepers';
 import { deniedProps } from '../../utils/permissions';
 
-/** The next wake of a keeper in words: relative time while it is active, else its status. */
-export function nextWakeText(t, mandate, lng) {
+/**
+ * The next wake of a keeper in words: relative time while it is active, else its status. A wake time that has passed
+ * means the tick is due or running and the list has not been read again yet, so it says so instead of counting up from
+ * the old time (UXP2-106). `now` (epoch milliseconds) is for tests.
+ */
+export function nextWakeText(t, mandate, lng, now = Date.now()) {
   if (!mandate || !mandate.status) return '';
-  if (mandate.status === 'Active' && mandate.nextWakeUtc) return t('components.orgDesigner.keepers.nextWake', { when: formatRelativeTime(mandate.nextWakeUtc, lng) });
+  if (mandate.status === 'Active' && mandate.nextWakeUtc) {
+    const at = Date.parse(mandate.nextWakeUtc);
+    if (Number.isFinite(at) && at <= now) return t('components.orgDesigner.keepers.wakingNow');
+    return t('components.orgDesigner.keepers.nextWake', { when: formatRelativeTime(mandate.nextWakeUtc, lng) });
+  }
   return t('components.orgDesigner.keepers.notScheduled');
 }
 
@@ -22,6 +30,9 @@ export function nextWakeText(t, mandate, lng) {
  * their position and its wake schedule, and the agent's other keepers to attach instead. Attach and Detach change the
  * position through the source; New keeper opens the existing keeper form with the agent filled in and attaches what it
  * creates; Edit schedule opens New revision for the keeper. mandates: the tenant's mandates (list rows).
+ *
+ * UXP2-108: on a position that already has a keeper the action reads Add another keeper, the agent's other keepers are
+ * listed above it, and onCreate(person, hasKeeper) is told, so the host leaves the attached keeper in place.
  */
 export default function OrgKeepersTab({ unit, mandates = [], blocked = '', onAttach, onDetach, onCreate, onEditSchedule }) {
   const { t, i18n } = useTranslation();
@@ -67,6 +78,23 @@ export default function OrgKeepersTab({ unit, mandates = [], blocked = '', onAtt
               ) : (
                 <span className="text-muted">{t('components.orgDesigner.keepers.none')}</span>
               )}
+              {own.length > 0 && (
+                <div className="org-keeper-others" data-testid={`org-keeper-others-${p.name}`}>
+                  <span className="text-muted" {...tip(t('tips.orgDesigner.keepers.others'))}>
+                    {t(attached ? 'components.orgDesigner.keepers.othersAttached' : 'components.orgDesigner.keepers.others', { name: p.name, count: own.length })}
+                  </span>
+                  <ul className="org-keeper-names">
+                    {own.map((m) => (
+                      <li key={m.id} data-other-keeper={m.id}>
+                        <StudioLink to={pathFor('keepers', m.id)} testId={`org-keeper-other-${m.id}`} tipText={t('tips.orgDesigner.keepers.open')}>
+                          {m.name}
+                        </StudioLink>{' '}
+                        {m.status ? <MandateStatusBadge status={m.status} t={t} /> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="org-keeper-actions">
                 {own.length > 0 && (
                   <>
@@ -85,8 +113,16 @@ export default function OrgKeepersTab({ unit, mandates = [], blocked = '', onAtt
                     </button>
                   </>
                 )}
-                <button type="button" className="button-secondary button-sm" onClick={() => !blocked && onCreate(p)} data-testid={`org-keeper-create-${p.name}`} {...deniedProps(blocked)} {...tip(blocked || t('tips.orgDesigner.keepers.create'))}>
-                  <PlusIcon size={14} /> {t('components.orgDesigner.keepers.create')}
+                {/* UXP2-108: a position that has a keeper keeps the action, named for what it does: another keeper for the agent. */}
+                <button
+                  type="button"
+                  className="button-secondary button-sm"
+                  onClick={() => !blocked && onCreate(p, !!attached)}
+                  data-testid={`org-keeper-create-${p.name}`}
+                  {...deniedProps(blocked)}
+                  {...tip(blocked || t(attached ? 'tips.orgDesigner.keepers.createAnother' : 'tips.orgDesigner.keepers.create'))}
+                >
+                  <PlusIcon size={14} /> {t(attached ? 'components.orgDesigner.keepers.createAnother' : 'components.orgDesigner.keepers.create')}
                 </button>
               </div>
             </li>

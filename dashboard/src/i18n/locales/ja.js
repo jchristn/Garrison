@@ -10661,3 +10661,76 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   "emptyBody": "接続は、エージェントをどのハーネスまたはモデルエンドポイントで実行するかを、モデル、設定、シークレットとともに Garrison に伝えます。接続を追加してから、アーキテクトまたはデプロイメントで選択します。"
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "components": {
+  "orgDesigner": {
+   "readOnlyBanner": "この設計は閲覧できますが、変更はできません。{{reason}}",
+   "narrowKept": "{{units}} の未保存の予算は保持されています。ウィンドウを広げると、キャンバスで続きを入力できます。",
+   "palette": {
+    "readOnlyHint": "テナントのエージェントと、それぞれがすでに所属している組織単位です。"
+   },
+   "keepers": {
+    "hint": "キーパーは、エージェントが起動スケジュールに従って続ける常設の仕事です。各ポジションには一度に 1 つのキーパーが割り当てられます。エージェントは複数のキーパーを持てるので、ここに割り当てるものを選びます。",
+    "wakingNow": "起動中",
+    "createAnother": "別のキーパーを追加",
+    "createAnotherTitle": "{{name}} の別のキーパー",
+    "others": "割り当てられる {{name}} のキーパー:",
+    "othersAttached": "ここに割り当てられていない {{name}} のほかのキーパー:",
+    "noDeployment": "{{name}} にはまだデプロイメントがないため、キーパーのティックを実行する先がありません。新しいデプロイメントで作成してください。ここに入力した内容は保持されます。",
+    "newDeployment": "新しいデプロイメント",
+    "noDeploymentElsewhere": "デプロイメントのページでこのエージェントのデプロイメントを作成してから、このフォームをもう一度開いてください。入力した内容は保持されます。",
+    "deploymentTitle": "{{name}} の新しいデプロイメント",
+    "restored": "このフォームには前回入力した内容が入っています。",
+    "startOver": "最初からやり直す"
+   },
+   "removeKeepers": {
+    "warning_one": "この組織単位のメンバーには有効なキーパーが {{count}} 件あります。組織単位を削除した後も、この組織の予算、凍結、指揮系統の外で起動し続けます。",
+    "warning_other": "この組織単位のメンバーには有効なキーパーが {{count}} 件あります。組織単位を削除した後も、この組織の予算、凍結、指揮系統の外で起動し続けます。",
+    "inactive_one": "この組織単位のメンバーにはキーパーが {{count}} 件あります。有効ではないため、起動しません。",
+    "inactive_other": "この組織単位のメンバーにはキーパーが {{count}} 件あります。どれも有効ではないため、起動しません。",
+    "pause_one": "有効なキーパーも一時停止する",
+    "pause_other": "有効な {{count}} 件のキーパーも一時停止する",
+    "cannotPause": "ここでは一時停止できません。キーパーのページから一時停止してください。",
+    "paused_one": "{{unit}} のキーパー {{names}} を一時停止しました。",
+    "paused_other": "{{unit}} のキーパー {{count}} 件を一時停止しました: {{names}}。",
+    "pauseFailed": "{{name}} を一時停止できませんでした: {{reason}}"
+   }
+  },
+  "studio": {
+   "canvas": {
+    "org": {
+     "orgHintReadOnly": "組織単位を選択すると、リーダー、メンバー、ピアラインを確認できます。組織単位は報告先の組織単位の下に、線でつないで配置されます。",
+     "removeMessageTree": "組織単位 {{name}} を組織 {{organization}} の作業ツリーから削除しますか？この組織単位を含むピアラインも削除されます。公開するまで本番には反映されません。下に組織単位がある組織単位は削除できません。"
+    }
+   }
+  }
+ },
+ "views": {
+  "organizationDetail": {
+   "keepersLeftOutside_one": "この公開で、有効なキーパー {{count}} 件が組織内の位置を失います。組織の予算、凍結、指揮系統の外で起動し続けます。キーパーのページから一時停止するか、もう一度ポジションに割り当ててください。",
+   "keepersLeftOutside_other": "この公開で、有効なキーパー {{count}} 件が組織内の位置を失います。組織の予算、凍結、指揮系統の外で起動し続けます。それぞれのページから一時停止するか、もう一度ポジションに割り当ててください。",
+   "keeperWasIn": "{{unit}} に所属していました"
+  }
+ },
+ "tours": {
+  "buildATeam": {
+   "steps": {
+    "canvas": {
+     "body": "各ボックスがユニットで、リーダーとメンバーが表示されます。実線は、ユニットからそのユニットに報告する各ユニットへ下に伸びます。点線はピアラインで、2 つのユニットが直接メッセージをやり取りできます。"
+    }
+   }
+  }
+ }
+});

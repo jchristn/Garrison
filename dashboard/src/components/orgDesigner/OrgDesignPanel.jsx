@@ -9,8 +9,10 @@ import OrgUnitPanel from '../studio/canvas/OrgUnitPanel';
  * Budget, Rules) as [{ id, label, tip, content }]. A peer line or no selection shows OrgUnitPanel alone. The other
  * props pass through to OrgUnitPanel. initialTab opens a tab by id, and opens it again when it changes (the Design
  * tab's `?panel=`, which the Build a team tour uses to show the Keepers and Budget tabs it describes, UXP1-S026).
+ * onTabChange(id) hears the tab the person picks, so the page can open it again after the canvas was swapped out
+ * (UXP2-125).
  */
-export default function OrgDesignPanel({ unit, extraTabs = [], structure = null, initialTab = '', ...panelProps }) {
+export default function OrgDesignPanel({ unit, extraTabs = [], structure = null, initialTab = '', onTabChange = null, ...panelProps }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState(initialTab || 'people');
   useEffect(() => {
@@ -29,7 +31,15 @@ export default function OrgDesignPanel({ unit, extraTabs = [], structure = null,
   const active = tabs.some((x) => x.id === tab) ? tab : 'people';
   return (
     <div className="org-design-panel" data-testid="org-design-panel" data-panel-tab={active}>
-      <Tabs label={t('components.orgDesigner.tabs.label', { name: unit.name })} tabs={tabs} active={active} onChange={setTab} />
+      <Tabs
+        label={t('components.orgDesigner.tabs.label', { name: unit.name })}
+        tabs={tabs}
+        active={active}
+        onChange={(id) => {
+          setTab(id);
+          onTabChange?.(id);
+        }}
+      />
       {active === 'people' ? (
         <>
           {structure}

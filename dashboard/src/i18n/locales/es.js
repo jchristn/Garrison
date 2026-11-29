@@ -10712,3 +10712,76 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
   "emptyBody": "Una conexión indica a Garrison con qué harness o endpoint de modelo se ejecuta un agente, con su modelo, ajustes y secretos. Añade una y luego elígela para un arquitecto o un despliegue."
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(es, {
+ "components": {
+  "orgDesigner": {
+   "readOnlyBanner": "Puede ver este diseño, pero no cambiarlo. {{reason}}",
+   "narrowKept": "El presupuesto sin guardar de {{units}} se conserva. Ensanche la ventana para terminarlo en el lienzo.",
+   "palette": {
+    "readOnlyHint": "Los agentes del inquilino, cada uno con la unidad en la que ya está."
+   },
+   "keepers": {
+    "hint": "Un guardián es una tarea permanente que un agente hace según un calendario de activación. Cada puesto lleva un guardián a la vez. Un agente puede tener más, y usted elige cuál está asociado aquí.",
+    "wakingNow": "Activándose ahora",
+    "createAnother": "Añadir otro guardián",
+    "createAnotherTitle": "Otro guardián para {{name}}",
+    "others": "Guardianes de {{name}} que puede asociar:",
+    "othersAttached": "Otros guardianes de {{name}}, no asociados aquí:",
+    "noDeployment": "{{name}} aún no tiene despliegue, así que un guardián no tendría dónde ejecutar sus ciclos. Cree uno con Nuevo despliegue. Lo que escribió aquí se conserva.",
+    "newDeployment": "Nuevo despliegue",
+    "noDeploymentElsewhere": "Cree un despliegue para este agente en la página Despliegues y vuelva a abrir este formulario. Lo que escribió se conserva.",
+    "deploymentTitle": "Nuevo despliegue para {{name}}",
+    "restored": "Este formulario contiene lo que escribió la última vez.",
+    "startOver": "Empezar de nuevo"
+   },
+   "removeKeepers": {
+    "warning_one": "Las personas de esta unidad llevan {{count}} guardián activo. Seguirá activándose después de quitar la unidad, fuera de los presupuestos, congelaciones y cadena de mando de esta organización.",
+    "warning_other": "Las personas de esta unidad llevan {{count}} guardianes activos. Seguirán activándose después de quitar la unidad, fuera de los presupuestos, congelaciones y cadena de mando de esta organización.",
+    "inactive_one": "Las personas de esta unidad llevan {{count}} guardián. No está activo, así que no se activa.",
+    "inactive_other": "Las personas de esta unidad llevan {{count}} guardianes. Ninguno está activo, así que ninguno se activa.",
+    "pause_one": "Pausar también el guardián activo",
+    "pause_other": "Pausar también los {{count}} guardianes activos",
+    "cannotPause": "Aquí no se puede pausar. Pause el guardián desde su página.",
+    "paused_one": "Se pausó {{names}}, el guardián de {{unit}}.",
+    "paused_other": "Se pausaron {{count}} guardianes de {{unit}}: {{names}}.",
+    "pauseFailed": "No se pudo pausar {{name}}: {{reason}}"
+   }
+  },
+  "studio": {
+   "canvas": {
+    "org": {
+     "orgHintReadOnly": "Seleccione una unidad para ver su responsable, sus miembros y sus líneas entre pares. Las unidades aparecen debajo de la unidad a la que reportan, unidas por una línea.",
+     "removeMessageTree": "¿Quitar la unidad {{name}} del árbol de trabajo de la organización {{organization}}? Las líneas entre pares que la nombran también se quitan. Nada cambia en vigor hasta que publique. No se puede quitar una unidad que tiene unidades debajo."
+    }
+   }
+  }
+ },
+ "views": {
+  "organizationDetail": {
+   "keepersLeftOutside_one": "{{count}} guardián activo pierde su lugar en la organización con esta publicación. Seguirá activándose, fuera de los presupuestos, congelaciones y cadena de mando de la organización. Páuselo desde su página o vuelva a asociarlo a un puesto.",
+   "keepersLeftOutside_other": "{{count}} guardianes activos pierden su lugar en la organización con esta publicación. Seguirán activándose, fuera de los presupuestos, congelaciones y cadena de mando de la organización. Páuselos desde sus páginas o vuelva a asociarlos a puestos.",
+   "keeperWasIn": "estaba en {{unit}}"
+  }
+ },
+ "tours": {
+  "buildATeam": {
+   "steps": {
+    "canvas": {
+     "body": "Cada caja es una unidad, con su responsable y sus miembros. Una línea continua baja de una unidad a cada unidad que le reporta. Las líneas punteadas son líneas entre pares, que permiten a dos unidades enviarse mensajes directamente."
+    }
+   }
+  }
+ }
+});

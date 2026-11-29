@@ -11,11 +11,14 @@ import AppContext from '../context/AppContext';
 import ToastContext from '../context/ToastContext';
 import { ApiError } from '../utils/api';
 import { AGENT_DRAG_TYPE, ORG_ERROR_CODES, ORG_WARNING_CODES, publishable, budgetCap, draftOrgSource, inverseSteps, normalizeProblems, problemText, rulesForUnit, workingTreeFlow, workingTreeOrgSource, workingTreeProblems } from '../utils/orgCanvasSource';
-import { UNIT_OPERATIONS } from '../utils/orgCanvas';
+import { UNIT_OPERATIONS, unitHeaderHeight, ORG_LAYOUT } from '../utils/orgCanvas';
 import OrgPeoplePalette from '../components/orgDesigner/OrgPeoplePalette';
 import OrgBudgetTab from '../components/orgDesigner/OrgBudgetTab';
 import OrgRulesTab from '../components/orgDesigner/OrgRulesTab';
-import OrgKeepersTab from '../components/orgDesigner/OrgKeepersTab';
+import OrgKeepersTab, { nextWakeText } from '../components/orgDesigner/OrgKeepersTab';
+import OrgRemoveKeepers from '../components/orgDesigner/OrgRemoveKeepers';
+import OrgKeeperDeploymentNotice from '../components/orgDesigner/OrgKeeperDeploymentNotice';
+import { keepersLeftOutside, soonestWake, unitKeepers, wakeRefreshDelay, WAKE_REFRESH_DELAY_MS, WAKE_REFRESH_MAX_MS } from '../utils/orgKeepers';
 import OrgProblemsList from '../components/orgDesigner/OrgProblemsList';
 import CanvasUnitNode from '../components/studio/canvas/CanvasUnitNode';
 import OrgCanvas from '../components/studio/canvas/OrgCanvas';
@@ -517,7 +520,14 @@ describe('unit panel tabs', () => {
     click(c.querySelector('[data-testid="org-keeper-schedule-clerk"]'));
     expect(h.onEditSchedule).toHaveBeenCalledWith(mandates[0]);
     click(c.querySelector('[data-testid="org-keeper-create-billing-lead"]'));
-    expect(h.onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: 'billing-lead', agentId: 'agt_2', lead: true }));
+    expect(h.onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: 'billing-lead', agentId: 'agt_2', lead: true }), false);
+    // UXP2-108: the agent's other keepers are listed, and a position with a keeper offers Add another keeper.
+    expect(c.querySelector('[data-testid="org-keeper-others-billing-lead"]').textContent).toContain('billing-brief');
+    const another = c.querySelector('[data-testid="org-keeper-create-clerk"]');
+    expect(another.textContent).toContain('Add another keeper');
+    expect(c.querySelector('[data-testid="org-keeper-create-billing-lead"]').textContent).toContain('New keeper');
+    click(another);
+    expect(h.onCreate).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'clerk' }), true);
   });
 
   it('Problems: lists each problem with a link to its unit, and says when none are left', () => {
@@ -614,5 +624,132 @@ describe('chart overlay lines (LP3.9)', () => {
     const lines = overlayLines(t, 'en', { spendRows: [{ period: 'Day', amountUsd: 10, spentUsd: 0.0006 }], metrics: { runs: 0, escalationsRaised: 0, costUsd: 0 }, days: 30 });
     expect(lines[0]).toBe('Day: $0.0006 of $10.00');
     expect(lines[1]).toMatch(/^Last 30 days: runs 0, escalations 0, cost \$0/);
+  });
+});
+
+/** The canvas with the UX pass 2 hooks: selection reported, and the remove confirmation told about keepers. */
+function HookedCanvas({ api, units, onSelectUnit, onUnitRemoved, initialUnit = '' }) {
+  const [org, setOrg] = useState({ ...ORG(), units });
+  const reload = useCallback(async () => setOrg(await api.getOrganization()), [api]);
+  const source = useMemo(() => workingTreeOrgSource({ apiClient: api, tenantId: 'default', organization: org, agents: AGENTS, onChanged: reload }), [api, org, reload]);
+  const mandates = [{ id: 'mdt_3', name: 'clerk-watch', agentId: 'agt_3', status: 'Active' }];
+  return (
+    <OrgCanvas
+      source={source}
+      scopeId="hooked"
+      palette
+      agents={AGENTS}
+      say={() => {}}
+      initialUnit={initialUnit}
+      onSelectUnit={onSelectUnit}
+      removeDetails={(unit) => <OrgRemoveKeepers keepers={unitKeepers(unit, mandates)} pause onPauseChange={() => {}} />}
+      onUnitRemoved={onUnitRemoved}
+    />
+  );
+}
+
+describe('UX pass 2 designer fixes', () => {
+  const withClerkKeeper = () => UNITS().map((u) => (u.id === 'oun_2' ? { ...u, members: [{ agentId: 'agt_3', title: 'Clerk', mandateId: 'mdt_3' }] } : u));
+
+  it('UXP2-106: a next wake in the past reads as waking now, not as a time ago', () => {
+    const now = Date.parse('2026-11-28T12:00:00Z');
+    expect(nextWakeText(t, { status: 'Active', nextWakeUtc: '2026-11-28T11:59:00Z' }, 'en', now)).toBe('Waking now');
+    expect(nextWakeText(t, { status: 'Active', nextWakeUtc: '2099-11-28T12:10:00Z' }, 'en', now)).toMatch(/^Next wake in/);
+    expect(nextWakeText(t, { status: 'Paused' }, 'en', now)).toBe('Not scheduled');
+    const mandates = [
+      { id: 'a', status: 'Active', nextWakeUtc: '2026-11-28T12:10:00Z' },
+      { id: 'b', status: 'Active', nextWakeUtc: '2026-11-28T12:05:00Z' },
+      { id: 'c', status: 'Paused', nextWakeUtc: '2026-11-28T12:01:00Z' }
+    ];
+    expect(soonestWake(mandates, ['a', 'b', 'c'])).toBe(Date.parse('2026-11-28T12:05:00Z'));
+    expect(wakeRefreshDelay(null, now)).toBeNull();
+    expect(wakeRefreshDelay(now - 60000, now)).toBe(WAKE_REFRESH_DELAY_MS);
+    expect(wakeRefreshDelay(now + 60000, now)).toBe(60000 + WAKE_REFRESH_DELAY_MS);
+    expect(wakeRefreshDelay(now + 3600000, now)).toBe(WAKE_REFRESH_MAX_MS);
+  });
+
+  it('UXP2-123: finds the keepers a unit carries and the active ones a publish leaves outside', () => {
+    const mandates = [
+      { id: 'mdt_1', name: 'chief-brief', status: 'Active' },
+      { id: 'mdt_3', name: 'clerk-watch', status: 'Active' },
+      { id: 'mdt_9', name: 'old', status: 'Paused' }
+    ];
+    expect(unitKeepers(withClerkKeeper()[1], mandates)).toEqual([{ id: 'mdt_3', name: 'clerk-watch', status: 'Active' }]);
+    expect(unitKeepers(workingTreeFlow({ ...ORG(), units: withClerkKeeper() }, AGENTS).units[1], mandates)).toEqual([{ id: 'mdt_3', name: 'clerk-watch', status: 'Active' }]);
+    const live = withClerkKeeper();
+    const working = live.filter((u) => u.id !== 'oun_2');
+    expect(keepersLeftOutside(live, working, mandates)).toEqual([{ id: 'mdt_3', name: 'clerk-watch', status: 'Active', unit: 'Billing' }]);
+    expect(keepersLeftOutside(live, live, mandates)).toEqual([]);
+    expect(keepersLeftOutside([{ name: 'x', leadMandateId: 'mdt_9', members: [] }], [], mandates)).toEqual([]);
+  });
+
+  it('UXP2-123: the remove confirmation lists the keepers, warns, and offers to pause them', () => {
+    const onPauseChange = vi.fn();
+    const c = mount(<OrgRemoveKeepers keepers={[{ id: 'mdt_3', name: 'clerk-watch', status: 'Active' }]} pause onPauseChange={onPauseChange} />);
+    expect(c.textContent).toContain('clerk-watch');
+    expect(c.querySelector('.warning-banner').textContent).toContain('keeps waking after the unit is removed');
+    const box = c.querySelector('[data-testid="org-remove-pause-keepers"]');
+    expect(box.checked).toBe(true);
+    click(box);
+    expect(onPauseChange).toHaveBeenCalledWith(false);
+    const denied = mount(<OrgRemoveKeepers keepers={[{ id: 'mdt_3', name: 'clerk-watch', status: 'Active' }]} pause pauseDenied="No Execute on Mandate." />);
+    expect(denied.querySelector('[data-testid="org-remove-pause-keepers"]').disabled).toBe(true);
+    expect(denied.querySelector('[data-testid="org-remove-pause-denied"]').textContent).toBe('No Execute on Mandate.');
+  });
+
+  it('UXP2-102: the keeper form says the agent has no deployment and offers one; a kept draft can start over', () => {
+    const onCreate = vi.fn();
+    const onStartOver = vi.fn();
+    const c = mount(<OrgKeeperDeploymentNotice agentName="clerk" data={{ agentId: 'agt_3' }} options={{ deployments: [{ id: 'dep_1', agentId: 'agt_2' }] }} restored onCreate={onCreate} onStartOver={onStartOver} />);
+    expect(c.querySelector('[data-testid="org-keeper-no-deployment"]').textContent).toContain('clerk has no deployment yet');
+    click(c.querySelector('[data-testid="org-keeper-new-deployment"]'));
+    expect(onCreate).toHaveBeenCalled();
+    click(c.querySelector('[data-testid="org-keeper-start-over"]'));
+    expect(onStartOver).toHaveBeenCalled();
+    const fine = mount(<OrgKeeperDeploymentNotice agentName="clerk" data={{ agentId: 'agt_3' }} options={{ deployments: [{ id: 'dep_1', agentId: 'agt_3' }] }} />);
+    expect(fine.querySelector('[data-testid="org-keeper-no-deployment"]')).toBeNull();
+    const loading = mount(<OrgKeeperDeploymentNotice agentName="clerk" data={{ agentId: 'agt_3' }} options={{}} />);
+    expect(loading.querySelector('[data-testid="org-keeper-no-deployment"]')).toBeNull();
+  });
+
+  it('UXP2-125: the budget tab starts from a kept draft and reports what is typed and not saved', () => {
+    const unit = workingTreeFlow(ORG(), AGENTS).units[1];
+    const onDraft = vi.fn();
+    const c = mount(<OrgBudgetTab unit={unit} units={UNITS()} draft={{ Month: '1.5' }} onDraft={onDraft} onSave={vi.fn()} />);
+    expect(c.querySelector('[data-testid="org-budget-input-Day"]').value).toBe('20');
+    expect(c.querySelector('[data-testid="org-budget-input-Month"]').value).toBe('1.5');
+    act(() => setValue(c.querySelector('[data-testid="org-budget-input-Day"]'), '7'));
+    expect(onDraft).toHaveBeenLastCalledWith({ Day: '7', Month: '1.5' });
+    act(() => setValue(c.querySelector('[data-testid="org-budget-input-Day"]'), '20'));
+    expect(onDraft).toHaveBeenLastCalledWith({ Month: '1.5' });
+  });
+
+  it('UXP2-208: a keeper chip takes its own row on the card', () => {
+    const base = { name: 'x', members: ['a'] };
+    expect(unitHeaderHeight({ ...base, keeperRows: 2 }) - unitHeaderHeight(base)).toBe(2 * ORG_LAYOUT.rowHeight);
+  });
+
+  it('UXP2-125, 121, 123: reports the selection, names units in Fit, and says what removing a unit does to its keepers', async () => {
+    const api = fakeApi(withClerkKeeper());
+    const onSelectUnit = vi.fn();
+    const onUnitRemoved = vi.fn();
+    const c = mount(<HookedCanvas api={api} units={withClerkKeeper()} onSelectUnit={onSelectUnit} onUnitRemoved={onUnitRemoved} initialUnit="Support" />);
+    await flush();
+    expect(c.querySelector('[data-unit-panel="Support"]')).not.toBeNull();
+    expect(onSelectUnit).toHaveBeenLastCalledWith('Support');
+    expect(onSelectUnit).not.toHaveBeenCalledWith(null);
+    click(c.querySelector('.react-flow__node[data-id="Billing"]'));
+    expect(onSelectUnit).toHaveBeenLastCalledWith('Billing');
+    const fit = c.querySelector('[data-testid="studio-org-fit"]');
+    expect(fit.outerHTML).toContain('every unit of the organization');
+    key(c.querySelector('.react-flow__node[data-id="Billing"]'), 'Delete');
+    const dialog = document.body;
+    expect(dialog.textContent).toContain('from the working tree of organization Refunds');
+    expect(dialog.textContent).not.toContain('in this draft');
+    expect(dialog.querySelector('[data-testid="org-remove-keepers"]').textContent).toContain('clerk-watch');
+    await act(async () => dialog.querySelector('[data-testid="confirm-button"]').click());
+    await flush();
+    expect(api.deleteOrgUnit).toHaveBeenCalled();
+    expect(onUnitRemoved).toHaveBeenCalledWith('Billing', expect.objectContaining({ name: 'Billing' }));
   });
 });

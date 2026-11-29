@@ -16,7 +16,11 @@ import OrgRevisionDiff from '../components/OrgRevisionDiff';
 import OrgProposalsPanel from '../components/OrgProposalsPanel';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { readStored, writeStored } from '../utils/studio';
-import { agentsConfig, changeRulesConfig, keepersConfig } from './resourceConfigs';
+import { agentsConfig, changeRulesConfig, deploymentsConfig, keepersConfig } from './resourceConfigs';
+import OrgRemoveKeepers from '../components/orgDesigner/OrgRemoveKeepers';
+import { MandateStatusBadge } from '../components/KeeperBadges';
+import { keepersLeftOutside, unitKeepers } from '../utils/orgKeepers';
+import { permissionDenied } from '../utils/permissions';
 import CascadeCancelModal from '../components/CascadeCancelModal';
 import FreezeModal from '../components/FreezeModal';
 import RollbackTicksChoice from '../components/RollbackTicksChoice';
@@ -46,13 +50,29 @@ const OrgDesigner = lazy(() => import('../components/orgDesigner/OrgDesigner'));
 const OrgChartCanvas = lazy(() => import('../components/orgDesigner/OrgChartCanvas'));
 const OrgTemplateModal = lazy(() => import('../components/orgDesigner/OrgTemplateModal'));
 
+/**
+ * Scrolls the page's own scroll area (the dashboard content, not the window, so the top bar stays put) until the tab
+ * bar sits at its top (UXP2-105, UXP2-214). Without a scrolling ancestor it falls back to scrollIntoView.
+ */
+function scrollTabsToTop(el) {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return;
+  let scroller = el.parentElement;
+  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+  if (!scroller) {
+    el.scrollIntoView?.({ block: 'start' });
+    return;
+  }
+  const delta = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  if (delta > 8) scroller.scrollTop += delta;
+}
+
 /** Tabs a link may open with ?tab= (LP3.2: the templates open a new organization on Design). */
 const DETAIL_TABS = ['chart', 'design', 'budgets', 'revisions', 'proposals'];
 /** The canvas and the chart tree switch at this width (LP-006). */
 const WIDE = '(min-width: 768px)';
 const CHART_LAYOUT_KEY = 'garrison.organizations.chartLayout';
-/** The existing forms the designer opens (LP3.3, LP3.4, LP3.6). */
-const DESIGNER_FORMS = { agents: agentsConfig, keepers: keepersConfig, changeRules: changeRulesConfig };
+/** The existing forms the designer opens (LP3.3, LP3.4, LP3.6, and the deployment form for a keeper, UXP2-102). */
+const DESIGNER_FORMS = { agents: agentsConfig, keepers: keepersConfig, changeRules: changeRulesConfig, deployments: deploymentsConfig };
 
 const safeItems = (promise) => promise.then((r) => (Array.isArray(r) ? r : r?.items || [])).catch(() => []);
 const asList = (r) => (Array.isArray(r) ? r : r?.items || r?.objects || []);
@@ -128,6 +148,13 @@ export default function OrganizationDetailView({ recordId }) {
   const [detailsError, setDetailsError] = useState('');
   const [jsonOpen, setJsonOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // UXP2-123: pause the keepers of a unit removed from the narrow list, as the canvas offers.
+  const [pauseOnRemove, setPauseOnRemove] = useState(true);
+  // UXP2-125: the Design tab's selected unit, its panel tab, and unsaved budgets, kept here so they survive the canvas
+  // being swapped for the list below 768 pixels and back. Starts from ?unit= and ?panel=.
+  const [designMemory, setDesignMemory] = useState(() => ({ unit: null, panel: null, budgets: {}, from: null }));
+  const tabsRef = useRef(null);
+  const scrolledFor = useRef('');
   const unmounted = useRef(false);
 
   useEffect(() => {
@@ -187,20 +214,20 @@ export default function OrganizationDetailView({ recordId }) {
     reloadAll();
   }, [reloadAll]);
 
-  // Agents, keepers (mandates), and apps for the unit editor and for naming what the chart shows.
-  useEffect(() => {
-    if (!apiClient) return undefined;
-    let active = true;
+  // Agents, keepers (mandates), and apps for the unit editor and for naming what the chart shows. The designer reads
+  // them again after New agent, after a keeper is made, and when a keeper's wake comes due (UXP2-103, 106, 107).
+  const loadOptions = useCallback(() => {
+    if (!apiClient) return Promise.resolve();
     const page = { pageNumber: 1, pageSize: 1000 };
-    Promise.all([
+    return Promise.all([
       apiClient.listAgents ? safeItems(apiClient.listAgents(tenantId, page)) : Promise.resolve([]),
       apiClient.listMandates ? safeItems(apiClient.listMandates(tenantId, page)) : Promise.resolve([]),
       apiClient.listApps ? safeItems(apiClient.listApps(tenantId, page)) : Promise.resolve([])
-    ]).then(([agents, mandates, apps]) => active && setOptions({ agents, mandates, apps }));
-    return () => {
-      active = false;
-    };
+    ]).then(([agents, mandates, apps]) => !unmounted.current && setOptions({ agents, mandates, apps }));
   }, [apiClient, tenantId]);
+  useEffect(() => {
+    loadOptions();
+  }, [loadOptions]);
 
   const names = useMemo(
     () => ({
@@ -273,6 +300,27 @@ export default function OrganizationDetailView({ recordId }) {
   );
   const live = useOrganizationChannel(apiClient, org?.id, onEvent);
 
+  // UXP2-113: ?unit= names a unit by name or by record ID (links write the ID); the canvas selects by name.
+  const unitParam = searchParams.get('unit') || '';
+  const panelParam = searchParams.get('panel') || '';
+  const linkedUnit = unitParam ? (org?.units || []).find((u) => u.id === unitParam)?.name || unitParam : '';
+  const linkKey = `${unitParam}|${panelParam}`;
+  if (org && designMemory.from !== linkKey && (!unitParam || (org.units || []).length > 0)) {
+    setDesignMemory((m) => ({ ...m, unit: linkedUnit || m.unit, panel: unitParam ? panelParam || null : m.panel, from: linkKey }));
+  }
+
+  // UXP2-105, UXP2-214: opening Design (from a link, a template, a new organization, or the tab itself) brings the tab
+  // bar to the top of the screen, so the canvas starts on the first screen, as run detail does (UXP1-V010).
+  useEffect(() => {
+    if (!org || tab !== 'design') {
+      if (tab !== 'design') scrolledFor.current = '';
+      return;
+    }
+    if (scrolledFor.current === org.id) return;
+    scrolledFor.current = org.id;
+    requestAnimationFrame(() => scrollTabsToTop(tabsRef.current));
+  }, [org, tab]);
+
   if (error && !org) {
     return (
       <div>
@@ -331,6 +379,21 @@ export default function OrganizationDetailView({ recordId }) {
       if (confirm.kind === 'removeUnit') {
         await apiClient.deleteOrgUnit(tenantId, org.id, confirm.unit.id);
         addToast({ type: 'success', message: t('organizations.toasts.unitRemoved', { name: confirm.unit.name }) });
+        // UXP2-123: pause the unit's active keepers when the person kept the box checked.
+        const active = unitKeepers(confirm.unit, options.mandates).filter((k) => k.status === 'Active');
+        if (pauseOnRemove && active.length && apiClient.pauseMandate && !permissionDenied(t, permissions, 'Mandate', 'Execute')) {
+          const paused = [];
+          for (const k of active) {
+            try {
+              await apiClient.pauseMandate(tenantId, k.id);
+              paused.push(k.name);
+            } catch (e) {
+              addToast({ type: 'error', message: t('components.orgDesigner.removeKeepers.pauseFailed', { name: k.name, reason: orgErrorMessage(t, e) }) });
+            }
+          }
+          if (paused.length) addToast({ type: 'success', message: t('components.orgDesigner.removeKeepers.paused', { count: paused.length, names: paused.join(', '), unit: confirm.unit.name }) });
+          loadOptions();
+        }
       } else if (confirm.kind === 'rollback') {
         const result = await apiClient.rollbackOrganization(tenantId, org.id, { revisionId: confirm.revision.id, note: t('organizations.rollback.note', { number: confirm.revision.number }), activeTicks: rollbackTicks });
         addToast({ type: 'success', message: t('organizations.toasts.rolledBack', { number: confirm.revision.number, live: result?.number ?? '' }) });
@@ -457,6 +520,7 @@ export default function OrganizationDetailView({ recordId }) {
     }
   ];
   const cancelAllDenied = cascadeDenied(t, permissions);
+  const outsideKeepers = published && liveUnits ? keepersLeftOutside(liveUnits, units, options.mandates) : [];
 
   return (
     <div data-testid="organization-detail">
@@ -555,6 +619,7 @@ export default function OrganizationDetailView({ recordId }) {
         )}
       </div>
 
+      <div className="org-detail-tabs" ref={tabsRef} data-testid="org-detail-tabs">
       <Tabs
         label={org.name}
         active={tab}
@@ -567,6 +632,7 @@ export default function OrganizationDetailView({ recordId }) {
           { id: 'proposals', label: t('views.organizationDetail.tabs.proposals', { count: proposals.length }), tip: t('tips.views.organizationDetail.tabs.proposals') }
         ]}
       />
+      </div>
 
       {tab === 'chart' && (
         <section className="panel" aria-label={t('views.organizationDetail.tabs.chart')} data-testid="org-chart-panel">
@@ -635,8 +701,15 @@ export default function OrganizationDetailView({ recordId }) {
       )}
 
       {tab === 'design' && (
-        <section className="panel" aria-label={t('components.orgDesigner.tabs.design')} data-testid="org-design-panel-section">
-          <p className="text-muted org-chart-note">{t('components.orgDesigner.note')}</p>
+        <section className="panel org-design-section" aria-label={t('components.orgDesigner.tabs.design')} data-testid="org-design-panel-section">
+          {/* UXP2-119: a person who cannot edit is told so up front, with the reason in words rather than on hover. */}
+          {editBlocked ? (
+            <div className="info-banner org-design-readonly" role="status" data-testid="org-design-readonly">
+              <span>{t('components.orgDesigner.readOnlyBanner', { reason: editBlocked })}</span>
+            </div>
+          ) : (
+            <p className="text-muted org-chart-note">{t('components.orgDesigner.note')}</p>
+          )}
           {units.length === 0 && (
             <div className="info-banner org-design-empty" role="status" data-testid="org-design-empty">
               <span>{t('components.orgDesigner.empty')}</span>
@@ -654,14 +727,33 @@ export default function OrganizationDetailView({ recordId }) {
                   icon: <PlusIcon size={14} />
                 })}
               </div>
-              <OrgDesigner organization={org} options={options} spend={spend} permissions={permissions} blocked={editBlocked} forms={DESIGNER_FORMS} onReload={reloadAll} initialUnit={searchParams.get('unit') || ''} initialPanel={searchParams.get('panel') || ''} onEditUnit={(unitId) => {
-                const unit = units.find((u) => u.id === unitId);
-                if (unit) setUnitEditor({ unit, parentUnitId: null });
-              }} />
+              <OrgDesigner
+                organization={org}
+                options={options}
+                spend={spend}
+                permissions={permissions}
+                blocked={editBlocked}
+                forms={DESIGNER_FORMS}
+                onReload={reloadAll}
+                onOptionsChanged={loadOptions}
+                initialUnit={designMemory.unit || ''}
+                initialPanel={designMemory.panel || ''}
+                memory={designMemory}
+                onMemory={setDesignMemory}
+                onEditUnit={(unitId) => {
+                  const unit = units.find((u) => u.id === unitId);
+                  if (unit) setUnitEditor({ unit, parentUnitId: null });
+                }}
+              />
             </Suspense>
           ) : (
             <div className="org-design-narrow" data-tour="org-design-list">
               <p className="text-muted">{t('components.orgDesigner.narrow')}</p>
+              {Object.entries(designMemory.budgets || {}).filter(([, v]) => v && Object.keys(v).length).length > 0 && (
+                <p className="field-hint" data-testid="org-design-narrow-kept">
+                  {t('components.orgDesigner.narrowKept', { units: Object.entries(designMemory.budgets).filter(([, v]) => v && Object.keys(v).length).map(([n]) => n).join(', ') })}
+                </p>
+              )}
               {actionButton('design-add-unit', units.length ? t('views.organizationDetail.addUnit') : t('views.organizationDetail.addRoot'), t('tips.views.organizationDetail.addUnit'), () => setUnitEditor({ unit: null, parentUnitId: units.find((u) => !u.parentUnitId)?.id || null }), {
                 denied: editBlocked,
                 icon: <PlusIcon size={14} />
@@ -880,6 +972,22 @@ export default function OrganizationDetailView({ recordId }) {
             <p className="text-muted">{t('views.organizationDetail.publishIntro')}</p>
             {pending && published && <OrgRevisionDiff diff={pending} t={t} beforeLabel={t('organizations.revisions.label', { number: org.currentRevisionNumber })} afterLabel={t('organizations.diff.working')} />}
             {!published && <OrgRevisionDiff diff={diffOrgUnits([], units, names)} t={t} beforeLabel={t('organizations.diff.nothingLive')} afterLabel={t('organizations.diff.working')} />}
+            {/* UXP2-123: keepers the live revision attaches and the working tree does not keep waking after publish. */}
+            {outsideKeepers.length > 0 && (
+              <div className="warning-banner org-publish-outside" role="status" data-testid="org-publish-outside-keepers">
+                <span>{t('views.organizationDetail.keepersLeftOutside', { count: outsideKeepers.length })}</span>
+                <ul className="org-keeper-names">
+                  {outsideKeepers.map((k) => (
+                    <li key={k.id} data-outside-keeper={k.id}>
+                      <StudioLink to={pathFor('keepers', k.id)} testId={`org-publish-outside-${k.id}`} tipText={t('tips.orgDesigner.keepers.open')}>
+                        {k.name}
+                      </StudioLink>{' '}
+                      <MandateStatusBadge status={k.status} t={t} /> <span className="text-muted">{t('views.organizationDetail.keeperWasIn', { unit: k.unit })}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="org-publish-checks" data-testid="org-publish-checks" role="status" aria-live="polite">
               <div className="form-section-title" {...tip(t('tips.orgDesigner.problems.title'))}>
                 {t('views.organizationDetail.publishChecks')}
@@ -963,6 +1071,16 @@ export default function OrganizationDetailView({ recordId }) {
         danger
         title={t('views.organizationDetail.removeUnitTitle')}
         message={confirm?.kind === 'removeUnit' ? t('views.organizationDetail.confirmRemoveUnit', { name: confirm.unit.name }) : ''}
+        details={
+          confirm?.kind === 'removeUnit' ? (
+            <OrgRemoveKeepers
+              keepers={unitKeepers(confirm.unit, options.mandates)}
+              pause={pauseOnRemove}
+              onPauseChange={setPauseOnRemove}
+              pauseDenied={permissionDenied(t, permissions, 'Mandate', 'Execute') || (apiClient?.pauseMandate ? '' : 'unavailable')}
+            />
+          ) : undefined
+        }
         confirmLabel={t('common.actions.remove')}
         confirmTip={t('tips.views.organizationDetail.removeUnit')}
         error={confirmError}

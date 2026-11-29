@@ -2260,6 +2260,8 @@ tr.eval-result-failing td:first-child { box-shadow: inset 4px 0 0 var(--color-da
 .studio-canvas-unit.is-drop-target { box-shadow: 0 0 0 3px var(--color-primary); border-style: dashed; }
 .studio-canvas-unit-people li.is-drop-target { outline: 2px dashed var(--color-primary); outline-offset: -2px; }
 .studio-canvas-tag.is-keeper { margin-inline-start: 4px; font-weight: 400; }
+/* LP6.5 (UXP2-208): a keeper chip takes its own line under the person, so neither the name nor the next wake is cut. */
+.studio-canvas-unit-people li .studio-canvas-tag.is-keeper { display: block; inline-size: fit-content; max-inline-size: calc(100% - 12px); margin-inline-start: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; margin-block: 1px; }
 .studio-canvas-tag.is-problem { border-color: var(--color-danger); color: var(--color-text); }
 .studio-canvas-tag.is-health.is-success { border-color: var(--color-success); color: var(--color-text); }
 .studio-canvas-tag.is-health.is-warning { border-color: var(--color-warning); color: var(--color-text); }
@@ -2740,3 +2742,17 @@ a.sidebar-utility { text-decoration: none; }
 /* UXP1-V025: in a FilterBar, a date and time field and a text field are wide enough for their value or placeholder. */
 .filter-bar .field:has(input[type='datetime-local']) { flex: 1 1 13rem; min-width: 13rem; }
 .filter-bar .field:has(input[type='text']) { flex: 1 1 12rem; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   LP6.5 organization designer fixes (UXP2-102, 105, 108, 119, 123, 214). Opening the Design tab brings a sticky tab
+   bar to the top, as run detail does, and the section is a screen tall so it can. */
+.org-detail-tabs { position: sticky; top: calc(-1 * var(--spacing-lg)); padding-top: var(--spacing-lg); margin-top: calc(-1 * var(--spacing-lg)); z-index: 5; background: var(--color-background); }
+/* position: relative keeps the screen-reader-only labels inside the scrolling content, so they do not make the window scroll too. */
+.org-design-section { position: relative; min-block-size: calc(100vh - var(--header-height) - 4rem); }
+.org-design-readonly { margin-block-end: var(--spacing-sm); }
+.org-keeper-others { display: flex; flex-direction: column; gap: 2px; }
+.org-keeper-names { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.org-keeper-notice { margin-block-end: var(--spacing-sm); }
+.org-keeper-notice .warning-banner, .org-keeper-notice .info-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-sm); }
+.org-remove-keepers { display: flex; flex-direction: column; gap: var(--spacing-sm); margin-block-start: var(--spacing-sm); }
+.org-publish-outside { display: flex; flex-direction: column; gap: 4px; }

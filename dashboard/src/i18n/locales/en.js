@@ -10682,3 +10682,76 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
   "emptyBody": "A connection tells Garrison which harness or model endpoint runs an agent, with its model, settings, and secrets. Add one, then choose it for an architect or a deployment."
  }
 });
+
+// LP6.5 (UX pass 2, organization designer): keepers on the canvas, read-only Design, removing a unit with keepers,
+// and the canvas tour text (UXP2-102, 106, 108, 109, 119, 121, 123, 125).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "components": {
+  "orgDesigner": {
+   "readOnlyBanner": "You can look at this design but not change it. {{reason}}",
+   "narrowKept": "The unsaved budget for {{units}} is kept. Widen the window to finish it on the canvas.",
+   "palette": {
+    "readOnlyHint": "The tenant's agents, each with the unit it already sits in."
+   },
+   "keepers": {
+    "hint": "A keeper is a standing job an agent does on a wake schedule. Each position carries one keeper at a time. An agent may have more, and you choose which one is attached here.",
+    "wakingNow": "Waking now",
+    "createAnother": "Add another keeper",
+    "createAnotherTitle": "Another keeper for {{name}}",
+    "others": "Keepers of {{name}} you can attach:",
+    "othersAttached": "Other keepers of {{name}}, not attached here:",
+    "noDeployment": "{{name}} has no deployment yet, so a keeper would have nothing to run its ticks on. Make one with New deployment. What you typed here is kept.",
+    "newDeployment": "New deployment",
+    "noDeploymentElsewhere": "Create a deployment for this agent on the Deployments page, then open this form again. What you typed is kept.",
+    "deploymentTitle": "New deployment for {{name}}",
+    "restored": "This form holds what you typed last time.",
+    "startOver": "Start over"
+   },
+   "removeKeepers": {
+    "warning_one": "The people in this unit carry {{count}} active keeper. It keeps waking after the unit is removed, outside this organization's budgets, freezes, and chain of command.",
+    "warning_other": "The people in this unit carry {{count}} active keepers. They keep waking after the unit is removed, outside this organization's budgets, freezes, and chain of command.",
+    "inactive_one": "The people in this unit carry {{count}} keeper. It is not active, so it does not wake.",
+    "inactive_other": "The people in this unit carry {{count}} keepers. None is active, so none wakes.",
+    "pause_one": "Pause the active keeper too",
+    "pause_other": "Pause the {{count}} active keepers too",
+    "cannotPause": "Pausing is not available here. Pause the keeper from its page.",
+    "paused_one": "Paused {{names}}, the keeper in {{unit}}.",
+    "paused_other": "Paused {{count}} keepers in {{unit}}: {{names}}.",
+    "pauseFailed": "Could not pause {{name}}: {{reason}}"
+   }
+  },
+  "studio": {
+   "canvas": {
+    "org": {
+     "orgHintReadOnly": "Select a unit to see its lead, members, and peer lines. Units sit below the unit they report to, joined by a line.",
+     "removeMessageTree": "Remove unit {{name}} from the working tree of organization {{organization}}? Peer lines that name it go too. Nothing changes live until you publish. A unit with units below it cannot be removed."
+    }
+   }
+  }
+ },
+ "views": {
+  "organizationDetail": {
+   "keepersLeftOutside_one": "{{count}} active keeper loses its place in the organization with this publish. It keeps waking, outside the organization's budgets, freezes, and chain of command. Pause it from its page, or attach it to a position again.",
+   "keepersLeftOutside_other": "{{count}} active keepers lose their place in the organization with this publish. They keep waking, outside the organization's budgets, freezes, and chain of command. Pause them from their pages, or attach them to positions again.",
+   "keeperWasIn": "was in {{unit}}"
+  }
+ },
+ "tours": {
+  "buildATeam": {
+   "steps": {
+    "canvas": {
+     "body": "Each box is a unit, with its lead and members. A solid line runs down from a unit to each unit that reports to it. Dotted lines are peer lines, which let two units message each other directly."
+    }
+   }
+  }
+ }
+});

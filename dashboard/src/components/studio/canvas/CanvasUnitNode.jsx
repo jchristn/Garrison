@@ -16,7 +16,8 @@ const compactSelector = (s) => s.transform[2] < COMPACT_BELOW_ZOOM;
  *
  * The organization designer (LP3.3 to LP3.9) adds, through `data`: a drop target for agents dragged from the people
  * palette (the box adds a member, the lead row makes the lead; `onDropAgent(unit, agent, as)`), a keeper badge with
- * the next wake on each person (`keepers`: { agent: text }), the number of problems the live checks found, and the
+ * the next wake on each person (`keepers`: { agent: text }, drawn on its own line under the person so neither is cut,
+ * UXP2-208), the number of problems the live checks found, and the
  * read-only overlays of the Chart tab (`overlay`: { health, healthTone, lines[] }).
  *
  * UXP1-V002: the card sits in a top-down tree, with the reporting line arriving at its top handle and leaving from its
@@ -55,7 +56,7 @@ function CanvasUnitNode({ data, selected }) {
       : {};
   const badge = (name) =>
     keepers[name] ? (
-      <span className="studio-canvas-tag is-keeper" data-keeper-badge={name}>
+      <span className="studio-canvas-tag is-keeper" data-keeper-badge={name} title={keepers[name]}>
         {keepers[name]}
       </span>
     ) : null;
