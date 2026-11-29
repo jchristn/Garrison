@@ -11125,3 +11125,82 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
   }
  }
 });
+
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+ "messages": {
+  "wait": {
+   "badge": "等待中：{{reason}}",
+   "labels": {
+    "KillSwitch": "紧急停止开关",
+    "WakeLimit": "唤醒上限",
+    "KeeperInactive": "没有活动的守护者",
+    "RecipientMissing": "找不到收件人",
+    "CallerNotPermitted": "发件人无权限",
+    "Frozen": "已冻结",
+    "BudgetExhausted": "预算已用完",
+    "NoActiveDeployment": "没有活动的部署",
+    "AgentInactive": "智能体未启用",
+    "RunRefused": "运行被拒绝",
+    "WakeFailed": "唤醒失败"
+   },
+   "reasons": {
+    "KillSwitch": "没有唤醒收件人，因为租户的自主紧急停止开关已打开。在关闭之前，紧急邮件和普通邮件一样等待。",
+    "WakeLimit": "没有唤醒收件人，因为它在过去一小时内已有 Messaging.UrgentWakesPerHour 次紧急唤醒。消息等待下一次周期或 garrison_read_inbox。",
+    "KeeperInactive": "没有唤醒收件人，因为它的守护者都未处于活动状态。恢复一个守护者，否则消息将等待 garrison_read_inbox。",
+    "RecipientMissing": "没有唤醒收件人，因为找不到收件智能体。",
+    "CallerNotPermitted": "没有唤醒收件人，因为发送消息的人无权在此租户中运行该智能体。",
+    "Frozen": "没有唤醒收件人，因为它的部署或应用已被冻结。消息会等到解除冻结。",
+    "BudgetExhausted": "没有唤醒收件人，因为某个组织单元的预算限制了该智能体。",
+    "NoActiveDeployment": "没有唤醒收件人，因为该智能体没有权重大于零的活动部署。请创建或启用一个。",
+    "AgentInactive": "没有唤醒收件人，因为收件智能体未启用。",
+    "RunRefused": "没有唤醒收件人，因为服务器拒绝了本应携带它的运行。下方的详情说明了原因。",
+    "WakeFailed": "没有唤醒收件人，因为唤醒因错误而失败。下方的详情说明了出错之处。"
+   },
+   "unknown": "没有唤醒收件人（{{reason}}）。",
+   "recorded": "记录于 {{when}}。",
+   "normal": "普通邮件会在收件箱中等待，直到收件人的守护者下一次周期或下一次调用 garrison_read_inbox。",
+   "urgentNoReason": "紧急邮件会立即唤醒收件人。没有记录等待原因，所以它可能即将送达。"
+  }
+ },
+ "trail": {
+  "drawer": {
+   "redactedNeeds": "要查看它，你需要对 {{resource}} 的 {{operation}} 权限。管理员可以通过角色授予你。"
+  }
+ },
+ "wizard": {
+  "keeper": {
+   "quietSummary": "假 harness 上示例守护者的周期：没有要检查的内容，所以无事可做。"
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "unreportedFix": "当守护者的目标要求时，模型会这样做。假 harness 只有在其脚本调用该工具时才会这样做：设置向导的示例守护者运行在一个由 mcpInvoke 参数发出该调用的部署上，因此它的周期会报告“平静”。"
+  }
+ },
+ "resources": {
+  "messages": {
+   "columns": {
+    "reason": "拒绝或等待"
+   }
+  }
+ },
+ "common": {
+  "generic": {
+   "choose": "请选择"
+  }
+ }
+});

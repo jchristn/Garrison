@@ -66,9 +66,27 @@ Normal mail waits in the inbox. When the recipient's keeper next ticks, the tick
 Urgent mail wakes the recipient now:
 
 - If the agent has an active keeper, Garrison brings that keeper's next wake forward to now with wake source `Message`. A keeper that is paused, frozen, or over its daily budget is not woken; its mail waits.
-- If the agent has no keeper, Garrison starts a run of kind `Message` on its default active deployment. The run's input is `builtin/message-wake` followed by the whole inbox, and every message it carries is marked delivered to it. The run executes as the person behind the sender: the one who started the sending run, or the person who sent the message. That person must still be active and allowed to run the agent in this tenant. A system administrator qualifies in every tenant, even though their user belongs to their own. When the person no longer qualifies, the message waits in the inbox and the server log says why.
+- If the agent has no keeper, Garrison starts a run of kind `Message` on its default active deployment. The run's input is `builtin/message-wake` followed by the whole inbox, and every message it carries is marked delivered to it. The run executes as the person behind the sender: the one who started the sending run, or the person who sent the message. That person must still be active and allowed to run the agent in this tenant. A system administrator qualifies in every tenant, even though their user belongs to their own. When the person no longer qualifies, the message waits in the inbox with `waitReason` `CallerNotPermitted`, and the server log says why.
 
 Urgent wakes are limited to `Messaging.UrgentWakesPerHour` per recipient (12 by default). Above the limit, and while the [autonomy kill switch](BRAKES.md) is on, an urgent message waits like a normal one.
+
+When an urgent message does not wake its recipient, the message records why in `waitReason`, with a sentence from the server in `waitDetail` and the time in `waitReasonUtc`. The console shows it on the message and in its thread. The reasons are:
+
+| `waitReason` | Why the message waits |
+|---|---|
+| `KillSwitch` | The tenant's autonomy kill switch is on |
+| `WakeLimit` | The recipient reached `Messaging.UrgentWakesPerHour`, or the limit is 0 |
+| `KeeperInactive` | The recipient has keepers, but none is active |
+| `RecipientMissing` | The recipient agent was not found |
+| `CallerNotPermitted` | The person behind the send may not run the recipient in this tenant (missing, inactive, or without Create on Run) |
+| `Frozen` | The recipient's deployment or app is frozen, so the `Message` run was refused |
+| `BudgetExhausted` | An organization unit budget caps the recipient |
+| `NoActiveDeployment` | The recipient has no active deployment with a weight above zero |
+| `AgentInactive` | The recipient agent is inactive |
+| `RunRefused` | The `Message` run was refused for another reason, which `waitDetail` names |
+| `WakeFailed` | The wake failed with an error, which `waitDetail` names |
+
+The reason is cleared when the message is delivered (by a later tick, a later `Message` run, or `garrison_read_inbox`) or when a later urgent wake succeeds. A `Normal` message never carries one: it waits for the next tick or `garrison_read_inbox` by design. The detail is written by the server and never contains the message's subject or body.
 
 ### Coalescing
 

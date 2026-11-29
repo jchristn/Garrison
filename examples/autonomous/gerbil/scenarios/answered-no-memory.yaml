@@ -1,0 +1,17 @@
+# Fake gerbil, scenario 4 of 4 on a server with agent memory off: the on-call person answers "wait".
+# The answer wakes the keeper (wake source EscalationAnswer). With memory off the keeper cannot remember the instruction,
+# so this tick writes nothing and says so; it completes Acted. Use scenarios/answered.yaml when memory is on
+# (GARRISON_AGENT_MEMORY_ENABLE=true): that tick writes on-call-instruction to memory. scripts/run-autonomy-example.sh
+# reads the server's agentMemoryEnabled and applies the right one.
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: gerbil
+spec:
+  agent: gerbil
+  harnessProfile: autonomy-script
+  timeoutSeconds: 120
+  prompts:
+    System: gerbil-system
+  parameters:
+    step1: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"On-call answered wait. Agent memory is off on this server, so the instruction could not be remembered for later ticks. Kept watching."}'

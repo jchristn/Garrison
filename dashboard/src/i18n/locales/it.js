@@ -11171,3 +11171,82 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
   }
  }
 });
+
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(it, {
+ "messages": {
+  "wait": {
+   "badge": "In attesa: {{reason}}",
+   "labels": {
+    "KillSwitch": "Arresto d'emergenza",
+    "WakeLimit": "Limite di risvegli",
+    "KeeperInactive": "Nessun custode attivo",
+    "RecipientMissing": "Destinatario mancante",
+    "CallerNotPermitted": "Mittente non autorizzato",
+    "Frozen": "Congelato",
+    "BudgetExhausted": "Budget esaurito",
+    "NoActiveDeployment": "Nessun deployment attivo",
+    "AgentInactive": "Agente inattivo",
+    "RunRefused": "Esecuzione rifiutata",
+    "WakeFailed": "Risveglio non riuscito"
+   },
+   "reasons": {
+    "KillSwitch": "Non ha svegliato il destinatario perché l'arresto d'emergenza dell'autonomia del tenant è attivo. La posta urgente attende come quella normale finché non viene disattivato.",
+    "WakeLimit": "Non ha svegliato il destinatario perché ha già avuto Messaging.UrgentWakesPerHour risvegli urgenti nell'ultima ora. Attende il prossimo ciclo o garrison_read_inbox.",
+    "KeeperInactive": "Non ha svegliato il destinatario perché nessuno dei suoi custodi è attivo. Riprendi un custode, altrimenti il messaggio attende garrison_read_inbox.",
+    "RecipientMissing": "Non ha svegliato il destinatario perché l'agente destinatario non è stato trovato.",
+    "CallerNotPermitted": "Non ha svegliato il destinatario perché la persona che ha inviato il messaggio non può eseguire quell'agente in questo tenant.",
+    "Frozen": "Non ha svegliato il destinatario perché il suo deployment o la sua app è congelato. Attende che il congelamento venga revocato.",
+    "BudgetExhausted": "Non ha svegliato il destinatario perché un budget di un'unità dell'organizzazione limita quell'agente.",
+    "NoActiveDeployment": "Non ha svegliato il destinatario perché l'agente non ha un deployment attivo con peso maggiore di zero. Creane o attivane uno.",
+    "AgentInactive": "Non ha svegliato il destinatario perché l'agente destinatario è inattivo.",
+    "RunRefused": "Non ha svegliato il destinatario perché il server ha rifiutato l'esecuzione che l'avrebbe portato. Il dettaglio qui sotto dice perché.",
+    "WakeFailed": "Non ha svegliato il destinatario perché il risveglio è fallito con un errore. Il dettaglio qui sotto dice cosa è andato storto."
+   },
+   "unknown": "Non ha svegliato il destinatario ({{reason}}).",
+   "recorded": "Registrato {{when}}.",
+   "normal": "La posta normale attende nella casella fino al prossimo ciclo del custode del destinatario o alla sua prossima chiamata a garrison_read_inbox.",
+   "urgentNoReason": "La posta urgente sveglia subito il destinatario. Non è stato registrato alcun motivo di attesa, quindi probabilmente sta per essere consegnata."
+  }
+ },
+ "trail": {
+  "drawer": {
+   "redactedNeeds": "Per vederlo ti serve {{operation}} su {{resource}}. Un amministratore può dartelo con un ruolo."
+  }
+ },
+ "wizard": {
+  "keeper": {
+   "quietSummary": "Ciclo del custode di esempio sull'harness fittizio: niente da controllare, quindi niente da fare."
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "unreportedFix": "Un modello lo fa quando l'obiettivo del custode lo chiede. L'harness fittizio non lo fa a meno che il suo script non chiami lo strumento: il custode di esempio della procedura guidata gira su un deployment il cui parametro mcpInvoke fa quella chiamata, quindi i suoi cicli riportano Calmo."
+  }
+ },
+ "resources": {
+  "messages": {
+   "columns": {
+    "reason": "Rifiuto o attesa"
+   }
+  }
+ },
+ "common": {
+  "generic": {
+   "choose": "Scegli"
+  }
+ }
+});

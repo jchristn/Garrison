@@ -24,16 +24,16 @@ describe('Follow a request picks a multi-agent request (UXP1-S010)', () => {
     expect(records.run).toBe('run_hop');
   });
 
-  it('falls back to the newest run when no run is a hop', async () => {
+  it('falls back to the newest run a person started when no run is a hop', async () => {
     const apiClient = { listRuns: vi.fn(async () => ({ items: [runs[0], runs[2]] })) };
-    expect((await resolveTourRecords(apiClient, 'default', tour)).run).toBe('run_tick');
+    expect((await resolveTourRecords(apiClient, 'default', tour)).run).toBe('run_old');
   });
 
-  it('keeps the newest run for other tours', async () => {
+  it('opens the newest run a person started for other tours, not a newer keeper tick (LP6.5)', async () => {
     const apiClient = { listRuns: vi.fn(async () => ({ items: runs })) };
     const records = await resolveTourRecords(apiClient, 'default', findTour('run-an-agent'));
-    expect(apiClient.listRuns).toHaveBeenCalledWith('default', { pageNumber: 1, pageSize: 1 });
-    expect(records.run).toBe('run_tick');
+    expect(apiClient.listRuns).toHaveBeenCalledWith('default', { pageNumber: 1, pageSize: HOP_RUN_SCAN });
+    expect(records.run).toBe('run_old');
   });
 
   it('counts a tenant with only single-agent runs as having no trail to follow', async () => {

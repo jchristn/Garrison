@@ -5577,3 +5577,24 @@ tips.views.studio.discardPending = "Supprime définitivement ce brouillon après
   "tenantNamed": "Vous travaillez dans le tenant {{name}} ({{tenant}}). Tous les enregistrements et exécutions que vous voyez lui appartiennent."
  }
 });
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "resources": {
+  "messages": {
+   "reason": "Pourquoi les garde-fous anti-boucle ont refusé le message, avec leur détail ; ou, pour un message urgent en file, pourquoi il n'a pas réveillé son destinataire. Vide sinon."
+  }
+ }
+});

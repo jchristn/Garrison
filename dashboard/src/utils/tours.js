@@ -239,6 +239,44 @@ export function placeTourCard({ rect, cardHeight = 200, viewport, rtl = false, g
 
 const asItems = (r) => (Array.isArray(r) ? r : r?.items || []);
 
+/** Where the setup wizard remembers the test run it started, per tenant, so the Run an agent tour opens that run. */
+export function wizardRunKey(tenantId) {
+  return `garrison_wizard_run:${tenantId || ''}`;
+}
+
+/** Remember the setup wizard's test run for the tours. Storage may be unavailable; the tours then pick by kind. */
+export function rememberWizardRun(tenantId, runId) {
+  try {
+    if (runId) window.localStorage.setItem(wizardRunKey(tenantId), runId);
+  } catch {
+    // Private windows and blocked storage: nothing to remember.
+  }
+}
+
+function rememberedWizardRun(tenantId) {
+  try {
+    return window.localStorage.getItem(wizardRunKey(tenantId)) || null;
+  } catch {
+    return null;
+  }
+}
+
+// Kinds of run a person starts. Keeper ticks, message wakes, delegations, triggers, evals, and shadows are not.
+const PERSON_RUN_KINDS = ['Invoke', 'Test', 'Retry', 'Playground', 'Pipeline'];
+
+/**
+ * The run a tour about one run opens: the setup wizard's own test run when it is among the newest, else the newest run
+ * a person started, else the newest run (UXP2 verification: right after the wizard the newest run is a keeper tick).
+ */
+export function pickPersonRun(items, preferredId = null) {
+  const list = asItems(items);
+  if (preferredId) {
+    const preferred = list.find((r) => r?.id === preferredId);
+    if (preferred) return preferred;
+  }
+  return list.find((r) => PERSON_RUN_KINDS.includes(r?.kind || 'Invoke')) || list[0] || null;
+}
+
 /** How many of the newest runs a tour about trails looks through for a hop of a longer request. */
 export const HOP_RUN_SCAN = 100;
 
@@ -275,7 +313,7 @@ export function pickOrganization(items) {
 }
 
 /**
- * Fill the placeholders a tour uses from the tenant's own records: the newest run, an organization and its root unit,
+ * Fill the placeholders a tour uses from the tenant's own records: a run (see pickPersonRun), an organization and its root unit,
  * and the first keeper. A placeholder with no record stays missing, and its steps are skipped with a note.
  */
 export async function resolveTourRecords(apiClient, tenantId, tour) {
@@ -286,9 +324,9 @@ export async function resolveTourRecords(apiClient, tenantId, tour) {
     // A tour about trails opens the newest run that is a hop of a longer request, so its trail crosses agents
     // (UXP1-S010); without one, and for every other tour, the newest run.
     const trails = tour?.sample?.needs === 'trails';
-    const r = await settle(apiClient.listRuns?.(tenantId, { pageNumber: 1, pageSize: trails ? HOP_RUN_SCAN : 1 }));
+    const r = await settle(apiClient.listRuns?.(tenantId, { pageNumber: 1, pageSize: HOP_RUN_SCAN }));
     const items = asItems(r);
-    records.run = (trails ? pickHopRun(items)?.id : null) || items[0]?.id || null;
+    records.run = (trails ? pickHopRun(items)?.id : null) || pickPersonRun(items, rememberedWizardRun(tenantId))?.id || null;
   }
   if (wanted.includes('keeper')) {
     const r = await settle(apiClient.listMandates?.(tenantId, { pageNumber: 1, pageSize: 1 }));

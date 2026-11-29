@@ -31,3 +31,9 @@ Task LP6.5 in `LEARNABILITY_PLAN.md`. One row per finding from `ux-pass-2-findin
 - Shared components touched: `ConfigFormModal` passes what was typed to `onClose(data)` and takes an optional `notice(data, options)`; the existing callers ignore both. `OrgCanvas` takes `onSelectUnit`, `removeDetails`, and `onUnitRemoved`; the studio's draft canvas does not pass them and keeps the draft wording.
 - The e2e specs (`orgDesigner.spec.js`, `canvasOrg.spec.js`, `tours/build-a-team.spec.js`) do not assert any text or control these fixes changed, so they were left as they are and not run (port 4173 is shared).
 - The seeded server was stopped at the end.
+
+## Follow-up after verification
+
+| Item | What changed | Commit | After image | Status |
+|---|---|---|---|---|
+| Remove unit toast twice | `unitMandateIds` counted a lead's keeper twice when the lead is also listed among the members, so it was paused and reported twice. Each keeper now counts once, and the toast provider shows an identical toast (same type and text) once while it is on screen. Live: removing `dependencies` with "Pause the active keeper too" made one pause request and one toast. Not reproduced before the fix on the seeded organization, whose members do not repeat the lead, so the vitest `uxPass2Gaps` covers the repeated lead. | bfa3baac | `fix-UXP2-remove-unit-toast-after-2.png` | Fixed |

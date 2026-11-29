@@ -5,7 +5,7 @@
 import CopyableId from '../components/CopyableId';
 import { agentSelectLabel } from '../utils/agentLabel';
 import SendMessageModal from '../components/SendMessageModal';
-import { MessageRejectionBadge, MessageStatusBadge, MessageUrgencyBadge } from '../components/MessageBadges';
+import { MessageRejectionBadge, MessageStatusBadge, MessageUrgencyBadge, MessageWaitBadge, messageWaitText } from '../components/MessageBadges';
 import { tip } from '../components/Tooltip';
 import { ENUMS } from '../utils/constants';
 import { pathFor } from '../config/navConfig';
@@ -143,10 +143,17 @@ export const messagesConfig = {
                 </span>
               )}
             </span>
+          ) : r.status === 'Queued' && r.waitReason ? (
+            <span className="message-reason-cell" data-testid="message-wait-reason">
+              <MessageWaitBadge message={r} t={t} />
+              <span className="message-reason-detail" {...tip(r.waitDetail || messageWaitText(t, r.waitReason))}>
+                {truncate(messageWaitText(t, r.waitReason), 80)}
+              </span>
+            </span>
           ) : (
             '-'
           ),
-        { csv: (r) => [r.rejectionReason || '', r.rejectionDetail || ''].filter(Boolean).join(': ') }
+        { csv: (r) => (r.rejectionReason ? [r.rejectionReason, r.rejectionDetail || ''] : r.status === 'Queued' && r.waitReason ? [r.waitReason, r.waitDetail || ''] : []).filter(Boolean).join(': ') }
       ),
       col(t, 'hopCount', (r) => formatNumber(r.hopCount ?? 0, {}, lng), { defaultHidden: true, cellClass: 'right', csv: (r) => String(r.hopCount ?? 0) }),
       col(t, 'deliveredRunId', (r) => (r.deliveredRunId ? <CopyableId value={r.deliveredRunId} /> : '-'), { cellClass: 'cell-id', defaultHidden: true }),

@@ -18,7 +18,7 @@ import { pathFor } from '../config/navConfig';
 import { errorMessage } from '../utils/errors';
 import { blankKeeper, keeperErrors, keeperToBody } from '../utils/keepers';
 import { useTours } from '../context/TourContext';
-import { manifestKindLabel, tenantAgentSummary, writeUserFlag } from '../utils/tours';
+import { manifestKindLabel, rememberWizardRun, tenantAgentSummary, writeUserFlag } from '../utils/tours';
 import { DASHBOARD_BASE } from '../config/navConfig';
 
 const RESULT_TONE = { Created: 'success', Updated: 'info', Unchanged: 'neutral', Failed: 'danger' };
@@ -49,6 +49,44 @@ function AppliedSummary({ result, t }) {
       </ul>
     </div>
   );
+}
+
+/** The fake harness call that ends each sample keeper tick Quiet (UXP2-013): server, tool, and arguments as JSON. */
+export function quietTickInvoke(summary) {
+  return `garrison,garrison_keeper_complete_tick,${JSON.stringify({ outcome: 'Quiet', summary })}`;
+}
+
+/**
+ * The deployment the sample keeper runs on (UXP2-013). The fake harness reports a tick only when its script calls
+ * garrison_keeper_complete_tick, so the keeper gets its own deployment on builtin/fake whose mcpInvoke parameter makes
+ * that call. Its weight is 0, so the agent's ordinary runs keep using the default deployment. An earlier one is reused.
+ * When builtin/fake cannot be found, the agent's default deployment is used (its ticks then end Not reported).
+ */
+export async function keeperDeployment(apiClient, tenantId, agent, deployments, summary) {
+  const name = `${agent.name}-keeper`;
+  const existing = deployments.find((d) => d.name === name && d.agentId === agent.id);
+  if (existing) return existing;
+  const fallback = deployments.find((d) => d.name === 'echo-agent-default') || deployments.find((d) => d.agentId === agent.id) || null;
+  let fake = null;
+  try {
+    const builtIns = await apiClient.listBuiltInHarnessProfiles();
+    const list = Array.isArray(builtIns) ? builtIns : builtIns?.items || [];
+    fake = list.find((p) => p.name === 'builtin/fake') || null;
+  } catch {
+    fake = null;
+  }
+  if (!fake) return fallback;
+  return apiClient.createDeployment(tenantId, {
+    name,
+    agentId: agent.id,
+    harnessProfileId: fake.id,
+    environment: 'dev',
+    active: true,
+    weight: 0,
+    timeoutSeconds: 120,
+    parameters: [{ name: 'mcpInvoke', value: quietTickInvoke(summary) }],
+    resourceBindings: []
+  });
 }
 
 // The architect fields come with the studio chunk, loaded only when the Agent Studio step opens.
@@ -200,7 +238,7 @@ export default function SetupWizard() {
       const agent = (agents.items || []).find((a) => a.name === 'echo-agent') || (agents.items || [])[0];
       if (!agent) throw new Error(t('wizard.noAgent'));
       const deployments = await apiClient.listDeployments(tenantId, { pageNumber: 1, pageSize: 10, agentId: agent.id });
-      const deployment = (deployments.items || []).find((d) => d.name === 'echo-agent-default') || (deployments.items || []).find((d) => d.agentId === agent.id) || null;
+      const deployment = await keeperDeployment(apiClient, tenantId, agent, deployments.items || [], t('wizard.keeper.quietSummary'));
       const body = keeperToBody({ ...blankKeeper(), name, objective, description: t('wizard.keeper.description'), agentId: agent.id, deploymentId: deployment?.id || '' }, 'create');
       const created = await apiClient.createMandate(tenantId, body);
       setKeeper(created || { name });
@@ -222,6 +260,7 @@ export default function SetupWizard() {
       if (!agent) throw new Error(t('wizard.noAgent'));
       const run = await apiClient.invokeAgent(tenantId, agent.id, { input: message }, { wait: false });
       const id = run?.id || run?.run?.id;
+      rememberWizardRun(tenantId, id);
       close(true);
       if (id) navigate(pathFor('runs', id));
     } catch (e) {

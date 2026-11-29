@@ -96,5 +96,24 @@ namespace Garrison.Core.Responses
         /// tokens. Only this answer is returned, never the password or its hash.
         /// </summary>
         public bool PasswordIsDefault { get; set; } = false;
+
+        /// <summary>
+        /// Names of the roles a signed-in user holds in the tenant through active assignments, sorted, so the dashboard
+        /// can show the person's role by name (for example Editor). Empty for access keys, run tokens, and a user with no
+        /// assignment. Never null.
+        /// </summary>
+        public List<string> RoleNames
+        {
+            get
+            {
+                return _RoleNames;
+            }
+            set
+            {
+                _RoleNames = value ?? new List<string>();
+            }
+        }
+
+        private List<string> _RoleNames = new List<string>();
     }
 }

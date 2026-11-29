@@ -571,6 +571,7 @@ namespace Garrison.Server.Runtime
                     if (active.Any(f => f.TargetKind == FreezeTargetKindEnum.TenantAutonomy))
                     {
                         _Logging.Info(_Header + message.Id + " is urgent but the autonomy kill switch is on; it waits in the inbox");
+                        await WaitsAsync(message, MessageWaitReasonEnum.KillSwitch, "The tenant's autonomy kill switch is on, so urgent mail waits like normal mail until it is lifted.", token).ConfigureAwait(false);
                         return;
                     }
                 }
@@ -578,6 +579,7 @@ namespace Garrison.Server.Runtime
                     || await _Database.AgentMessages.CountWakesAsync(message.TenantId, message.RecipientAgentId, Now().AddHours(-1), token).ConfigureAwait(false) >= _Options.UrgentWakesPerHour)
                 {
                     _Logging.Info(_Header + message.Id + " is urgent but agent " + message.RecipientAgentId + " reached Messaging.UrgentWakesPerHour; it waits in the inbox");
+                    await WaitsAsync(message, MessageWaitReasonEnum.WakeLimit, "The recipient reached Messaging.UrgentWakesPerHour (" + _Options.UrgentWakesPerHour.ToString(CultureInfo.InvariantCulture) + ") urgent wakes in the last hour.", token).ConfigureAwait(false);
                     return;
                 }
 
@@ -587,11 +589,13 @@ namespace Garrison.Server.Runtime
                     // A keeper drains its inbox at its next tick; an urgent message brings that tick forward. Single-flight
                     // holds: a running tick finishes first, and the compare-and-set claim starts exactly one tick.
                     Mandate? keeper = mandates.Objects.Where(m => m.Status == MandateStatusEnum.Active).OrderBy(m => m.CreatedUtc).ThenBy(m => m.Id, StringComparer.Ordinal).FirstOrDefault();
-                    if (keeper == null) return;
-                    if (await _Database.Mandates.RequestWakeAsync(message.TenantId, keeper.Id, WakeSourceEnum.Message, Now(), token).ConfigureAwait(false))
+                    if (keeper != null && await _Database.Mandates.RequestWakeAsync(message.TenantId, keeper.Id, WakeSourceEnum.Message, Now(), token).ConfigureAwait(false))
                     {
                         await WokeAsync(message, "keeper " + keeper.Id, token).ConfigureAwait(false);
+                        return;
                     }
+                    _Logging.Info(_Header + message.Id + " is urgent but no keeper of agent " + message.RecipientAgentId + " is active; it waits in the inbox");
+                    await WaitsAsync(message, MessageWaitReasonEnum.KeeperInactive, "The recipient has keepers, but none is active, so no tick can be brought forward. Resume a keeper, or read the inbox with garrison_read_inbox.", token).ConfigureAwait(false);
                     return;
                 }
 
@@ -601,13 +605,46 @@ namespace Garrison.Server.Runtime
             {
                 // The message is stored and queued; a failed wake leaves it for the next tick or garrison_read_inbox.
                 _Logging.Warn(_Header + message.Id + " is queued but its urgent wake failed: " + e.Message);
+                await WaitsAsync(message, MessageWaitReasonEnum.WakeFailed, "The urgent wake failed: " + e.Message, CancellationToken.None).ConfigureAwait(false);
             }
+        }
+
+        private async Task WaitsAsync(AgentMessage message, MessageWaitReasonEnum reason, string? detail, CancellationToken token)
+        {
+            DateTime now = Now();
+            try
+            {
+                await _Database.AgentMessages.SetWaitReasonAsync(message.TenantId, message.Id, reason, detail, now, token).ConfigureAwait(false);
+                message.WaitReason = reason;
+                message.WaitDetail = detail;
+                message.WaitReasonUtc = now;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // The reason is a hint for people; the message stays queued either way.
+                _Logging.Warn(_Header + "could not record why " + message.Id + " waits: " + e.Message);
+            }
+        }
+
+        private static MessageWaitReasonEnum RefusalReason(Exception e)
+        {
+            if (e is FrozenException) return MessageWaitReasonEnum.Frozen;
+            if (e is ConflictException conflict)
+            {
+                if (conflict.Code == "BudgetExhausted") return MessageWaitReasonEnum.BudgetExhausted;
+                if (conflict.Code == "NoActiveDeployment" || conflict.Code == "DeploymentInactive") return MessageWaitReasonEnum.NoActiveDeployment;
+                if (conflict.Code == "AgentInactive") return MessageWaitReasonEnum.AgentInactive;
+            }
+            return MessageWaitReasonEnum.RunRefused;
         }
 
         private async Task WokeAsync(AgentMessage message, string what, CancellationToken token)
         {
             await _Database.AgentMessages.SetWokeAsync(message.TenantId, message.Id, token).ConfigureAwait(false);
             message.WokeRecipient = true;
+            message.WaitReason = null;
+            message.WaitDetail = null;
+            message.WaitReasonUtc = null;
             GarrisonMetrics.Count(GarrisonMetricCatalog.Messages, "urgency", Label(message.Urgency), "outcome", "woke");
             _Logging.Info(_Header + message.Id + " woke " + what + " of agent " + message.RecipientAgentId);
         }
@@ -615,11 +652,16 @@ namespace Garrison.Server.Runtime
         private async Task<bool> StartMessageRunAsync(AgentMessage message, WakeCaller caller, CancellationToken token)
         {
             Agent? agent = await _Database.Agents.ReadAsync(message.TenantId, message.RecipientAgentId, token).ConfigureAwait(false);
-            if (agent == null) return false;
+            if (agent == null)
+            {
+                await WaitsAsync(message, MessageWaitReasonEnum.RecipientMissing, "Agent " + message.RecipientAgentId + " was not found.", token).ConfigureAwait(false);
+                return false;
+            }
             string? denied = await _RunAs.DeniedAsync(message.TenantId, caller.Type, caller.Id, caller.Name, agent.Id, "Message " + message.Id, token, "Send the request again as a user of this tenant, or read the inbox with garrison_read_inbox.").ConfigureAwait(false);
             if (denied != null)
             {
                 _Logging.Info(_Header + message.Id + " is urgent but did not wake agent " + agent.Name + " and waits in the inbox. " + denied);
+                await WaitsAsync(message, MessageWaitReasonEnum.CallerNotPermitted, denied, token).ConfigureAwait(false);
                 return false;
             }
 
@@ -659,6 +701,7 @@ namespace Garrison.Server.Runtime
             {
                 await ReleaseDeliveryAsync(delivery).ConfigureAwait(false);
                 _Logging.Warn(_Header + message.Id + " could not start a Message run of agent " + agent.Name + "; it waits in the inbox: " + e.Message);
+                await WaitsAsync(message, RefusalReason(e), e.Message, token).ConfigureAwait(false);
                 return false;
             }
         }

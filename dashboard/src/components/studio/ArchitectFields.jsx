@@ -1,4 +1,4 @@
-import { isConnection } from '../../utils/runtimeProfiles';
+import { connectionLabel, deployableConnections, isConnection } from '../../utils/runtimeProfiles';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HarnessRuntimeSummary } from '../HarnessRuntimeFields';
@@ -67,9 +67,11 @@ export default function ArchitectFields({ form, onChange, fieldErrors = {}, onAg
     apiClient
       .listHarnessProfiles(tenantId, { ...page, includeBuiltIn: true })
       .then((r) => {
-        const list = (r.items || []).filter((p) => isConnection(p) && p.active !== false);
+        // UXP2-005: the tenant's connections first, then every active built-in, as the deployment form offers them.
+        const list = deployableConnections(r.items || []);
         setProfiles(list);
-        if (!formRef.current.harnessProfileId && list.length) changeRef.current({ harnessProfileId: list[0].id });
+        const own = list.find((p) => !p.isBuiltIn);
+        if (!formRef.current.harnessProfileId && own) changeRef.current({ harnessProfileId: own.id });
       })
       .catch(() => setProfiles([]));
     apiClient
@@ -133,13 +135,13 @@ export default function ArchitectFields({ form, onChange, fieldErrors = {}, onAg
             <option value="">{t('components.studio.architect.chooseProfile')}</option>
             {profiles.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.harnessType === 'ProviderApi' ? `${p.name} (Ollama / OpenAI)` : p.name}
+                {p.harnessType === 'ProviderApi' ? `${connectionLabel(t, p)} (Ollama / OpenAI)` : connectionLabel(t, p)}
               </option>
             ))}
           </select>,
           harnessProfileHint(t)
         )}
-        <HarnessRuntimeSummary profile={profile} showManage={false} />
+        <HarnessRuntimeSummary profile={profile} showManage={false} hasChoices={profiles.length > 0} />
       </div>
       <details className="connection-advanced"><summary>{t('runtime.advancedArchitect')}</summary>
       <div className="form-grid">

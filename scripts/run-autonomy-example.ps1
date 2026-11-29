@@ -3,7 +3,9 @@
 #
 # With the fake variant (the default) it plays walkthrough 11.1 one tick at a time: healthy (Quiet, the interval
 # doubles), down (Attention, the interval resets), still-down (a non-blocking escalation to the on-call role), and
-# answered (the answer "wait" wakes the keeper, which records it in memory). With -Variant claude-code it applies the
+# answered (the answer "wait" wakes the keeper, which records it in memory; with agent memory off on the server it plays
+# scenarios/answered-no-memory.yaml, whose tick says it could not remember, and skips the memory checks). With
+# -Variant claude-code it applies the
 # Claude Code deployment, wakes the keeper once, and reports how the tick ended.
 #
 # Parameters default to GARRISON_URL, GARRISON_TENANT, GARRISON_TOKEN, GARRISON_EMAIL, GARRISON_PASSWORD,
@@ -77,6 +79,7 @@ function Invoke-Wake { Invoke-Api Post "/mandates/$script:Mandate/wake" | Out-Nu
 function Get-Interval { return [int](Invoke-Api Get "/mandates/$script:Mandate").currentIntervalSeconds }
 
 function Test-Memory([string]$Key, $Tick, [string]$Name) {
+    if (-not $script:MemoryOn) { Info "skipped: $Name (agent memory is off on this server)"; return }
     $entries = Invoke-Api Get "/memory/entries?scopeKind=Agent&scopeId=$script:Agent&maxResults=100"
     $entry = $entries.objects | Where-Object { $_.key -eq $Key } | Select-Object -First 1
     if ($entry -and $entry.writerRunId -eq $Tick.runId) { Pass $Name }
@@ -114,6 +117,16 @@ if (-not $Token) {
 
 $nodes = @((Invoke-RestMethod -Uri "$Url/v1.0/api/nodes" -Headers @{ Authorization = "Bearer $script:Token" } -TimeoutSec 10).objects | Where-Object { $_.status -eq "Ready" }).Count
 if ($nodes -ge 1) { Pass "workers ready ($nodes)" } else { Fail "workers ready" "no worker reports Ready; ticks would stay queued"; exit 1 }
+
+# Agent memory decides which answered scenario is honest: with memory off the tick cannot remember the instruction.
+$script:MemoryOn = $false
+try { $script:MemoryOn = [bool](Invoke-RestMethod -Method Get -Uri "$Url/v1.0/api/server-info" -Headers @{ Authorization = "Bearer $script:Token" } -TimeoutSec 10).agentMemoryEnabled } catch { $script:MemoryOn = $false }
+if ($script:MemoryOn) { Pass "agent memory is on"; $script:Answered = "answered" }
+else {
+    Info "agent memory is off on this server: the ticks cannot remember anything, so the memory checks are skipped and the"
+    Info "answered tick says it could not remember the instruction. Turn it on with GARRISON_AGENT_MEMORY_ENABLE=true."
+    $script:Answered = "answered-no-memory"
+}
 
 # --- Apply ----------------------------------------------------------------------
 if ($Variant -eq "fake") { $result = Invoke-Apply @("gerbil.yaml", "fake-harness.yaml", "scenarios/healthy.yaml") }
@@ -154,15 +167,17 @@ if ($Variant -eq "claude-code") {
         if ($escalation) {
             Pass "a non-blocking escalation to the on-call role"
             Info "$($escalation.id) $($escalation.mode) $($escalation.severity) to $($escalation.targetKind) $($escalation.targetName): $($escalation.question)"
-            Test-Applied (Invoke-Apply @("scenarios/answered.yaml")) "apply scenario answered" | Out-Null
+            Test-Applied (Invoke-Apply @("scenarios/$script:Answered.yaml")) "apply scenario $script:Answered" | Out-Null
             $known = Get-TickIds
             $answered = Invoke-Api Post "/escalations/$($escalation.id)/answer" @{ choice = "wait"; text = "The provider is on it. Keep watching." }
             if ($answered.status -eq "Answered") { Pass "answer the escalation: wait" } else { Fail "answer the escalation" "status $($answered.status)" }
             $tick = Wait-Tick $known
             if ($null -eq $tick) { Fail "the answer wakes the keeper" "no tick finished within $Wait seconds" }
             elseif ($tick.wakeSource -eq "EscalationAnswer" -and $tick.outcome -eq "Acted") {
-                Pass "the answer wakes the keeper, which records it"; Info "tick $($tick.id): $($tick.summary)"
-                Test-Memory "on-call-instruction" $tick "the instruction is in memory"
+                Pass "the answer wakes the keeper"; Info "tick $($tick.id): $($tick.summary)"
+                if ($script:MemoryOn) { Test-Memory "on-call-instruction" $tick "the instruction is in memory" }
+                elseif ("$($tick.summary)" -like "*could not be remembered*") { Pass "with memory off the tick says it could not remember the instruction" }
+                else { Fail "with memory off the tick says it could not remember the instruction" "summary: $($tick.summary)" }
             }
             else { Fail "the answer wakes the keeper" "woke by $($tick.wakeSource), outcome $($tick.outcome): $($tick.summary)" }
         } else {

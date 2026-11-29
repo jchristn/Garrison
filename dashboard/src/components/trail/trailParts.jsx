@@ -7,6 +7,28 @@ import { enumLabel } from '../../utils/enums';
 import { optionalText } from '../../utils/tips';
 import { owningRunId, stateTone } from '../../utils/trailLayout';
 
+// The resource whose Read permission shows each kind of step; it mirrors RunTrailService.ResourceOf on the server.
+const REDACTED_RESOURCE = {
+  Message: 'AgentMessage',
+  Report: 'Report',
+  Escalation: 'Escalation',
+  Approval: 'Approval',
+  FanOutGroup: 'FanOutGroup',
+  PipelineRun: 'PipelineRun',
+  KeeperTick: 'Mandate',
+  Trigger: 'Trigger'
+};
+
+/** The resource type whose Read permission would show a step of this kind (UXP2-120). Runs and replies need Read on Run. */
+export function redactedResource(kind) {
+  return REDACTED_RESOURCE[kind] || 'Run';
+}
+
+/** The sentence naming the permission that would show a redacted step, for example Read on Agent message. */
+export function redactedNeeds(t, kind) {
+  return t('trail.drawer.redactedNeeds', { operation: enumLabel(t, 'operationType', 'Read'), resource: enumLabel(t, 'resourceType', redactedResource(kind)) });
+}
+
 /** Translated label of a node kind. A redacted step shows the kind it hides. */
 export function kindLabel(t, kind) {
   return t(`trail.kinds.${kind}`, { defaultValue: String(kind || '') });

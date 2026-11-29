@@ -83,6 +83,22 @@
       "condition": "{{deployment.parameters.reportTurns}}"
     },
     {
+      "template": "--mcp-config",
+      "condition": "{{deployment.parameters.mcpInvoke}}"
+    },
+    {
+      "template": "$GARRISON_CONFIG_DIR/mcp.json",
+      "condition": "{{deployment.parameters.mcpInvoke}}"
+    },
+    {
+      "template": "--mcp-invoke",
+      "condition": "{{deployment.parameters.mcpInvoke}}"
+    },
+    {
+      "template": "{{deployment.parameters.mcpInvoke}}",
+      "condition": "{{deployment.parameters.mcpInvoke}}"
+    },
+    {
       "template": "--resume",
       "condition": "{{run.resumeSessionId}}"
     },
@@ -99,6 +115,14 @@
       "contentTemplate": "{{prompts.system}}",
       "isSecret": false,
       "condition": "{{prompts.system}}"
+    },
+    {
+      "baseDirectory": "Config",
+      "pathTemplate": "mcp.json",
+      "contentTemplate": "{{> builtin/claude-code-mcp-config}}",
+      "isSecret": true,
+      "condition": "{{deployment.parameters.mcpInvoke}}",
+      "mode": "600"
     }
   ],
   "successExitCodes": [

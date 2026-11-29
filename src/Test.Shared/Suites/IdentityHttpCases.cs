@@ -524,11 +524,12 @@ namespace Test.Shared.Suites
                     Assert.Equal(tenant.Name, details.TenantName, "Details name the tenant");
                 }
 
-                await CreateUserAsync(host, host.TenantId, "own-password@example.com", null, token).ConfigureAwait(false);
+                await CreateUserAsync(host, host.TenantId, "own-password@example.com", "Editor", token).ConfigureAwait(false);
                 using (HttpClient member = await host.UserClientAsync("own-password@example.com", "password123", host.TenantId, token).ConfigureAwait(false))
                 {
                     TokenDetailsResponse details = await HttpTestHelpers.SendAsync<TokenDetailsResponse>(member, HttpMethod.Get, "/v1.0/token/details", null, 200, token).ConfigureAwait(false);
                     Assert.True(!details.PasswordIsDefault, "A user with their own password is not asked to change it");
+                    Assert.True(details.RoleNames.Contains("Editor") && details.RoleNames.SequenceEqual(details.RoleNames.OrderBy(n => n, StringComparer.Ordinal)), "Details name the user's roles, sorted: " + String.Join(",", details.RoleNames));
                 }
 
                 await HttpTestHelpers.SendAsync<User>(host.AdminClient, HttpMethod.Put, "/v1.0/api/tenants/" + host.TenantId + "/users/" + admin.Id, new UserRequest { Password = "a-better-password-1" }, 200, token).ConfigureAwait(false);

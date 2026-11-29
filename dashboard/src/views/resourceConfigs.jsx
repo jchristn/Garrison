@@ -1599,7 +1599,7 @@ export const deploymentsConfig = {
       field(id, t, 'weight', 'number', { min: 0, max: 1000, step: 0 }),
       field(id, t, 'active', 'checkbox', { step: 0 }),
       field(id, t, 'harnessProfileId', 'select', { required: true, options: sel(options.profiles, (p) => connectionLabel(t, p)), step: 1 }),
-      { name: 'runtimeSummary', type: 'custom', step: 1, label: t('runtime.connection'), tip: t('runtime.sharedHint'), render: () => <HarnessRuntimeSummary profile={(options.profiles || []).find((p) => p.id === d.harnessProfileId)} /> },
+      { name: 'runtimeSummary', type: 'custom', step: 1, label: t('runtime.connection'), tip: t('runtime.sharedHint'), render: () => <HarnessRuntimeSummary profile={(options.profiles || []).find((p) => p.id === d.harnessProfileId)} hasChoices={(options.profiles || []).length > 0} /> },
       field(id, t, 'fallbackModel', 'text', { step: 1 }),
       field(id, t, 'effort', 'text', { step: 1 }),
       field(id, t, 'maxTurns', 'number', { min: 1, step: 1 }),

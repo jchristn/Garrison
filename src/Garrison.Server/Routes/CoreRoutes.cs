@@ -1,6 +1,8 @@
 namespace Garrison.Server.Routes
 {
     using System;
+    using System.Collections.Generic;
+    using System.Linq;
     using System.Threading.Tasks;
     using Garrison.Core;
     using Garrison.Core.Enums;
@@ -196,6 +198,23 @@ namespace Garrison.Server.Routes
                 details.FirstName = ctx.User.FirstName;
                 details.LastName = ctx.User.LastName;
                 if (ctx.PrincipalType == PrincipalTypeEnum.User) details.PasswordIsDefault = _DefaultPassword.IsDocumentedDefault(ctx.User.Id, ctx.User.PasswordHash);
+            }
+            if (ctx.PrincipalType == PrincipalTypeEnum.User && !String.IsNullOrEmpty(ctx.TenantId) && !String.IsNullOrEmpty(ctx.UserId))
+            {
+                // The top bar shows the person's role by name instead of a generic "User".
+                List<UserRoleAssignment> assignments = await _Context.Database.UserRoleAssignments.ListByUserAsync(ctx.TenantId, ctx.UserId, context.Token).ConfigureAwait(false);
+                SortedSet<string> names = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (UserRoleAssignment assignment in assignments.Where(a => a.Active))
+                {
+                    string? name = assignment.RoleName;
+                    if (String.IsNullOrEmpty(name) && !String.IsNullOrEmpty(assignment.RoleId))
+                    {
+                        Role? role = await _Context.Database.Roles.ReadAsync(assignment.RoleId, context.Token).ConfigureAwait(false);
+                        name = role?.Name;
+                    }
+                    if (!String.IsNullOrEmpty(name)) names.Add(name);
+                }
+                details.RoleNames = names.ToList();
             }
             if (!String.IsNullOrEmpty(ctx.TenantId))
             {

@@ -11124,3 +11124,82 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   }
  }
 });
+
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "messages": {
+  "wait": {
+   "badge": "待機中: {{reason}}",
+   "labels": {
+    "KillSwitch": "キルスイッチ",
+    "WakeLimit": "起動の上限",
+    "KeeperInactive": "有効なキーパーなし",
+    "RecipientMissing": "受信者が見つからない",
+    "CallerNotPermitted": "送信者に権限なし",
+    "Frozen": "凍結中",
+    "BudgetExhausted": "予算切れ",
+    "NoActiveDeployment": "有効なデプロイなし",
+    "AgentInactive": "エージェント無効",
+    "RunRefused": "実行が拒否された",
+    "WakeFailed": "起動に失敗"
+   },
+   "reasons": {
+    "KillSwitch": "テナントの自律キルスイッチがオンのため、受信者を起動しませんでした。オフになるまで、緊急メールも通常メールと同じように待機します。",
+    "WakeLimit": "受信者は直近 1 時間にすでに Messaging.UrgentWakesPerHour 回の緊急起動を受けているため、起動しませんでした。次のティックか garrison_read_inbox を待ちます。",
+    "KeeperInactive": "受信者のキーパーがどれも有効ではないため、起動しませんでした。キーパーを再開してください。再開しない場合、メッセージは garrison_read_inbox を待ちます。",
+    "RecipientMissing": "受信者のエージェントが見つからないため、起動しませんでした。",
+    "CallerNotPermitted": "送信した人がこのテナントでそのエージェントを実行できないため、起動しませんでした。",
+    "Frozen": "受信者のデプロイまたはアプリが凍結されているため、起動しませんでした。凍結が解除されるまで待機します。",
+    "BudgetExhausted": "組織ユニットの予算がそのエージェントを制限しているため、起動しませんでした。",
+    "NoActiveDeployment": "エージェントに重みが 0 より大きい有効なデプロイがないため、起動しませんでした。作成するか有効にしてください。",
+    "AgentInactive": "受信者のエージェントが無効なため、起動しませんでした。",
+    "RunRefused": "メッセージを運ぶはずの実行をサーバーが拒否したため、起動しませんでした。理由は下の詳細にあります。",
+    "WakeFailed": "起動がエラーで失敗したため、起動しませんでした。何が起きたかは下の詳細にあります。"
+   },
+   "unknown": "受信者を起動しませんでした ({{reason}})。",
+   "recorded": "{{when}} に記録。",
+   "normal": "通常メールは、受信者のキーパーの次のティックか、次の garrison_read_inbox 呼び出しまで受信箱で待機します。",
+   "urgentNoReason": "緊急メールは受信者をすぐに起動します。待機の理由は記録されていないため、まもなく配信されるはずです。"
+  }
+ },
+ "trail": {
+  "drawer": {
+   "redactedNeeds": "表示するには {{resource}} に対する {{operation}} が必要です。管理者がロールで付与できます。"
+  }
+ },
+ "wizard": {
+  "keeper": {
+   "quietSummary": "フェイクハーネス上のサンプルキーパーのティック: 確認するものがないため、することはありません。"
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "unreportedFix": "キーパーの目標がそれを求めると、モデルはこの呼び出しを行います。フェイクハーネスは、スクリプトがこのツールを呼ばない限り行いません。セットアップウィザードのサンプルキーパーは、パラメーター mcpInvoke がこの呼び出しを行うデプロイで動くため、ティックは「異常なし」を報告します。"
+  }
+ },
+ "resources": {
+  "messages": {
+   "columns": {
+    "reason": "拒否または待機"
+   }
+  }
+ },
+ "common": {
+  "generic": {
+   "choose": "選択してください"
+  }
+ }
+});

@@ -11175,3 +11175,82 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
   }
  }
 });
+
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(es, {
+ "messages": {
+  "wait": {
+   "badge": "En espera: {{reason}}",
+   "labels": {
+    "KillSwitch": "Interruptor de emergencia",
+    "WakeLimit": "Límite de despertares",
+    "KeeperInactive": "Ningún guardián activo",
+    "RecipientMissing": "Falta el destinatario",
+    "CallerNotPermitted": "Remitente sin permiso",
+    "Frozen": "Congelado",
+    "BudgetExhausted": "Presupuesto agotado",
+    "NoActiveDeployment": "Sin despliegue activo",
+    "AgentInactive": "Agente inactivo",
+    "RunRefused": "Ejecución rechazada",
+    "WakeFailed": "Despertar fallido"
+   },
+   "reasons": {
+    "KillSwitch": "No despertó al destinatario porque el interruptor de emergencia de autonomía del inquilino está activado. El correo urgente espera como el normal hasta que se desactive.",
+    "WakeLimit": "No despertó al destinatario porque ya tuvo Messaging.UrgentWakesPerHour despertares urgentes en la última hora. Espera al siguiente ciclo o a garrison_read_inbox.",
+    "KeeperInactive": "No despertó al destinatario porque ninguno de sus guardianes está activo. Reanude un guardián, o el mensaje espera a garrison_read_inbox.",
+    "RecipientMissing": "No despertó al destinatario porque no se encontró el agente destinatario.",
+    "CallerNotPermitted": "No despertó al destinatario porque la persona que envió el mensaje no puede ejecutar ese agente en este inquilino.",
+    "Frozen": "No despertó al destinatario porque su despliegue o su aplicación está congelado. Espera hasta que se levante la congelación.",
+    "BudgetExhausted": "No despertó al destinatario porque un presupuesto de una unidad de la organización limita a ese agente.",
+    "NoActiveDeployment": "No despertó al destinatario porque el agente no tiene ningún despliegue activo con peso mayor que cero. Cree o active uno.",
+    "AgentInactive": "No despertó al destinatario porque el agente destinatario está inactivo.",
+    "RunRefused": "No despertó al destinatario porque el servidor rechazó la ejecución que lo habría llevado. El detalle de abajo dice por qué.",
+    "WakeFailed": "No despertó al destinatario porque el despertar falló con un error. El detalle de abajo dice qué salió mal."
+   },
+   "unknown": "No despertó al destinatario ({{reason}}).",
+   "recorded": "Registrado {{when}}.",
+   "normal": "El correo normal espera en la bandeja de entrada hasta el siguiente ciclo del guardián del destinatario o su siguiente llamada a garrison_read_inbox.",
+   "urgentNoReason": "El correo urgente despierta al destinatario de inmediato. No se registró ningún motivo de espera, así que probablemente está a punto de entregarse."
+  }
+ },
+ "trail": {
+  "drawer": {
+   "redactedNeeds": "Para verlo necesita {{operation}} sobre {{resource}}. Un administrador se lo puede dar con un rol."
+  }
+ },
+ "wizard": {
+  "keeper": {
+   "quietSummary": "Ciclo del guardián de ejemplo en el arnés falso: nada que comprobar, así que nada que hacer."
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "unreportedFix": "Un modelo lo hace cuando el objetivo del guardián se lo pide. El arnés falso no lo hace salvo que su guion llame a la herramienta: el guardián de ejemplo del asistente de configuración se ejecuta en un despliegue cuyo parámetro mcpInvoke hace esa llamada, así que sus ciclos informan Tranquilo."
+  }
+ },
+ "resources": {
+  "messages": {
+   "columns": {
+    "reason": "Rechazo o espera"
+   }
+  }
+ },
+ "common": {
+  "generic": {
+   "choose": "Elija uno"
+  }
+ }
+});

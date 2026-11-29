@@ -13,10 +13,12 @@ export function ToastProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  // A toast identical to one still on screen (same type and message) is shown once: two handlers reporting the same
+  // outcome, or one action reported twice, never stack the same sentence.
   const addToast = useCallback(
     ({ message, type = 'info', duration = 4000 }) => {
       const id = nextId++;
-      setToasts((prev) => [...prev, { id, message, type }]);
+      setToasts((prev) => (prev.some((t) => t.type === type && t.message === message) ? prev : [...prev, { id, message, type }]));
       if (duration > 0) setTimeout(() => removeToast(id), duration);
       return id;
     },

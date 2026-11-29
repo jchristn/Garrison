@@ -7,7 +7,8 @@ export function unitMandateIds(unit) {
   if (!unit) return [];
   const ids = [];
   if (unit.leadMandateId) ids.push(unit.leadMandateId);
-  for (const m of unit.members || []) if (m?.mandateId) ids.push(m.mandateId);
+  // A lead can also be listed among the members with the same keeper; each keeper counts once.
+  for (const m of unit.members || []) if (m?.mandateId && !ids.includes(m.mandateId)) ids.push(m.mandateId);
   for (const p of unit.people || []) if (p?.mandateId && !ids.includes(p.mandateId)) ids.push(p.mandateId);
   return ids;
 }

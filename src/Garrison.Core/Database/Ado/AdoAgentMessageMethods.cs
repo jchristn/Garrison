@@ -19,7 +19,7 @@ namespace Garrison.Core.Database.Ado
     {
         #region Private-Members
 
-        private static readonly string _Columns = "id, tenantid, threadid, parentmessageid, hopcount, senderagentid, senderagentname, senderrunid, senderprincipaltype, senderprincipalid, sendername, recipientagentid, recipientagentname, urgency, subject, body, status, rejectionreason, rejectiondetail, escalationid, wokerecipient, deliveredrunid, deliveredutc, deliveryclaim, claimedutc, acknowledgedutc, expiresutc, sendkey, createdutc, lastupdateutc";
+        private static readonly string _Columns = "id, tenantid, threadid, parentmessageid, hopcount, senderagentid, senderagentname, senderrunid, senderprincipaltype, senderprincipalid, sendername, recipientagentid, recipientagentname, urgency, subject, body, status, rejectionreason, rejectiondetail, escalationid, wokerecipient, waitreason, waitdetail, waitreasonutc, deliveredrunid, deliveredutc, deliveryclaim, claimedutc, acknowledgedutc, expiresutc, sendkey, createdutc, lastupdateutc";
 
         private readonly AdoDatabaseDriver _Driver;
         private readonly string _Table;
@@ -275,7 +275,7 @@ namespace Garrison.Core.Database.Ado
             if (String.IsNullOrEmpty(claim)) throw new ArgumentNullException(nameof(claim));
             if (String.IsNullOrEmpty(runId)) throw new ArgumentNullException(nameof(runId));
             return await _Driver.NonQueryAsync(
-                "UPDATE " + _Table + " SET status = 'Delivered', deliveredrunid = @runid, deliveredutc = @now, deliveryclaim = NULL, claimedutc = NULL, lastupdateutc = @now " +
+                "UPDATE " + _Table + " SET status = 'Delivered', deliveredrunid = @runid, deliveredutc = @now, deliveryclaim = NULL, claimedutc = NULL, waitreason = NULL, waitdetail = NULL, waitreasonutc = NULL, lastupdateutc = @now " +
                 "WHERE tenantid = @tenantid AND deliveryclaim = @claim AND status = 'Queued';",
                 command =>
                 {
@@ -330,11 +330,29 @@ namespace Garrison.Core.Database.Ado
             if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
             if (String.IsNullOrEmpty(id)) throw new ArgumentNullException(nameof(id));
             await _Driver.NonQueryAsync(
-                "UPDATE " + _Table + " SET wokerecipient = " + _Driver.Dialect.BooleanLiteral(true) + " WHERE id = @id AND tenantid = @tenantid;",
+                "UPDATE " + _Table + " SET wokerecipient = " + _Driver.Dialect.BooleanLiteral(true) + ", waitreason = NULL, waitdetail = NULL, waitreasonutc = NULL WHERE id = @id AND tenantid = @tenantid;",
                 command =>
                 {
                     AdoDatabaseDriver.Add(command, "id", id);
                     AdoDatabaseDriver.Add(command, "tenantid", tenantId);
+                }, token).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public async Task SetWaitReasonAsync(string tenantId, string id, MessageWaitReasonEnum reason, string? detail, DateTime nowUtc, CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
+            if (String.IsNullOrEmpty(id)) throw new ArgumentNullException(nameof(id));
+            string? stored = detail != null && detail.Length > 1024 ? detail.Substring(0, 1024) : detail;
+            await _Driver.NonQueryAsync(
+                "UPDATE " + _Table + " SET waitreason = @reason, waitdetail = @detail, waitreasonutc = @now WHERE id = @id AND tenantid = @tenantid AND status = 'Queued';",
+                command =>
+                {
+                    AdoDatabaseDriver.Add(command, "id", id);
+                    AdoDatabaseDriver.Add(command, "tenantid", tenantId);
+                    AdoDatabaseDriver.Add(command, "reason", reason.ToString());
+                    AdoDatabaseDriver.Add(command, "detail", stored);
+                    AdoDatabaseDriver.Add(command, "now", nowUtc);
                 }, token).ConfigureAwait(false);
         }
 
@@ -493,6 +511,9 @@ namespace Garrison.Core.Database.Ado
             obj.RejectionDetail = AdoConverters.NullableStr(reader, "rejectiondetail");
             obj.EscalationId = AdoConverters.NullableStr(reader, "escalationid");
             obj.WokeRecipient = AdoConverters.Bool(reader, "wokerecipient");
+            obj.WaitReason = AdoConverters.NullableEnum<MessageWaitReasonEnum>(reader, "waitreason");
+            obj.WaitDetail = AdoConverters.NullableStr(reader, "waitdetail");
+            obj.WaitReasonUtc = AdoConverters.NullableDate(reader, "waitreasonutc");
             obj.DeliveredRunId = AdoConverters.NullableStr(reader, "deliveredrunid");
             obj.DeliveredUtc = AdoConverters.NullableDate(reader, "deliveredutc");
             obj.DeliveryClaim = AdoConverters.NullableStr(reader, "deliveryclaim");
@@ -548,6 +569,9 @@ namespace Garrison.Core.Database.Ado
             AdoDatabaseDriver.Add(command, "rejectiondetail", obj.RejectionDetail);
             AdoDatabaseDriver.Add(command, "escalationid", obj.EscalationId);
             AdoDatabaseDriver.Add(command, "wokerecipient", obj.WokeRecipient);
+            AdoDatabaseDriver.Add(command, "waitreason", obj.WaitReason?.ToString());
+            AdoDatabaseDriver.Add(command, "waitdetail", obj.WaitDetail);
+            AdoDatabaseDriver.Add(command, "waitreasonutc", obj.WaitReasonUtc);
             AdoDatabaseDriver.Add(command, "deliveredrunid", obj.DeliveredRunId);
             AdoDatabaseDriver.Add(command, "deliveredutc", obj.DeliveredUtc);
             AdoDatabaseDriver.Add(command, "deliveryclaim", obj.DeliveryClaim);

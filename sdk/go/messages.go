@@ -31,6 +31,21 @@ const (
 	MessageRejectionFrozen       = "Frozen"
 )
 
+// Message wait reasons (AgentMessage.WaitReason): why an urgent message did not wake its recipient. Cleared on delivery.
+const (
+	MessageWaitKillSwitch         = "KillSwitch"
+	MessageWaitWakeLimit          = "WakeLimit"
+	MessageWaitKeeperInactive     = "KeeperInactive"
+	MessageWaitRecipientMissing   = "RecipientMissing"
+	MessageWaitCallerNotPermitted = "CallerNotPermitted"
+	MessageWaitFrozen             = "Frozen"
+	MessageWaitBudgetExhausted    = "BudgetExhausted"
+	MessageWaitNoActiveDeployment = "NoActiveDeployment"
+	MessageWaitAgentInactive      = "AgentInactive"
+	MessageWaitRunRefused         = "RunRefused"
+	MessageWaitWakeFailed         = "WakeFailed"
+)
+
 // AgentMessageArtifact is a run artifact attached to a message by reference.
 type AgentMessageArtifact struct {
 	ArtifactID string `json:"artifactId"`
@@ -64,6 +79,9 @@ type AgentMessage struct {
 	RejectionDetail     *string                `json:"rejectionDetail,omitempty"`
 	EscalationID        *string                `json:"escalationId,omitempty"`
 	WokeRecipient       bool                   `json:"wokeRecipient,omitempty"`
+	WaitReason          *string                `json:"waitReason,omitempty"`
+	WaitDetail          *string                `json:"waitDetail,omitempty"`
+	WaitReasonUTC       *string                `json:"waitReasonUtc,omitempty"`
 	DeliveredRunID      *string                `json:"deliveredRunId,omitempty"`
 	DeliveredUTC        *string                `json:"deliveredUtc,omitempty"`
 	AcknowledgedUTC     *string                `json:"acknowledgedUtc,omitempty"`

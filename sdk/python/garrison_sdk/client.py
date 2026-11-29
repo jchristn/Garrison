@@ -1173,6 +1173,7 @@ REPORT_ISSUE_SEVERITIES = ("Low", "Medium", "High")
 MESSAGE_URGENCIES = ("Normal", "Urgent")
 MESSAGE_STATUSES = ("Queued", "Delivered", "Acknowledged", "Expired", "Rejected")
 MESSAGE_REJECTIONS = ("HopLimit", "LineRate", "ThreadBudget", "NoLine", "Frozen")
+MESSAGE_WAIT_REASONS = ("KillSwitch", "WakeLimit", "KeeperInactive", "RecipientMissing", "CallerNotPermitted", "Frozen", "BudgetExhausted", "NoActiveDeployment", "AgentInactive", "RunRefused", "WakeFailed")
 # Organizations: Organization["status"], OrgRevision["state"], and OrgUnitBudget["period"]. UsageQuota["scope"] is one
 # of USAGE_QUOTA_SCOPES; OrgUnit quotas track a unit's subtree.
 ORGANIZATION_STATUSES = ("Draft", "Active", "Frozen", "Retired")

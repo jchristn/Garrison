@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import SendMessageModal from './SendMessageModal';
-import { MessageRejectionBadge, MessageStatusBadge, MessageUrgencyBadge } from './MessageBadges';
+import { MessageRejectionBadge, MessageStatusBadge, MessageUrgencyBadge, MessageWaitBadge } from './MessageBadges';
 import { ErrorBanner } from './States';
 import TableFrame from './TableFrame';
 import usePageSizePref from '../hooks/usePageSizePref';
@@ -83,7 +83,7 @@ export default function AgentInboxPanel({ agent }) {
       )
     }),
     col('sender', { render: (m) => senderDetail(t, m) || '-' }),
-    col('reason', { render: (m) => (m.rejectionReason ? <MessageRejectionBadge reason={m.rejectionReason} t={t} /> : '-') })
+    col('reason', { render: (m) => (m.rejectionReason ? <MessageRejectionBadge reason={m.rejectionReason} t={t} /> : m.status === 'Queued' && m.waitReason ? <MessageWaitBadge message={m} t={t} /> : '-') })
   ];
 
   return (

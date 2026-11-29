@@ -122,6 +122,12 @@ function FieldControl({ field, value, onChange, disabled, id }) {
       return (
         <select id={id} {...tp} value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}>
           {!field.required && <option value="">{field.noneLabel || t('common.generic.none')}</option>}
+          {/* A required list with nothing chosen says so, instead of showing its first option as if it were chosen. */}
+          {field.required && (value === '' || value == null) && (
+            <option value="" disabled>
+              {field.placeholder || t('common.generic.choose')}
+            </option>
+          )}
           {(field.options || []).map((o) => {
             const opt = typeof o === 'object' ? o : { value: o, label: field.optionLabel ? field.optionLabel(o) : o };
             return (

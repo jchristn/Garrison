@@ -54,6 +54,7 @@ namespace Test.Shared.Suites
                 cases.Add(new TestCaseDescriptor(id, "coalesce", "Ten messages arriving during a tick, one urgent, are handled by one following run (" + provider + ")", ct => CoalesceAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "urgent", "Urgent mail to an agent without a keeper starts one Message run carrying the inbox; normal mail waits; UrgentWakesPerHour and the kill switch hold it (" + provider + ")", ct => UrgentAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "cross-tenant-admin", "UXP2-111: urgent mail from a run a system administrator of another tenant started wakes the recipient; a plain user of another tenant still does not (" + provider + ")", ct => CrossTenantAdminAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "wait-reason", "UXP2-111: an urgent message that does not wake its recipient records why (WakeLimit, KillSwitch, NoActiveDeployment, CallerNotPermitted, KeeperInactive) with the time, REST returns it, a normal message carries none, and delivery clears it (" + provider + ")", ct => WaitReasonAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "escalation", "An agent-targeted escalation arrives as an urgent message linked to it (" + provider + ")", ct => EscalationAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "expiry", "Undelivered messages past their expiry are expired by the sweep with a moved clock; stale claims are released (" + provider + ")", ct => ExpiryAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "mcp", "A replayed send creates one journaled message; the recipient reads and acknowledges; another agent cannot read, reply to, or acknowledge it; people send and list (" + provider + ")", ct => McpAsync(provider, ct)));
@@ -379,6 +380,83 @@ namespace Test.Shared.Suites
                 Assert.True(woke.WokeRecipient && woke.Status == MessageStatusEnum.Delivered && woke.DeliveredRunId != null, "A system administrator's request wakes the recipient in any tenant: " + Serializer.Serialize(woke));
                 Run run = Assert.NotNull(await host.Server.Context.Database.Runs.ReadAsync(host.TenantId, woke.DeliveredRunId!, token).ConfigureAwait(false), "The Message run");
                 Assert.True(run.Kind == RunKindEnum.Message && run.CallerId == admin.Id, "The Message run keeps the administrator as its caller");
+            }
+        }
+
+        private static async Task WaitReasonAsync(DatabaseTypeEnum provider, CancellationToken token)
+        {
+            await using (TestReplicaCluster cluster = await QuietClusterAsync(provider, 1, token).ConfigureAwait(false))
+            {
+                TestServerHost host = cluster.Replicas[0];
+                MessageService service = host.Server.Context.Get<MessageService>();
+                MessagingOptions options = host.Server.Context.Get<MessagingOptions>();
+                Agent recipient = await cluster.CreateAgentAsync(0, "wait-recipient", null, token).ConfigureAwait(false);
+                Agent idle = await cluster.CreateAgentAsync(0, "wait-idle", d => d.Active = false, token).ConfigureAwait(false);
+                Agent sender = await cluster.CreateAgentAsync(0, "wait-sender", null, token).ConfigureAwait(false);
+                await AppAsync(host, "wait-team", sender, new[] { recipient, idle }, token).ConfigureAwait(false);
+
+                AgentMessage normal = await service.SendFromRunAsync(RunOf(host, sender), Send(recipient.Name, "Whenever"), token).ConfigureAwait(false);
+                Assert.True(normal.Status == MessageStatusEnum.Queued && normal.WaitReason == null && normal.WaitReasonUtc == null, "A normal message waits by design and carries no wait reason: " + Serializer.Serialize(normal));
+
+                DateTime before = DateTime.UtcNow.AddSeconds(-5);
+                options.UrgentWakesPerHour = 0;
+                AgentMessageSendRequest limited = Send(recipient.Name, "Over the limit");
+                limited.Urgency = MessageUrgencyEnum.Urgent;
+                AgentMessage capped = await service.SendFromRunAsync(RunOf(host, sender), limited, token).ConfigureAwait(false);
+                Assert.True(capped.Status == MessageStatusEnum.Queued && capped.WaitReason == MessageWaitReasonEnum.WakeLimit && capped.WaitReasonUtc.HasValue && capped.WaitReasonUtc.Value >= before && !String.IsNullOrEmpty(capped.WaitDetail), "WakeLimit is recorded with its time: " + Serializer.Serialize(capped));
+                AgentMessage viaRest = await HttpTestHelpers.SendAsync<AgentMessage>(host.AdminClient, HttpMethod.Get, T(host) + "/messages/" + capped.Id, null, 200, token).ConfigureAwait(false);
+                Assert.True(viaRest.WaitReason == MessageWaitReasonEnum.WakeLimit && viaRest.WaitReasonUtc.HasValue, "GET /messages/{id} returns the wait reason");
+                Assert.True(!(viaRest.WaitDetail ?? String.Empty).Contains("Over the limit", StringComparison.Ordinal), "The detail never carries the message's own text");
+                options.UrgentWakesPerHour = 12;
+
+                AgentMessageSendRequest idleRequest = Send(idle.Name, "No deployment");
+                idleRequest.Urgency = MessageUrgencyEnum.Urgent;
+                AgentMessage noDeployment = await service.SendFromRunAsync(RunOf(host, sender), idleRequest, token).ConfigureAwait(false);
+                Assert.True(noDeployment.Status == MessageStatusEnum.Queued && noDeployment.WaitReason == MessageWaitReasonEnum.NoActiveDeployment, "A recipient without an active deployment records NoActiveDeployment: " + Serializer.Serialize(noDeployment));
+
+                Tenant home = await HttpTestHelpers.SendAsync<Tenant>(host.AdminClient, HttpMethod.Post, "/v1.0/api/tenants", new Tenant { Name = "wait-home-" + provider.ToString().ToLowerInvariant() }, 201, token).ConfigureAwait(false);
+                User plain = await HttpTestHelpers.SendAsync<User>(host.AdminClient, HttpMethod.Post, "/v1.0/api/tenants/" + home.Id + "/users", new UserRequest { Email = "wait-plain@example.com", Password = "password123" }, 201, token).ConfigureAwait(false);
+                Run byPlain = RunOf(host, sender);
+                byPlain.CallerType = PrincipalTypeEnum.User;
+                byPlain.CallerId = plain.Id;
+                byPlain.CallerName = plain.Email;
+                AgentMessageSendRequest foreign = Send(recipient.Name, "From another tenant's user");
+                foreign.Urgency = MessageUrgencyEnum.Urgent;
+                AgentMessage refused = await service.SendFromRunAsync(byPlain, foreign, token).ConfigureAwait(false);
+                Assert.True(refused.Status == MessageStatusEnum.Queued && refused.WaitReason == MessageWaitReasonEnum.CallerNotPermitted, "A caller who may not run the recipient records CallerNotPermitted: " + Serializer.Serialize(refused));
+
+                await HttpTestHelpers.SendAsync(host.AdminClient, HttpMethod.Put, T(host) + "/autonomy/kill-switch", new KillSwitchRequest { Enabled = true, Reason = "Pause" }, token).ConfigureAwait(false);
+                AgentMessageSendRequest heldRequest = Send(recipient.Name, "During the kill switch");
+                heldRequest.Urgency = MessageUrgencyEnum.Urgent;
+                AgentMessage held = await service.SendFromRunAsync(RunOf(host, sender), heldRequest, token).ConfigureAwait(false);
+                Assert.True(held.Status == MessageStatusEnum.Queued && held.WaitReason == MessageWaitReasonEnum.KillSwitch, "The kill switch records KillSwitch: " + Serializer.Serialize(held));
+                await HttpTestHelpers.SendAsync(host.AdminClient, HttpMethod.Put, T(host) + "/autonomy/kill-switch", new KillSwitchRequest { Enabled = false, Reason = "Resume" }, token).ConfigureAwait(false);
+
+                // The next urgent message wakes the recipient with a Message run carrying the whole inbox; every message it
+                // delivers loses its wait reason.
+                AgentMessageSendRequest wake = Send(recipient.Name, "Now please");
+                wake.Urgency = MessageUrgencyEnum.Urgent;
+                AgentMessage woke = await service.SendFromRunAsync(RunOf(host, sender), wake, token).ConfigureAwait(false);
+                Assert.True(woke.WokeRecipient && woke.Status == MessageStatusEnum.Delivered && woke.WaitReason == null, "The waking message carries no reason: " + Serializer.Serialize(woke));
+                foreach (string waitedId in new[] { capped.Id, held.Id, refused.Id })
+                {
+                    AgentMessage delivered = Assert.NotNull(await host.Server.Context.Database.AgentMessages.ReadAsync(host.TenantId, waitedId, token).ConfigureAwait(false), "The waiting message");
+                    Assert.True(delivered.Status == MessageStatusEnum.Delivered && delivered.WaitReason == null && delivered.WaitDetail == null && delivered.WaitReasonUtc == null, "Delivery clears the wait reason: " + Serializer.Serialize(delivered));
+                }
+
+                // A recipient whose only keeper is paused cannot be woken.
+                Agent kept = await cluster.CreateAgentAsync(0, "wait-kept", null, token).ConfigureAwait(false);
+                await AppAsync(host, "wait-kept-team", sender, new[] { kept }, token).ConfigureAwait(false);
+                Mandate keeper = await HttpTestHelpers.SendAsync<Mandate>(host.AdminClient, HttpMethod.Post, T(host) + "/mandates", KeeperSuite.Body("wait-kept", kept, KeeperSuite.Revision("Read the mail.", WakeModeEnum.Fixed, 3600, 7200)), 201, token).ConfigureAwait(false);
+                await HttpTestHelpers.SendAsync<Mandate>(host.AdminClient, HttpMethod.Post, T(host) + "/mandates/" + keeper.Id + "/pause", new { }, 200, token).ConfigureAwait(false);
+                AgentMessageSendRequest pausedRequest = Send(kept.Name, "Keeper paused");
+                pausedRequest.Urgency = MessageUrgencyEnum.Urgent;
+                AgentMessage paused = await service.SendFromRunAsync(RunOf(host, sender), pausedRequest, token).ConfigureAwait(false);
+                Assert.True(paused.Status == MessageStatusEnum.Queued && paused.WaitReason == MessageWaitReasonEnum.KeeperInactive, "A paused keeper records KeeperInactive: " + Serializer.Serialize(paused));
+                MessageInbox inbox = await service.ReadInboxForRunAsync(RunOf(host, kept), null, token).ConfigureAwait(false);
+                Assert.True(inbox.Messages.Any(m => m.Id == paused.Id), "garrison_read_inbox delivers it");
+                AgentMessage read = Assert.NotNull(await host.Server.Context.Database.AgentMessages.ReadAsync(host.TenantId, paused.Id, token).ConfigureAwait(false), "The read message");
+                Assert.True(read.Status == MessageStatusEnum.Delivered && read.WaitReason == null, "Reading the inbox clears the wait reason");
             }
         }
 

@@ -43,3 +43,9 @@ Kept small, for the agents fixing those areas:
 - vitest: the whole dashboard suite, 76 files and 1,104 tests, passes, including new cases in `tours.test.jsx` (built-in agents, the once-per-person offer, the welcome text, the trail step, saving and resuming a tour), `learn.test.jsx` (accessible names and copied text), and `uxPass2Learning.test.js` (theme and chart density).
 - `npm run lint`, `npm run build`, and `scripts/check-em-dash.sh` pass.
 - e2e specs updated, not run (port 4173 is shared): `tours/run-an-agent.spec.js` checks the trail tab at the end and adds a reload-and-resume case; `dashboard.spec.js`, `board.spec.js`, `studio.spec.js`, and `architects.spec.js` expect Secret.
+
+## Follow-up after verification
+
+| Item | What changed | Commit | After image | Status |
+|---|---|---|---|---|
+| Run an agent tour run | The tour opened the newest run, which right after the wizard is `first-keeper`'s tick. The wizard now remembers its test run per tenant, and the tour's `{run}` resolves to that run when it is among the newest 100, else to the newest run a person started (Invoke, Test, Retry, Playground, Pipeline), else the newest. Live: the tour opened the wizard's run while two keeper ticks were newer. | bfa3baac | `fix-UXP2-tour-run-after-2.png` | Fixed |

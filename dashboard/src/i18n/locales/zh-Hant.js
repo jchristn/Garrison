@@ -11125,3 +11125,82 @@ zhHant.explainers.secrets.p1 = "密鑰是一個加密的值，例如 API 金鑰�
   }
  }
 });
+
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+ "messages": {
+  "wait": {
+   "badge": "等待中：{{reason}}",
+   "labels": {
+    "KillSwitch": "緊急停止開關",
+    "WakeLimit": "喚醒上限",
+    "KeeperInactive": "沒有啟用中的守護者",
+    "RecipientMissing": "找不到收件者",
+    "CallerNotPermitted": "寄件者無權限",
+    "Frozen": "已凍結",
+    "BudgetExhausted": "預算已用完",
+    "NoActiveDeployment": "沒有啟用中的部署",
+    "AgentInactive": "代理程式未啟用",
+    "RunRefused": "執行遭拒",
+    "WakeFailed": "喚醒失敗"
+   },
+   "reasons": {
+    "KillSwitch": "沒有喚醒收件者，因為租戶的自主緊急停止開關已開啟。在關閉之前，緊急郵件和一般郵件一樣等待。",
+    "WakeLimit": "沒有喚醒收件者，因為它在過去一小時內已有 Messaging.UrgentWakesPerHour 次緊急喚醒。訊息會等待下一次週期或 garrison_read_inbox。",
+    "KeeperInactive": "沒有喚醒收件者，因為它的守護者都未啟用。請恢復一個守護者，否則訊息會等待 garrison_read_inbox。",
+    "RecipientMissing": "沒有喚醒收件者，因為找不到收件代理程式。",
+    "CallerNotPermitted": "沒有喚醒收件者，因為傳送訊息的人無權在此租戶中執行該代理程式。",
+    "Frozen": "沒有喚醒收件者，因為它的部署或應用程式已被凍結。訊息會等到解除凍結。",
+    "BudgetExhausted": "沒有喚醒收件者，因為某個組織單位的預算限制了該代理程式。",
+    "NoActiveDeployment": "沒有喚醒收件者，因為該代理程式沒有權重大於零的啟用中部署。請建立或啟用一個。",
+    "AgentInactive": "沒有喚醒收件者，因為收件代理程式未啟用。",
+    "RunRefused": "沒有喚醒收件者，因為伺服器拒絕了本應攜帶它的執行。下方的詳細資料說明了原因。",
+    "WakeFailed": "沒有喚醒收件者，因為喚醒因錯誤而失敗。下方的詳細資料說明了出錯之處。"
+   },
+   "unknown": "沒有喚醒收件者（{{reason}}）。",
+   "recorded": "記錄於 {{when}}。",
+   "normal": "一般郵件會在收件匣中等待，直到收件者的守護者下一次週期或下一次呼叫 garrison_read_inbox。",
+   "urgentNoReason": "緊急郵件會立即喚醒收件者。沒有記錄等待原因，所以它可能即將送達。"
+  }
+ },
+ "trail": {
+  "drawer": {
+   "redactedNeeds": "要查看它，你需要對 {{resource}} 的 {{operation}} 權限。管理員可以透過角色授予你。"
+  }
+ },
+ "wizard": {
+  "keeper": {
+   "quietSummary": "假 harness 上範例守護者的週期：沒有要檢查的內容，所以無事可做。"
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "unreportedFix": "當守護者的目標要求時，模型會這樣做。假 harness 只有在其指令碼呼叫該工具時才會這樣做：設定精靈的範例守護者執行在一個由 mcpInvoke 參數發出該呼叫的部署上，因此它的週期會回報「平靜」。"
+  }
+ },
+ "resources": {
+  "messages": {
+   "columns": {
+    "reason": "拒絕或等待"
+   }
+  }
+ },
+ "common": {
+  "generic": {
+   "choose": "請選擇"
+  }
+ }
+});
