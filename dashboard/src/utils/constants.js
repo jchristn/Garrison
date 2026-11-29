@@ -23,8 +23,13 @@ export const STORAGE_KEYS = {
   // UXP2-002: the setup wizard opened by itself for this person in this tenant (per user, like setupSkipped).
   setupOffered: 'garrison_setup_offered',
   // UXP2-124: the tour this person was in the middle of, and its step (per user).
-  tourProgress: 'garrison_tour_progress'
+  tourProgress: 'garrison_tour_progress',
+  // UXP2-016: per user (followed by :<principal>), the dismissed "change the default password" notice.
+  defaultPasswordDismissed: 'garrison_default_password_dismissed'
 };
+
+/** Window event the Tenants page sends after it adds, renames, or removes a tenant (UXP2-128). */
+export const TENANTS_CHANGED_EVENT = 'garrison:tenants-changed';
 
 /**
  * Guided tours (LP4.5). How long a step waits for its target to appear after the engine navigates, in milliseconds,

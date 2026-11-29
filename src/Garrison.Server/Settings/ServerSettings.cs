@@ -310,6 +310,7 @@ namespace Garrison.Server.Settings
             Str("GARRISON_CODEX_CLIENT_ID", "Codex.ClientId", v => Codex.ClientId = v);
             Int("GARRISON_CODEX_REFRESH_BEFORE_EXPIRY_SECONDS", "Codex.RefreshBeforeExpirySeconds", v => Codex.RefreshBeforeExpirySeconds = v);
             Bool("GARRISON_SETTINGS_READONLY", "Cluster.SettingsFileReadOnly", v => Cluster.SettingsFileReadOnly = v);
+            Str("GARRISON_SETTINGS_FILE_HINT", "Cluster.SettingsFileHint", v => Cluster.SettingsFileHint = v);
             Bool("GARRISON_AGENT_MEMORY_ENABLE", "AgentMemory.Enabled", v => AgentMemory.Enabled = v);
             Str("GARRISON_AGENT_MEMORY_ROOT", "AgentMemory.RootDirectory", v => AgentMemory.RootDirectory = v);
             Int("GARRISON_AGENT_MEMORY_MAX_VALUE_BYTES", "AgentMemory.MaxValueBytes", v => AgentMemory.MaxValueBytes = v);

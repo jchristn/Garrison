@@ -11039,3 +11039,70 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
   }
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+ "runtime": {
+  "builtInOption": "{{name}}（內置）",
+  "builtInSummary": "內置連線。佢用工作節點自己嘅登入，執行工作節點上面裝咗嘅 harness，所以呢度唔使設定任何嘢。builtin/fake 唔使模型都識回答。想俾佢模型或者密碼，就喺「連線」度複製佢。"
+ },
+ "roles": {
+  "permissionsPanel": {
+   "title": "呢個角色嘅權限",
+   "hint": "角色只會授予呢度列出嘅權限。你加或者移除嘅權限，會即刻套用到所有持有呢個角色嘅人。",
+   "builtInHint": "內置角色嘅權限改唔到。想改就複製呢個角色。",
+   "empty": "呢個角色仲未授予任何權限。喺下面加一個權限啦。",
+   "choose": "要加嘅權限",
+   "choosePlaceholder": "揀一個權限",
+   "noneLeft": "所有權限都已經喺呢個角色入面",
+   "option": "{{name}}：對 {{resources}} {{type}} {{operations}}",
+   "add": "加權限",
+   "added": "已經將 {{name}} 加入角色。",
+   "removed": "已經將 {{name}} 由角色移除。",
+   "remove": "將 {{name}} 由角色移除",
+   "action": "權限",
+   "dialogTitle": "{{name}} 嘅權限"
+  }
+ },
+ "views": {
+  "home": {
+   "kpis": {
+    "last24hTimedOut": "過去 24 小時，其中 {{count}} 個逾時"
+   },
+   "controlNodesDenied": "你冇權列出控制平面副本：要有節點嘅讀取權限。上面張卡顯示 {{total}} 個入面有 {{ready}} 個就緒。",
+   "controlNodesMissing": "呢部伺服器唔會列出控制平面副本。佢比呢個主控台舊。",
+   "workerNodesDenied": "你冇權列出工作節點：要有節點嘅讀取權限。上面張卡顯示 {{total}} 個入面有 {{ready}} 個就緒。",
+   "workerNodesUnavailable": "而家讀唔到工作節點清單。上面張卡顯示 {{total}} 個入面有 {{ready}} 個就緒。",
+   "defaultPassword": {
+    "title": "請改預設密碼",
+    "body": "你用咗文件公開嘅密碼登入，睇過文件嘅人都可以扮你登入。請喺「存取」嘅「用戶」度設定新密碼。",
+    "bodyAsk": "你用咗文件公開嘅密碼登入，睇過文件嘅人都可以扮你登入。請叫管理員幫你設定新密碼。",
+    "dismiss": "遲啲先",
+    "change": "改密碼"
+   }
+  },
+  "settings": {
+   "sources": {
+    "ReadOnlyFile": "唯讀檔案"
+   },
+   "lockedBy": {
+    "ReadOnlyFile": "嚟自唯讀設定檔。睇吓上面嘅說明。"
+   },
+   "fileBanner": {
+    "kubernetes": "檔案設定嚟自掛載喺 {{file}} 嘅 Kubernetes ConfigMap。想改其中一項，就喺清單入面改個 ConfigMap，再重新啟動伺服器。",
+    "hint": "檔案設定嚟自 {{file}}，呢部伺服器寫唔到佢。想改其中一項，就改 {{hint}}，再重新啟動伺服器。",
+    "file": "檔案設定嚟自 {{file}}，呢部伺服器寫唔到佢。想改其中一項，就改嗰個檔案，再重新啟動伺服器。"
+   }
+  }
+ }
+});

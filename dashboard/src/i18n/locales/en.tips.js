@@ -5532,3 +5532,45 @@ tips.views.studio.discardPending = "Permanently delete this draft after confirma
   }
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "roles": {
+  "permissionsPanel": {
+   "title": "The permissions this role grants. Everyone who holds the role gets them, within the scope of their assignment.",
+   "remove": "Take this permission out of the role. Everyone who holds the role loses it at once.",
+   "choose": "A permission of this tenant to put in the role. Make new ones on the Permissions tab.",
+   "add": "Put the chosen permission in the role. Everyone who holds the role gets it at once. You can only add what you may do yourself.",
+   "action": "List the permissions this role grants, and add or remove them for a custom role."
+  }
+ },
+ "views": {
+  "home": {
+   "defaultPassword": {
+    "dismiss": "Hide this notice for you in this browser. It does not change the password.",
+    "change": "Open Users at your own user, where Edit sets a new password."
+   },
+   "kpis": {
+    "failed": "Runs that failed or timed out in the last 24 hours. Click to list them and read why."
+   }
+  },
+  "settings": {
+   "source": {
+    "ReadOnlyFile": "Read from the settings file, which this server may not write (for example a Docker Compose bind mount). Change the file and restart the server."
+   }
+  }
+ },
+ "topbar": {
+  "tenantNamed": "You are working in tenant {{name}} ({{tenant}}). Every record and run you see belongs to it."
+ }
+});

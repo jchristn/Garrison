@@ -5533,3 +5533,45 @@ tips.views.studio.discardPending = "確認後、この下書きを完全に削�
   }
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "roles": {
+  "permissionsPanel": {
+   "title": "このロールが付与する権限です。ロールを持つ全員が、割り当ての範囲内でこれらを得ます。",
+   "remove": "この権限をロールから外します。ロールを持つ全員がすぐに失います。",
+   "choose": "ロールに入れる、このテナントの権限です。新しい権限は権限タブで作成します。",
+   "add": "選んだ権限をロールに入れます。ロールを持つ全員がすぐに得ます。追加できるのは自分自身が行える操作だけです。",
+   "action": "このロールが付与する権限を一覧し、カスタムロールなら追加や削除ができます。"
+  }
+ },
+ "views": {
+  "home": {
+   "defaultPassword": {
+    "dismiss": "このブラウザーで、あなたに対してこのお知らせを非表示にします。パスワードは変わりません。",
+    "change": "ユーザーをあなた自身のユーザーで開きます。編集で新しいパスワードを設定できます。"
+   },
+   "kpis": {
+    "failed": "過去 24 時間に失敗またはタイムアウトした実行です。クリックすると一覧が表示され、理由を確認できます。"
+   }
+  },
+  "settings": {
+   "source": {
+    "ReadOnlyFile": "このサーバーが書き込めない設定ファイル（たとえば Docker Compose のバインドマウント）から読み込んでいます。ファイルを変更してサーバーを再起動してください。"
+   }
+  }
+ },
+ "topbar": {
+  "tenantNamed": "テナント {{name}}（{{tenant}}）で作業しています。表示されるレコードと実行はすべてこのテナントのものです。"
+ }
+});

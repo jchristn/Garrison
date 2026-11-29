@@ -616,10 +616,10 @@ namespace Garrison.Server.Runtime
         {
             Agent? agent = await _Database.Agents.ReadAsync(message.TenantId, message.RecipientAgentId, token).ConfigureAwait(false);
             if (agent == null) return false;
-            string? denied = await _RunAs.DeniedAsync(message.TenantId, caller.Type, caller.Id, caller.Name, agent.Id, "Message " + message.Id, token).ConfigureAwait(false);
+            string? denied = await _RunAs.DeniedAsync(message.TenantId, caller.Type, caller.Id, caller.Name, agent.Id, "Message " + message.Id, token, "Send the request again as a user of this tenant, or read the inbox with garrison_read_inbox.").ConfigureAwait(false);
             if (denied != null)
             {
-                _Logging.Info(_Header + message.Id + " waits in the inbox: " + denied);
+                _Logging.Info(_Header + message.Id + " is urgent but did not wake agent " + agent.Name + " and waits in the inbox. " + denied);
                 return false;
             }
 

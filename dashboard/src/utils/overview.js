@@ -40,7 +40,7 @@ function sum(map) {
 /**
  * KPI numbers derived from an overview payload. Every value is a finite number or null (unknown).
  * `queued` and `active` prefer the server's all-time counts and fall back to the status map;
- * `succeeded` and `failed` come from runsByStatus (the last 24 hours on the server). `controlReady` and `controlTotal`
+ * `succeeded`, `failed` (Failed plus TimedOut), and `timedOut` come from runsByStatus (the last 24 hours on the server). `controlReady` and `controlTotal`
  * count control-plane replicas from controlNodesByStatus (P10.19); `leaderNodeId` is null when no replica leads.
  */
 export function overviewKpis(overview) {
@@ -54,7 +54,10 @@ export function overviewKpis(overview) {
     active: finite(overview?.active) ?? (runs ? ACTIVE_RUN_STATUSES.reduce((s, k) => s + (runs[k] || 0), 0) : null),
     queued: finite(overview?.queued) ?? fromRuns('Queued'),
     succeeded: fromRuns('Succeeded'),
-    failed: fromRuns('Failed'),
+    // UXP2-110: a run that timed out failed too, and Recent failures lists it; the card counts both and says how many
+    // of them timed out.
+    failed: runs ? (runs.Failed || 0) + (runs.TimedOut || 0) : null,
+    timedOut: fromRuns('TimedOut'),
     nodesReady: nodes ? nodes.Ready || 0 : null,
     nodesTotal: nodes ? sum(nodes) : null,
     nodesLost: nodes ? nodes.Lost || 0 : null,

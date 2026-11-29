@@ -32,6 +32,14 @@ namespace Garrison.Server.Settings
         public bool SettingsFileReadOnly { get; set; } = false;
 
         /// <summary>
+        /// Where a person changes the settings file when the server may not write it, shown on the dashboard's Settings
+        /// page (UXP2-203). For example "docker/server/garrison.json" on Docker Compose, where the file is a read-only bind
+        /// mount. Null or empty (the default) shows only the file's path inside the server. Override with
+        /// GARRISON_SETTINGS_FILE_HINT.
+        /// </summary>
+        public string? SettingsFileHint { get; set; } = null;
+
+        /// <summary>
         /// Event backplane between replicas (P10.4). Auto (the default) uses PostgresNotify on Postgresql and Local on
         /// Sqlite. Polling works on both providers. Override with GARRISON_BACKPLANE.
         /// </summary>

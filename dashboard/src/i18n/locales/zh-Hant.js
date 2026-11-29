@@ -11040,3 +11040,70 @@ zhHant.explainers.secrets.p1 = "密鑰是一個加密的值，例如 API 金鑰�
   }
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+ "runtime": {
+  "builtInOption": "{{name}}（內建）",
+  "builtInSummary": "內建連線。它以工作節點自己的登入執行工作節點上安裝的 harness，因此這裡不需要任何設定。builtin/fake 不需要模型就能回答。若要指定模型或密碼，請在「連線」中複製它。"
+ },
+ "roles": {
+  "permissionsPanel": {
+   "title": "此角色的權限",
+   "hint": "角色只授予這裡列出的權限。新增或移除的權限會立即套用到持有此角色的每個人。",
+   "builtInHint": "內建角色的權限無法變更。若要變更，請複製此角色。",
+   "empty": "此角色尚未授予任何權限。請在下方新增權限。",
+   "choose": "要新增的權限",
+   "choosePlaceholder": "選擇權限",
+   "noneLeft": "所有權限都已在此角色中",
+   "option": "{{name}}：對 {{resources}} {{type}} {{operations}}",
+   "add": "新增權限",
+   "added": "已將 {{name}} 新增到角色。",
+   "removed": "已從角色移除 {{name}}。",
+   "remove": "從角色移除 {{name}}",
+   "action": "權限",
+   "dialogTitle": "{{name}} 的權限"
+  }
+ },
+ "views": {
+  "home": {
+   "kpis": {
+    "last24hTimedOut": "過去 24 小時，其中 {{count}} 個逾時"
+   },
+   "controlNodesDenied": "你沒有列出控制平面副本的權限：需要節點的讀取權限。上方卡片顯示 {{total}} 個中有 {{ready}} 個就緒。",
+   "controlNodesMissing": "此伺服器不會列出控制平面副本。它比此主控台舊。",
+   "workerNodesDenied": "你沒有列出工作節點的權限：需要節點的讀取權限。上方卡片顯示 {{total}} 個中有 {{ready}} 個就緒。",
+   "workerNodesUnavailable": "目前無法讀取工作節點清單。上方卡片顯示 {{total}} 個中有 {{ready}} 個就緒。",
+   "defaultPassword": {
+    "title": "請變更預設密碼",
+    "body": "你使用文件中公布的密碼登入，讀過文件的人都能以你的身分登入。請在「存取」的「使用者」中設定新密碼。",
+    "bodyAsk": "你使用文件中公布的密碼登入，讀過文件的人都能以你的身分登入。請管理員為你設定新密碼。",
+    "dismiss": "稍後再說",
+    "change": "變更密碼"
+   }
+  },
+  "settings": {
+   "sources": {
+    "ReadOnlyFile": "唯讀檔案"
+   },
+   "lockedBy": {
+    "ReadOnlyFile": "來自唯讀設定檔。請參閱上方說明。"
+   },
+   "fileBanner": {
+    "kubernetes": "檔案設定來自掛載在 {{file}} 的 Kubernetes ConfigMap。若要變更某項，請在資訊清單中編輯該 ConfigMap 並重新啟動伺服器。",
+    "hint": "檔案設定來自 {{file}}，此伺服器無法寫入它。若要變更某項，請編輯 {{hint}} 並重新啟動伺服器。",
+    "file": "檔案設定來自 {{file}}，此伺服器無法寫入它。若要變更某項，請編輯該檔案並重新啟動伺服器。"
+   }
+  }
+ }
+});

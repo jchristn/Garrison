@@ -49,6 +49,7 @@ namespace Test.Shared.Suites
                 string id = "findings-" + provider.ToString().ToLowerInvariant();
                 List<TestCaseDescriptor> cases = new List<TestCaseDescriptor>();
                 cases.Add(new TestCaseDescriptor(id, "settings-validation", "Out-of-range and invalid settings return 400 with errors and codes keyed by path; nothing is saved (M1-01, " + provider + ")", ct => SettingsAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "settings-source", "A read-only settings file outside Kubernetes is reported as ReadOnlyFile with the configured hint, not as a ConfigMap (UXP2-203, " + provider + ")", ct => SettingsSourceAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "tenant-not-found", "A nonexistent tenant in a tenant-scoped path returns 404 for system administrators (M1-13, " + provider + ")", ct => TenantNotFoundAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "secret-expiry", "A secret expiry in the past is rejected on create, update, and manifest apply (M1-27, " + provider + ")", ct => SecretExpiryAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "manifest-changes", "Dry runs and applies report planned results and per-field changes (M1-14, " + provider + ")", ct => ManifestChangesAsync(provider, ct)));
@@ -148,6 +149,25 @@ namespace Test.Shared.Suites
                 good.Values.Add(new SettingValue { Path = "Audit.RetentionDays", Value = "400" });
                 SettingsSaveResponse saved = await HttpTestHelpers.SendAsync<SettingsSaveResponse>(host.AdminClient, HttpMethod.Put, "/v1.0/api/settings", good, 200, token).ConfigureAwait(false);
                 Assert.Equal("400", saved.Settings.Fields.First(f => f.Path == "Audit.RetentionDays").Value, "A valid value saves");
+            }
+        }
+
+        private static async Task SettingsSourceAsync(DatabaseTypeEnum provider, CancellationToken token)
+        {
+            await using (TestServerHost host = await TestServerHost.StartAsync(provider, s =>
+            {
+                s.Cluster.SettingsFileReadOnly = true;
+                s.Cluster.SettingsFileHint = "docker/server/garrison.json";
+            }, token).ConfigureAwait(false))
+            {
+                SettingsView view = await HttpTestHelpers.SendAsync<SettingsView>(host.AdminClient, HttpMethod.Get, "/v1.0/api/settings", null, 200, token).ConfigureAwait(false);
+                bool kubernetes = !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("KUBERNETES_SERVICE_HOST"));
+                Assert.True(!view.SettingsFileWritable, "The settings file is read-only");
+                Assert.Equal(kubernetes ? "Kubernetes" : "File", view.SettingsFileManagedBy, "Where the file is managed");
+                Assert.Equal("docker/server/garrison.json", view.SettingsFileHint, "The hint is reported");
+                SettingField field = view.Fields.First(f => f.Path == "Logging.MinimumSeverity");
+                Assert.Equal(kubernetes ? "ConfigMap" : "ReadOnlyFile", field.Source, "A file field's source");
+                Assert.True(!field.Editable, "A read-only file field is not editable");
             }
         }
 

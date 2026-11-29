@@ -11040,3 +11040,70 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
   }
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+ "runtime": {
+  "builtInOption": "{{name}}（内置）",
+  "builtInSummary": "内置连接。它用工作节点自身的登录运行工作节点上安装的 harness，因此这里无需任何设置。builtin/fake 不需要模型就能回答。要为它指定模型或密钥，请在“连接”中克隆它。"
+ },
+ "roles": {
+  "permissionsPanel": {
+   "title": "此角色的权限",
+   "hint": "角色只授予这里列出的权限。添加或移除的权限会立即对持有该角色的每个人生效。",
+   "builtInHint": "内置角色的权限不能更改。要更改，请克隆该角色。",
+   "empty": "此角色尚未授予任何权限。请在下方添加权限。",
+   "choose": "要添加的权限",
+   "choosePlaceholder": "选择权限",
+   "noneLeft": "所有权限都已在此角色中",
+   "option": "{{name}}：对 {{resources}} {{type}} {{operations}}",
+   "add": "添加权限",
+   "added": "已将 {{name}} 添加到角色。",
+   "removed": "已从角色中移除 {{name}}。",
+   "remove": "从角色中移除 {{name}}",
+   "action": "权限",
+   "dialogTitle": "{{name}} 的权限"
+  }
+ },
+ "views": {
+  "home": {
+   "kpis": {
+    "last24hTimedOut": "最近 24 小时，其中 {{count}} 个超时"
+   },
+   "controlNodesDenied": "你无权列出控制平面副本：需要节点的读取权限。上方卡片显示 {{total}} 个中有 {{ready}} 个就绪。",
+   "controlNodesMissing": "此服务器不会列出控制平面副本。它比此控制台旧。",
+   "workerNodesDenied": "你无权列出工作节点：需要节点的读取权限。上方卡片显示 {{total}} 个中有 {{ready}} 个就绪。",
+   "workerNodesUnavailable": "暂时无法读取工作节点列表。上方卡片显示 {{total}} 个中有 {{ready}} 个就绪。",
+   "defaultPassword": {
+    "title": "请更改默认密码",
+    "body": "你使用文档中公布的密码登录，读过文档的人都能以你的身份登录。请在“访问控制”的“用户”中设置新密码。",
+    "bodyAsk": "你使用文档中公布的密码登录，读过文档的人都能以你的身份登录。请让管理员为你设置新密码。",
+    "dismiss": "以后再说",
+    "change": "更改密码"
+   }
+  },
+  "settings": {
+   "sources": {
+    "ReadOnlyFile": "只读文件"
+   },
+   "lockedBy": {
+    "ReadOnlyFile": "来自只读设置文件。请参阅上方说明。"
+   },
+   "fileBanner": {
+    "kubernetes": "文件设置来自挂载在 {{file}} 的 Kubernetes ConfigMap。要更改某项，请在清单中编辑该 ConfigMap 并重启服务器。",
+    "hint": "文件设置来自 {{file}}，此服务器无法写入它。要更改某项，请编辑 {{hint}} 并重启服务器。",
+    "file": "文件设置来自 {{file}}，此服务器无法写入它。要更改某项，请编辑该文件并重启服务器。"
+   }
+  }
+ }
+});

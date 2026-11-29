@@ -45,7 +45,9 @@ namespace Garrison.Core.Responses
         public bool IsSet { get; set; } = false;
 
         /// <summary>
-        /// Source: File, Environment, ConfigMap, or Database.
+        /// Source: File (the writable settings file), ReadOnlyFile (a settings file the server may not write, such as a
+        /// Docker Compose bind mount), ConfigMap (the read-only settings file of a Kubernetes pod), Environment, or
+        /// Database.
         /// </summary>
         public string Source { get; set; } = "File";
 

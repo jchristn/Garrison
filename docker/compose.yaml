@@ -103,6 +103,8 @@ services:
       GARRISON_TEMPO_INTERNAL_URL: 'http://garrison-tempo:3200'
       GARRISON_SETTINGS_FILE: '/etc/garrison/garrison.json'
       GARRISON_SETTINGS_READONLY: 'true'
+      # Where the Settings page tells people to change the read-only file: the bind mount below.
+      GARRISON_SETTINGS_FILE_HINT: 'docker/server/garrison.json'
       GARRISON_NODE_ID: 'garrison-server'
       GARRISON_DB_PASSWORD: '${GARRISON_DB_PASSWORD:?set GARRISON_DB_PASSWORD in docker/.env (update.sh generates it)}'
       GARRISON_MASTER_KEY: '${GARRISON_MASTER_KEY:?set GARRISON_MASTER_KEY in docker/.env (update.sh generates it)}'

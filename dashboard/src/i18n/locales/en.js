@@ -245,8 +245,8 @@ const en = {
       Secret: 'Secret',
       Workspace: 'Workspace',
       ArtifactStore: 'Artifact store',
-      ModelPrice: "model price",
-      UsageQuota: "usage quota",
+      ModelPrice: "Model price",
+      UsageQuota: "Usage quota",
       Run: 'Run',
       Node: 'Node',
       NodePool: 'Node pool',
@@ -11133,6 +11133,73 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
   "enums": {
    "tickOutcome": {
     "Unreported": "The tick's run ended without calling garrison_keeper_complete_tick, so it reported no outcome. A model reports when the objective asks it to; the fake harness does not unless its script calls the tool."
+   }
+  }
+ }
+});
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "runtime": {
+  "builtInOption": "{{name}} (built-in)",
+  "builtInSummary": "Built-in connection. It runs the harness installed on the worker, with the worker's own sign-in, so nothing needs setting up here. builtin/fake answers without a model. To give it a model or a secret, clone it on Connections."
+ },
+ "roles": {
+  "permissionsPanel": {
+   "title": "Permissions in this role",
+   "hint": "A role grants only the permissions listed here. A permission you add or remove applies at once to everyone who holds the role.",
+   "builtInHint": "Built-in roles keep their permissions. Clone the role to change them.",
+   "empty": "This role grants nothing yet. Add a permission below.",
+   "choose": "Permission to add",
+   "choosePlaceholder": "Choose a permission",
+   "noneLeft": "Every permission is already in this role",
+   "option": "{{name}}: {{type}} {{operations}} on {{resources}}",
+   "add": "Add permission",
+   "added": "Added {{name}} to the role.",
+   "removed": "Removed {{name}} from the role.",
+   "remove": "Remove {{name}} from the role",
+   "action": "Permissions",
+   "dialogTitle": "Permissions of {{name}}"
+  }
+ },
+ "views": {
+  "home": {
+   "kpis": {
+    "last24hTimedOut": "Last 24 hours, {{count}} timed out"
+   },
+   "controlNodesDenied": "You may not list control-plane replicas: that needs Read on Node. The card above counts {{ready}} of {{total}} ready.",
+   "controlNodesMissing": "This server does not list control-plane replicas. It is older than this console.",
+   "workerNodesDenied": "You may not list worker nodes: that needs Read on Node. The card above counts {{ready}} of {{total}} ready.",
+   "workerNodesUnavailable": "The worker node list could not be read just now. The card above counts {{ready}} of {{total}} ready.",
+   "defaultPassword": {
+    "title": "Change the default password",
+    "body": "You signed in with the password the documentation publishes, so anyone who has read it can sign in as you. Set a new one on Access, Users.",
+    "bodyAsk": "You signed in with the password the documentation publishes, so anyone who has read it can sign in as you. Ask an administrator to set a new one.",
+    "dismiss": "Not now",
+    "change": "Change password"
+   }
+  },
+  "settings": {
+   "sources": {
+    "ReadOnlyFile": "Read-only file"
+   },
+   "lockedBy": {
+    "ReadOnlyFile": "From the read-only settings file. See the note above."
+   },
+   "fileBanner": {
+    "kubernetes": "File settings come from a Kubernetes ConfigMap mounted at {{file}}. To change one, edit the ConfigMap in your manifests and restart the server.",
+    "hint": "File settings come from {{file}}, which this server may not write. To change one, edit {{hint}} and restart the server.",
+    "file": "File settings come from {{file}}, which this server may not write. To change one, edit that file and restart the server."
    }
   }
  }

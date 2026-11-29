@@ -248,8 +248,8 @@ const fr = {
       Secret: 'Secret stocké',
       Workspace: 'Espace de travail',
       ArtifactStore: 'Stockage d\'artefacts',
-      ModelPrice: "prix de modèle",
-      UsageQuota: "quota d’utilisation",
+      ModelPrice: "Prix de modèle",
+      UsageQuota: "Quota d’utilisation",
       Run: 'Exécution',
       Node: 'Nœud',
       NodePool: 'Pool de nœuds',
@@ -11082,6 +11082,73 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
   "enums": {
    "tickOutcome": {
     "Unreported": "L'exécution du cycle s'est terminée sans appeler garrison_keeper_complete_tick : elle n'a rapporté aucun résultat. Un modèle rapporte quand l'objectif le demande ; le harness factice ne le fait que si son script appelle l'outil."
+   }
+  }
+ }
+});
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+ "runtime": {
+  "builtInOption": "{{name}} (intégrée)",
+  "builtInSummary": "Connexion intégrée. Elle lance le harness installé sur le worker, avec la connexion du worker lui-même, donc rien n’est à configurer ici. builtin/fake répond sans modèle. Pour lui donner un modèle ou un secret, clonez-la dans Connexions."
+ },
+ "roles": {
+  "permissionsPanel": {
+   "title": "Autorisations de ce rôle",
+   "hint": "Un rôle n’accorde que les autorisations listées ici. Ce que vous ajoutez ou retirez s’applique aussitôt à tous ceux qui ont le rôle.",
+   "builtInHint": "Les rôles intégrés gardent leurs autorisations. Clonez le rôle pour les changer.",
+   "empty": "Ce rôle n’accorde encore rien. Ajoutez une autorisation ci-dessous.",
+   "choose": "Autorisation à ajouter",
+   "choosePlaceholder": "Choisir une autorisation",
+   "noneLeft": "Toutes les autorisations sont déjà dans ce rôle",
+   "option": "{{name}} : {{type}} {{operations}} sur {{resources}}",
+   "add": "Ajouter l’autorisation",
+   "added": "{{name}} a été ajoutée au rôle.",
+   "removed": "{{name}} a été retirée du rôle.",
+   "remove": "Retirer {{name}} du rôle",
+   "action": "Autorisations",
+   "dialogTitle": "Autorisations de {{name}}"
+  }
+ },
+ "views": {
+  "home": {
+   "kpis": {
+    "last24hTimedOut": "Dernières 24 heures, {{count}} hors délai"
+   },
+   "controlNodesDenied": "Vous ne pouvez pas lister les réplicas du plan de contrôle : il faut Lire sur Nœud. La carte ci-dessus compte {{ready}} sur {{total}} prêts.",
+   "controlNodesMissing": "Ce serveur ne liste pas les réplicas du plan de contrôle. Il est plus ancien que cette console.",
+   "workerNodesDenied": "Vous ne pouvez pas lister les nœuds worker : il faut Lire sur Nœud. La carte ci-dessus compte {{ready}} sur {{total}} prêts.",
+   "workerNodesUnavailable": "La liste des nœuds worker n’a pas pu être lue pour l’instant. La carte ci-dessus compte {{ready}} sur {{total}} prêts.",
+   "defaultPassword": {
+    "title": "Changez le mot de passe par défaut",
+    "body": "Vous vous êtes connecté avec le mot de passe publié dans la documentation : toute personne qui l’a lue peut se connecter à votre place. Définissez-en un nouveau dans Accès, Utilisateurs.",
+    "bodyAsk": "Vous vous êtes connecté avec le mot de passe publié dans la documentation : toute personne qui l’a lue peut se connecter à votre place. Demandez à un administrateur d’en définir un nouveau.",
+    "dismiss": "Plus tard",
+    "change": "Changer le mot de passe"
+   }
+  },
+  "settings": {
+   "sources": {
+    "ReadOnlyFile": "Fichier en lecture seule"
+   },
+   "lockedBy": {
+    "ReadOnlyFile": "Du fichier de paramètres en lecture seule. Voir la note ci-dessus."
+   },
+   "fileBanner": {
+    "kubernetes": "Les paramètres de fichier viennent d’une ConfigMap Kubernetes montée sur {{file}}. Pour en changer un, modifiez la ConfigMap dans vos manifestes et redémarrez le serveur.",
+    "hint": "Les paramètres de fichier viennent de {{file}}, que ce serveur ne peut pas écrire. Pour en changer un, modifiez {{hint}} et redémarrez le serveur.",
+    "file": "Les paramètres de fichier viennent de {{file}}, que ce serveur ne peut pas écrire. Pour en changer un, modifiez ce fichier et redémarrez le serveur."
    }
   }
  }

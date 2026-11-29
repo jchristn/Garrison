@@ -1,4 +1,4 @@
-import { connectionTemplates, isConnection, listRuntimeProfiles } from '../utils/runtimeProfiles';
+import { connectionTemplates, deployableConnections, isConnection, listRuntimeProfiles } from '../utils/runtimeProfiles';
 import ResourceView from '../components/ResourceView';
 import FormFields from '../components/FormFields';
 import { enumLabel } from '../utils/enums';
@@ -7,9 +7,12 @@ import { tip } from '../components/Tooltip';
 import { harnessProfilesConfig } from './resourceConfigs';
 import { inferenceEndpointErrors } from '../utils/inferenceEndpoints';
 
+// UXP2-101, UXP2-005: the built-in connections are listed too, after the tenant's own, read-only with Clone, so a new
+// tenant sees what it can already run on (builtin/fake needs nothing) instead of "No connections yet".
 async function profilePage(client, tenant, params) {
   const rows = await listRuntimeProfiles(client, tenant, params);
-  const items = rows.filter((p) => isConnection(p) && (!params.harnessType || p.harnessType === params.harnessType));
+  const own = rows.filter((p) => isConnection(p) && !p.isBuiltIn);
+  const items = [...own, ...deployableConnections(rows).filter((p) => p.isBuiltIn)].filter((p) => !params.harnessType || p.harnessType === params.harnessType);
   const pageNumber = params.pageNumber || 1, pageSize = params.pageSize || 25;
   return { items: items.slice((pageNumber - 1) * pageSize, pageNumber * pageSize), totalCount: items.length, pageNumber, pageSize, endOfResults: pageNumber * pageSize >= items.length };
 }
@@ -36,7 +39,8 @@ const connections = {
   labels: { title: 'runtime.title', subtitle: 'runtime.sharedHint', add: 'runtime.add', create: 'runtime.create', edit: 'runtime.edit', view: 'runtime.view', emptyTitle: 'runtime.emptyTitle', emptyBody: 'runtime.emptyBody' },
   api: { ...harnessProfilesConfig.api, list: (client, tenant, params) => profilePage(client, tenant, params) },
   loadOptions: async ({ apiClient, tenantId }) => {
-    const [profiles, secrets] = await Promise.all([listRuntimeProfiles(apiClient, tenantId), apiClient.listSecrets(tenantId, { pageSize: 1000, pageNumber: 1 })]);
+    // UXP2-101: a person who may not read secrets still gets the connection types; only the secret list stays empty.
+    const [profiles, secrets] = await Promise.all([listRuntimeProfiles(apiClient, tenantId), apiClient.listSecrets(tenantId, { pageSize: 1000, pageNumber: 1 }).catch(() => ({ items: [] }))]);
     return { templates: connectionTemplates(profiles), secrets: secrets.items || [] };
   },
   columns: (ctx) => {
@@ -46,7 +50,7 @@ const connections = {
       { key: 'connectionTarget', label: t('runtime.target'), tip: t('tips.runtime.target'), render: (r) => r.runtimeConfiguration?.inferenceEndpoint?.baseUrl || r.runtimeConfiguration?.endpointName || r.executable || '-' },
       { key: 'connectionModel', label: t('views.agentWizard.access.model'), tip: t('inference.modelHint'), render: (r) => r.runtimeConfiguration?.model || '-' },
       { key: 'connectionAuthentication', label: t('inference.authentication'), tip: t('inference.hint'), render: (r) => r.runtimeConfiguration?.inferenceEndpoint ? t(`inference.auth.${r.runtimeConfiguration.inferenceEndpoint.authenticationType}`) : '-' },
-      ...base.filter((c) => ['id', 'createdUtc'].includes(c.key))];
+      ...base.filter((c) => ['isBuiltIn', 'id', 'createdUtc'].includes(c.key))];
   },
   blank: () => ({ ...harnessProfilesConfig.blank(), runtimeConfiguration: {} }),
   fields: (d, ctx) => { const { t, options } = ctx; return [

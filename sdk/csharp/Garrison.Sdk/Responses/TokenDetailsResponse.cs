@@ -30,6 +30,11 @@ namespace Garrison.Sdk.Responses
         public string? TenantId { get; set; } = null;
 
         /// <summary>
+        /// Display name of the principal's tenant. Null when the tenant cannot be read.
+        /// </summary>
+        public string? TenantName { get; set; } = null;
+
+        /// <summary>
         /// User identifier.
         /// </summary>
         public string? UserId { get; set; } = null;
@@ -83,5 +88,11 @@ namespace Garrison.Sdk.Responses
         /// Token expiry (UTC).
         /// </summary>
         public DateTime? ExpiresUtc { get; set; } = null;
+
+        /// <summary>
+        /// True when the signed-in user's password is still the default the documentation publishes for the seeded
+        /// administrator. Always false for access keys and run tokens.
+        /// </summary>
+        public bool PasswordIsDefault { get; set; } = false;
     }
 }

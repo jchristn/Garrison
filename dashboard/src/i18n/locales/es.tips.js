@@ -5535,3 +5535,45 @@ tips.views.studio.discardPending = "Elimina permanentemente este borrador tras c
   }
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "roles": {
+  "permissionsPanel": {
+   "title": "Los permisos que concede este rol. Todos los que tienen el rol los reciben, dentro del alcance de su asignación.",
+   "remove": "Quita este permiso del rol. Todos los que tienen el rol lo pierden al momento.",
+   "choose": "Un permiso de este tenant para poner en el rol. Crea nuevos en la pestaña Permisos.",
+   "add": "Pone el permiso elegido en el rol. Todos los que tienen el rol lo reciben al momento. Solo puedes añadir lo que tú mismo puedes hacer.",
+   "action": "Muestra los permisos que concede este rol y, en un rol propio, permite añadirlos o quitarlos."
+  }
+ },
+ "views": {
+  "home": {
+   "defaultPassword": {
+    "dismiss": "Oculta este aviso para ti en este navegador. No cambia la contraseña.",
+    "change": "Abre Usuarios en tu propio usuario, donde Editar pone una contraseña nueva."
+   },
+   "kpis": {
+    "failed": "Ejecuciones que fallaron o agotaron el tiempo en las últimas 24 horas. Haz clic para listarlas y ver por qué."
+   }
+  },
+  "settings": {
+   "source": {
+    "ReadOnlyFile": "Leído del archivo de configuración, que este servidor no puede escribir (por ejemplo, un bind mount de Docker Compose). Cambia el archivo y reinicia el servidor."
+   }
+  }
+ },
+ "topbar": {
+  "tenantNamed": "Estás trabajando en el tenant {{name}} ({{tenant}}). Todos los registros y ejecuciones que ves pertenecen a él."
+ }
+});

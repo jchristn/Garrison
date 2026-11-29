@@ -30,6 +30,12 @@ namespace Garrison.Core.Responses
         public string? TenantId { get; set; } = null;
 
         /// <summary>
+        /// Display name of the tenant the principal belongs to, so a person who may not read tenants still sees its
+        /// name rather than its ID (UXP2-127). Null when the tenant cannot be read.
+        /// </summary>
+        public string? TenantName { get; set; } = null;
+
+        /// <summary>
         /// User identifier.
         /// </summary>
         public string? UserId { get; set; } = null;
@@ -83,5 +89,12 @@ namespace Garrison.Core.Responses
         /// Token expiry (UTC).
         /// </summary>
         public DateTime? ExpiresUtc { get; set; } = null;
+
+        /// <summary>
+        /// True when the signed-in user's password is still the default the documentation publishes for the seeded
+        /// administrator (UXP2-016), so the dashboard can ask them to change it. Always false for access keys and run
+        /// tokens. Only this answer is returned, never the password or its hash.
+        /// </summary>
+        public bool PasswordIsDefault { get; set; } = false;
     }
 }

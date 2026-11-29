@@ -27,5 +27,7 @@ export function HarnessRuntimeSummary({ profile, showManage = true }) {
   const { t } = useTranslation();
   if (!profile) return showManage ? <Link target="_blank" rel="noopener noreferrer" to={pathFor('harnessProfiles')} {...tip(t('tips.runtime.configureFirst'))}>{t('runtime.configureFirst')}</Link> : <p className="field-hint">{t('runtime.configureFirst')}</p>;
   const runtime = profile.runtimeConfiguration || {};
+  // UXP2-101: a built-in connection has no model or endpoint of its own; say what it runs with instead.
+  if (profile.isBuiltIn && !profile.runtimeConfiguration) return <div className="info-banner span-full"><strong>{profile.name}</strong><p>{t('runtime.builtInSummary')}</p>{showManage && <Link target="_blank" rel="noopener noreferrer" to={pathFor('harnessProfiles', null, { search: profile.name })} {...tip(t('tips.runtime.manageThis'))}>{t('runtime.manage')}</Link>}</div>;
   return <div className="info-banner span-full"><strong>{profile.name}</strong><p>{runtime.inferenceEndpoint ? `${runtime.inferenceEndpoint.protocol} · ${runtime.inferenceEndpoint.baseUrl} · ${runtime.model} · ${t(`inference.auth.${runtime.inferenceEndpoint.authenticationType}`)}` : runtime.endpointName || runtime.model || profile.harnessType}</p>{showManage && <Link target="_blank" rel="noopener noreferrer" to={pathFor('harnessProfiles', null, { search: profile.name })} {...tip(t('tips.runtime.manageThis'))}>{t('runtime.manage')}</Link>}</div>;
 }

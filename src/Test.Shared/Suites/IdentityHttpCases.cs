@@ -500,6 +500,46 @@ namespace Test.Shared.Suites
             }
         }
 
+        /// <summary>
+        /// UXP2-016 and UXP2-127: token details say whether the signed-in user's password is still the documented default
+        /// (and nothing else about it), and name the principal's tenant. A changed password answers false at once, and a
+        /// user with another password never answers true.
+        /// </summary>
+        /// <param name="provider">Provider.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public static async Task DefaultPasswordAsync(DatabaseTypeEnum provider, CancellationToken token)
+        {
+            await using (TestServerHost host = await TestServerHost.StartAsync(provider, null, token).ConfigureAwait(false))
+            {
+                Tenant tenant = Assert.NotNull(await host.Server.Context.Database.Tenants.ReadAsync(host.TenantId, token).ConfigureAwait(false), "Default tenant");
+                User admin = Assert.NotNull(await host.Server.Context.Database.Users.ReadByEmailAsync(host.TenantId, "admin@garrison", token).ConfigureAwait(false), "Seeded administrator");
+                using (HttpClient client = await host.UserClientAsync("admin@garrison", "password", host.TenantId, token).ConfigureAwait(false))
+                {
+                    TestResponse raw = await HttpTestHelpers.SendAsync(client, HttpMethod.Get, "/v1.0/token/details", null, token).ConfigureAwait(false);
+                    Assert.Equal(200, raw.StatusCode, "Details status");
+                    Assert.True(!raw.Body.Contains(admin.PasswordHash, StringComparison.Ordinal) && !raw.Body.Contains("pbkdf2", StringComparison.OrdinalIgnoreCase), "Details never carry the password hash");
+                    TokenDetailsResponse details = await HttpTestHelpers.SendAsync<TokenDetailsResponse>(client, HttpMethod.Get, "/v1.0/token/details", null, 200, token).ConfigureAwait(false);
+                    Assert.True(details.PasswordIsDefault, "The seeded administrator still has the documented password");
+                    Assert.Equal(tenant.Name, details.TenantName, "Details name the tenant");
+                }
+
+                await CreateUserAsync(host, host.TenantId, "own-password@example.com", null, token).ConfigureAwait(false);
+                using (HttpClient member = await host.UserClientAsync("own-password@example.com", "password123", host.TenantId, token).ConfigureAwait(false))
+                {
+                    TokenDetailsResponse details = await HttpTestHelpers.SendAsync<TokenDetailsResponse>(member, HttpMethod.Get, "/v1.0/token/details", null, 200, token).ConfigureAwait(false);
+                    Assert.True(!details.PasswordIsDefault, "A user with their own password is not asked to change it");
+                }
+
+                await HttpTestHelpers.SendAsync<User>(host.AdminClient, HttpMethod.Put, "/v1.0/api/tenants/" + host.TenantId + "/users/" + admin.Id, new UserRequest { Password = "a-better-password-1" }, 200, token).ConfigureAwait(false);
+                using (HttpClient changed = await host.UserClientAsync("admin@garrison", "a-better-password-1", host.TenantId, token).ConfigureAwait(false))
+                {
+                    TokenDetailsResponse details = await HttpTestHelpers.SendAsync<TokenDetailsResponse>(changed, HttpMethod.Get, "/v1.0/token/details", null, 200, token).ConfigureAwait(false);
+                    Assert.True(!details.PasswordIsDefault, "A changed password answers false");
+                }
+            }
+        }
+
         #region Private-Methods
 
         private static SettingsUpdateRequest Update(params string[] pathValuePairs)

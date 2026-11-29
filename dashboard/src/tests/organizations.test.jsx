@@ -210,7 +210,10 @@ describe('organization helpers', () => {
   });
 
   it('explains 409 codes with the server detail and reads spend', () => {
-    expect(orgErrorMessage(t, conflict('LeadsTwoUnits', 'Agent agent-2 already leads Billing.'))).toBe('This agent already leads another unit. An agent leads at most one unit per organization. Agent agent-2 already leads Billing.');
+    // UXP2-122: the server's detail says the rule and names the agent, so it is not joined to the dashboard's sentence.
+    expect(orgErrorMessage(t, conflict('LeadsTwoUnits', 'An agent leads at most one unit of an organization; agent-2 already leads Billing.'))).toBe('An agent leads at most one unit of an organization; agent-2 already leads Billing.');
+    expect(orgErrorMessage(t, conflict('OneRoot', 'An organization has one root unit; a and b have no parent.'))).toBe('An organization has one root unit; a and b have no parent.');
+    expect(orgErrorMessage(t, conflict('NoRootUnit', 'An organization needs one root unit without a parent.'))).toBe('Add the root unit. An organization needs one unit without a parent before it can be published.');
     expect(orgErrorMessage(t, conflict('OneRoot', ''))).toBe('An organization has exactly one root unit, the one without a parent.');
     expect(orgErrorMessage(t, new ApiError(404, { code: 'NotFound', message: 'Organization x not found.' }))).toBe('Organization x not found.');
     const rows = spendOf(orgSpend(), 'oun_0001');

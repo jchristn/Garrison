@@ -19,6 +19,8 @@ import { useToast } from '../context/ToastContext';
 import { TERMINAL_RUN_STATUSES, ENUMS } from '../utils/constants';
 import { pathFor, TAB_PARAM } from '../config/navConfig';
 import { errorMessage } from '../utils/errors';
+import { loadCallerPermissions } from '../utils/apps';
+import { deniedProps, permissionDenied } from '../utils/permissions';
 import { formatDateTime, formatNumber } from '../i18n/formatters';
 import { runTelemetry, formatMs, formatUsd } from '../utils/telemetry';
 import RunTelemetryPanel from '../components/RunTelemetryPanel';
@@ -69,13 +71,14 @@ function lastEvent(events, type) {
  * transcript (or the error the server recorded), how the harness exited, whether stderr holds anything, and the next
  * steps (the error in the transcript, Stderr, the deployment). Everything shown comes from the run and its events.
  */
-function RunFailureSummary({ run, events, t, onShowError, onShowStderr, navigate }) {
+function RunFailureSummary({ run, events, t, onShowError, onShowStderr, navigate, deploymentDenied }) {
   const outcome = run.outcome && run.outcome !== 'None' ? run.outcome : null;
   const error = lastEvent(events, 'Error');
   const exited = [...events].reverse().find((e) => e?.code === 'HarnessExited') || null;
   const stderr = (run.stderrTail || '').trim();
   const stderrLines = stderr ? stderr.split('\n').length : 0;
-  const deploymentHref = run.deploymentId ? pathFor('deployments', null, { search: run.deploymentName || run.deploymentId }) : null;
+  // UXP2-120: a reader who may not read deployments gets no link to a list that would refuse them.
+  const deploymentHref = run.deploymentId && !deploymentDenied ? pathFor('deployments', null, { search: run.deploymentName || run.deploymentId }) : null;
   return (
     <section className="run-failure" role="region" aria-labelledby="run-failure-title" data-testid="run-failure">
       <h2 id="run-failure-title" className="run-failure-title">
@@ -224,11 +227,12 @@ function callerMessageId(run) {
 /** Run detail: live transcript (SSE with polling fallback), outcome, result, stderr, children, cancel and retry. */
 export default function RunDetailView({ recordId }) {
   const { t, i18n } = useTranslation();
-  const { apiClient } = useAuth();
+  const { apiClient, principal } = useAuth();
   const { tenantId } = useApp();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [callerPermissions, setCallerPermissions] = useState(null);
   // A step link (?step=) opens the Trail tab even when the link lost its ?tab= (UXP2-006).
   const requestedTab = searchParams.get(TAB_PARAM) || (searchParams.get('step') ? 'trail' : null);
   const highlightGroup = searchParams.get('group');
@@ -368,7 +372,7 @@ export default function RunDetailView({ recordId }) {
     apiClient
       .getDeployment(tenantId, deploymentId)
       .then((d) => setDeployment({ name: d?.name, deleted: false, harnessProfileId: d?.harnessProfileId || null }))
-      .catch((e) => setDeployment({ name: null, deleted: e?.status === 404 }));
+      .catch((e) => setDeployment({ name: null, deleted: e?.status === 404, denied: e?.status === 403 }));
   }, [apiClient, tenantId, deploymentId]);
   // The connection (harness profile) the run's deployment uses, so the Harness field names it: a fake-harness run reads
   // "builtin/fake", not only its harness type "Generic" (UXP2-012). The type alone shows when the read fails.
@@ -380,6 +384,15 @@ export default function RunDetailView({ recordId }) {
       .then((h) => setRelated((prev) => ({ ...prev, harnessProfileName: h?.name || null })))
       .catch(() => {});
   }, [apiClient, tenantId, harnessProfileId]);
+  // UXP2-120: Retry needs Create on Run. A reader without it sees the button disabled with the permission named.
+  useEffect(() => {
+    let live = true;
+    loadCallerPermissions(apiClient, tenantId, principal).then((p) => live && setCallerPermissions(p));
+    return () => {
+      live = false;
+    };
+  }, [apiClient, tenantId, principal]);
+  const retryDenied = permissionDenied(t, callerPermissions, 'Run', 'Create', { resourceId: recordId });
   useEffect(() => {
     if (!apiClient || !agentId) return;
     apiClient
@@ -467,12 +480,13 @@ export default function RunDetailView({ recordId }) {
   };
 
   const retry = async () => {
+    if (retryBlocked || retryDenied) return;
     try {
       const next = await apiClient.retryRun(tenantId, recordId);
       addToast({ type: 'success', message: t('resources.runs.toasts.retried') });
       if (next?.id) navigate(pathFor('runs', next.id));
     } catch (e) {
-      addToast({ type: 'error', message: errorMessage(t, e) });
+      addToast({ type: 'error', message: `${errorMessage(t, e)} ${errorDetail(t, e)}`.trim() });
     }
   };
 
@@ -530,7 +544,7 @@ export default function RunDetailView({ recordId }) {
               </button>
             )}
             {terminal && (
-              <button type="button" className="button-secondary" onClick={retry} disabled={!!retryBlocked} data-testid="run-retry" {...tip(retryBlocked || t('tips.resources.runs.actions.retry'))}>
+              <button type="button" className="button-secondary" onClick={retry} disabled={!!retryBlocked} data-testid="run-retry" {...deniedProps(!retryBlocked && retryDenied)} {...tip(retryBlocked || retryDenied || t('tips.resources.runs.actions.retry'))}>
                 <RetryIcon size={14} /> {t('resources.runs.actions.retry')}
               </button>
             )}
@@ -567,6 +581,7 @@ export default function RunDetailView({ recordId }) {
           events={events}
           t={t}
           navigate={navigate}
+          deploymentDenied={!!deployment?.denied}
           onShowError={() => {
             setFilter('Error');
             chooseTab('transcript');
@@ -616,7 +631,7 @@ export default function RunDetailView({ recordId }) {
         </Detail>
         <Detail label={t('views.runDetail.deployment')} tip={t('tips.views.runDetail.deployment')}>
           {run.deploymentId ? (
-            deploymentName && !deployment?.deleted ? (
+            deploymentName && !deployment?.deleted && !deployment?.denied ? (
               <StudioLink to={pathFor('deployments', null, { search: deploymentName })} testId="run-deployment-link" tipText={t('tips.links.openDeployment')}>
                 {deploymentName}
               </StudioLink>

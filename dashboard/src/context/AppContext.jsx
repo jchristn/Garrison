@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from './AuthContext';
-import { STORAGE_KEYS } from '../utils/constants';
+import { STORAGE_KEYS, TENANTS_CHANGED_EVENT } from '../utils/constants';
 
 const AppContext = createContext(null);
 
@@ -19,12 +19,21 @@ export function AppProvider({ children }) {
   const isSystemAdmin = !!principal?.isAdmin;
   const tenantId = (isSystemAdmin && tenantOverride) || principal?.tenantId || tenantOverride || 'default';
 
+  // The switcher's list is read on sign-in and again whenever the Tenants page adds, renames, or removes one (UXP2-128).
   useEffect(() => {
-    if (!apiClient || !isSystemAdmin) return;
-    apiClient
-      .listTenants({ pageNumber: 1, pageSize: 1000 })
-      .then((r) => setTenants(r.items || []))
-      .catch(() => setTenants([]));
+    if (!apiClient || !isSystemAdmin) return undefined;
+    let live = true;
+    const load = () =>
+      apiClient
+        .listTenants({ pageNumber: 1, pageSize: 1000 })
+        .then((r) => live && setTenants(r.items || []))
+        .catch(() => live && setTenants([]));
+    load();
+    window.addEventListener(TENANTS_CHANGED_EVENT, load);
+    return () => {
+      live = false;
+      window.removeEventListener(TENANTS_CHANGED_EVENT, load);
+    };
   }, [apiClient, isSystemAdmin]);
 
   const setTenantId = useCallback((id) => {
