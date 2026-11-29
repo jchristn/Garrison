@@ -10662,3 +10662,205 @@ zhHant.explainers.secrets.p1 = "密鑰是一個加密的值，例如 API 金鑰�
   "emptyBody": "連線告訴 Garrison 要用哪個 harness 或模型端點執行代理程式，以及所用的模型、設定和密鑰。先新增一個，再於架構師或部署中選擇它。"
  }
 });
+
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+ "components": {
+  "filters": {
+   "searchQuestion": "搜尋問題",
+   "searchSubject": "搜尋主旨",
+   "searchTitle": "搜尋標題"
+  },
+  "organizationPicker": {
+   "hint": "選擇一個組織來開啟。"
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} 個單位有失敗的執行",
+   "failedRuns_other": "{{count}} 個單位有失敗的執行",
+   "failedRunsCount_one": "過去一小時內有 {{count}} 次執行失敗或逾時。",
+   "failedRunsCount_other": "過去一小時內有 {{count}} 次執行失敗或逾時。",
+   "lastFailedRun": "開啟最新的一次"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "失敗的執行 (1 小時)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "凍結單位"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "第 {{step}} 步的進度",
+    "met": "已達成",
+    "notYet": "尚未達成",
+    "underLimit": "低於上限",
+    "overLimit": "超過上限",
+    "fields": {
+     "runs": "已完成的執行",
+     "minutes": "本步經過時間",
+     "errorRate": "錯誤率",
+     "gate": "評估關卡",
+     "evaluatedUtc": "檢查時間"
+    },
+    "runs": "已完成 {{finished}} / {{minimum}} 次執行",
+    "minutes": "{{elapsed}} / {{minimum}} 分鐘",
+    "errorRate": "{{rate}}：{{finished}} 次執行中有 {{failed}} 次失敗或逾時 (上限 {{limit}})",
+    "noRunsYet": "本步中候選版本還沒有完成任何執行 (上限 {{limit}})。",
+    "gateNotStarted": "執行次數和時間達成後，Garrison 會開始對候選版本進行一次評估執行。",
+    "evalRun": "評估執行：{{status}}",
+    "evalScore": "分數 {{score}}，需要 {{minimum}}",
+    "waiting": {
+     "Runs": "正在等待本步中候選版本完成更多執行。",
+     "Minutes": "正在等待本步的最短時間過去。",
+     "EvalRun": "正在等待評估關卡：候選版本的一次評估執行必須通過。",
+     "NextSweep": "沒有任何事阻擋這一步。下一次維護程序會推進這一步、提升候選版本，或復原這次發布。"
+    }
+   }
+  }
+ },
+ "memory": {
+  "off": {
+   "title": "這台伺服器上的代理程式記憶已關閉。",
+   "body": "代理程式無法儲存或回想任何內容，所以聲稱記錄了某件事的守護者巡檢其實沒有記錄。",
+   "howTo": "要開啟它，請以下列設定重新啟動伺服器：",
+   "compose": "在 Docker Compose 中，加入",
+   "emptyTitle": "代理程式記憶已關閉",
+   "emptyBody": "這台伺服器關閉記憶期間無法儲存任何內容。開啟記憶並重新啟動伺服器後，代理程式寫入的項目會依範圍顯示在這裡。"
+  }
+ },
+ "runCaller": {
+  "keeper": "守護者 {{name}}",
+  "eval": "評估執行",
+  "evalNamed": "評估執行 {{name}}",
+  "setVersion": "{{name}} v{{version}}",
+  "shadow": "影子試驗",
+  "trigger": "觸發器 {{name}}",
+  "escalation": "上報的回覆"
+ },
+ "views": {
+  "keeperDetail": {
+   "unreported": "上一次巡檢的執行結束時沒有回報結果，所以 Garrison 記錄為未回報。守護者透過呼叫下列工具來回報：",
+   "unreportedFix": "當守護者的目標要求時，模型會這樣做。模擬 harness 只有在其指令碼呼叫這個工具時才會回報，所以在它上面執行的範例守護者每次巡檢後都顯示未回報。"
+  }
+ },
+ "resources": {
+  "changeRules": {
+   "fields": {
+    "gateEvalSet": "評估關卡",
+    "gateThreshold": "關卡分數"
+   },
+   "hints": {
+    "gateEvalSet": "選填。在草稿通過這個評估集之前，暫緩 {{classes}} 類變更；規則中的其他類別立即生效。只有經人核准的評估集才能作為關卡。",
+    "gateThreshold": "草稿的評估執行必須達到的 0 到 1 的分數。留空表示 1，也就是所有案例。"
+   },
+   "columns": {
+    "gate": "評估關卡"
+   },
+   "noGate": "無",
+   "noGateOption": "沒有評估關卡",
+   "gateNotApproved": "{{name}} (尚未核准)"
+  }
+ },
+ "changeRules": {
+  "gate": {
+   "text": "{{set}}，分數 {{score}}%"
+  },
+  "errors": {
+   "GateClassRequired": "評估關卡只會暫緩新增成員和模型變更。請加入其中一個類別，或選擇沒有評估關卡。",
+   "GateSetRequired": "關卡分數需要一個評估集。請選擇一個，或清除分數。",
+   "EvalSetNotFound": "這個租用戶中沒有這個名稱的評估集。",
+   "EvalSetNotApproved": "這個評估集沒有經人核准的版本。請先在評估中核准它。"
+  },
+  "form": {
+   "errors": {
+    "gateThreshold": "請輸入 0 到 1 的分數。"
+   }
+  }
+ },
+ "explainers": {
+  "freezes": {
+   "p2": "可以在代理程式、部署、守護者或應用程式的頁面上凍結，可以在看板或軌跡步驟中顯示的單位上凍結，也可以在這裡使用「選擇對象並凍結」，它也能凍結一個單位或整個組織。解除凍結後，執行會重新被接受；被凍結的守護者會重新啟用，下一次喚醒會分散在一個短時間範圍內。"
+  },
+  "keepers": {
+   "p1": "守護者是承擔長期職責的代理程式。它依排程喚醒，查看事情的進展，在自己可以處理的範圍內採取行動，並在每次結束時用 garrison_keeper_complete_tick 回報一個簡短的結果；沒有這次呼叫就結束的巡檢會顯示為未回報。每次喚醒稱為一次巡檢，每次巡檢就是守護者所在部署的一次執行。"
+  }
+ },
+ "tips": {
+  "components": {
+   "filters": {
+    "searchQuestion": "尋找問題中包含這段文字的上報，不分大小寫。",
+    "searchSubject": "尋找主旨中包含這段文字的訊息，不分大小寫。",
+    "searchTitle": "尋找標題中包含這段文字的記錄，不分大小寫。"
+   }
+  },
+  "board": {
+   "attention": {
+    "title": "等待委員會處理的事項：未結案的上報、過去 7 天內降級或不健康的報告、過去一小時內有執行失敗或逾時的單位，以及達到預算上限的單位。",
+    "openFailedRun": "開啟這個單位最新一次失敗或逾時的執行。",
+    "freezeUnit": "凍結這個單位及其下所有單位，在有人解除凍結之前，那裡不會開始新的執行。會先要求確認。"
+   },
+   "chart": {
+    "needsPerson": "這個單位中有未結案的上報、過去一小時內失敗或逾時的執行，或預算上限在等人處理。健康狀況只來自單位的報告，所以在等待期間它可能顯示為未知或健康。",
+    "columns": {
+     "failedRuns": "單位負責人和成員在過去一小時內失敗或逾時的執行。不計入評估、影子和試用區執行。選擇數字可開啟最新的一次。"
+    }
+   }
+  },
+  "freezes": {
+   "actions": {
+    "freezeUnit": "凍結這個單位及其子樹：在有人解除凍結之前，其負責人和成員的新執行都會被拒絕。會先要求確認。"
+   }
+  },
+  "evals": {
+   "canaryDetail": {
+    "progress": {
+     "title": "目前這一步的進展。頁面每次重新整理時 Garrison 都會重新計算；維護程序據此採取行動。",
+     "runs": "本步開始以來候選版本完成的執行，與本步的最小值對照。不計入影子、評估、已取消和被拒絕的執行。",
+     "minutes": "本步開始以來的分鐘數，與本步的最小值對照。",
+     "errorRate": "已完成執行中失敗或逾時的比例。本步達到最少執行次數後，超過上限的錯誤率會復原這次發布。",
+     "gate": "決定本步關卡的評估執行及其分數。只有分數達到發布的最低要求時，這一步才會推進。",
+     "evaluatedUtc": "計算這個進度的時間。",
+     "openEvalRun": "開啟決定本步關卡的評估執行。"
+    }
+   }
+  },
+  "runCaller": {
+   "keeper": "這個守護者的一次巡檢啟動了這次執行 ({{caller}})。選擇它可開啟守護者。",
+   "eval": "這次評估執行的一個案例啟動了這次執行 ({{caller}})。選擇它可開啟評估執行。",
+   "shadow": "影子試驗的評判啟動了這次執行 ({{caller}})。選擇它可開啟試驗。",
+   "trigger": "這個觸發器觸發並啟動了這次執行 ({{caller}})。選擇它可找到觸發器。",
+   "escalation": "對一個上報的回覆喚醒了代理程式 ({{caller}})。選擇它可開啟上報。"
+  },
+  "resources": {
+   "changeRules": {
+    "gateEvalSet": "在這條規則涵蓋招募 (新增成員) 或模型變更之前，主管的草稿必須通過的評估集。請先在評估中核准該評估集。",
+    "gateThreshold": "草稿的評估執行在關卡評估集上必須達到的最低分數，範圍 0 到 1。預設 1。",
+    "gate": "在這條規則涵蓋草稿的新增成員和模型變更之前，草稿必須通過的評估集和分數。"
+   }
+  },
+  "enums": {
+   "tickOutcome": {
+    "Unreported": "巡檢的執行結束時沒有呼叫 garrison_keeper_complete_tick，所以沒有回報結果。目標要求時模型會回報；模擬 harness 只有在其指令碼呼叫這個工具時才會回報。"
+   }
+  }
+ }
+});

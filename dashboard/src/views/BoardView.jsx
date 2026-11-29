@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OpenTrailLink from '../components/trail/OpenTrailLink';
-import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/PageHeader';
 import Explainer from '../components/Explainer';
 import LocalTableFrame from '../components/LocalTableFrame';
@@ -13,6 +12,7 @@ import OrgChartTree from '../components/OrgChartTree';
 import ProposalDiff from '../components/ProposalDiff';
 import ProposalEvidence from '../components/ProposalEvidence';
 import BoardCeoChat from '../components/BoardCeoChat';
+import OrganizationPicker from '../components/OrganizationPicker';
 import CascadeCancelModal from '../components/CascadeCancelModal';
 import RollbackTicksChoice from '../components/RollbackTicksChoice';
 import StudioLink from '../components/studio/StudioLink';
@@ -36,7 +36,7 @@ import { errorMessage, errorMessageWithDetail, fieldErrorMessages } from '../uti
 import { FREEZES_CHANGED_EVENT, freezeDenied } from '../utils/freezes';
 import { chartToUnits, orgDenied, unitPath } from '../utils/organizations';
 import { cascadeDenied } from '../utils/performance';
-import { BOARD_LIMITS, attentionCount, capHits, directionBody, directionErrors, groupEscalations, healthMap, organizationFreeze, proposalPending, spendByUnit, unitAttention } from '../utils/board';
+import { BOARD_LIMITS, attentionCount, capHits, directionBody, directionErrors, failedRunUnits, groupEscalations, healthMap, organizationFreeze, proposalPending, spendByUnit, unitAttention } from '../utils/board';
 
 /** A panel title (h2) with the tooltip that explains it and an optional count. */
 function PanelHead({ id, title, tipText, count, children }) {
@@ -60,89 +60,9 @@ function Empty({ text, testId }) {
   );
 }
 
-/**
- * The organization picker for /dashboard/organizations?tab=board: every organization with a link to its board.
- */
+/** The organization picker of the Board tab: the same list as the Performance tab (UXP2-217). */
 function BoardPicker() {
-  const { t } = useTranslation();
-  const { apiClient } = useAuth();
-  const { tenantId } = useApp();
-  const navigate = useNavigate();
-  const [orgs, setOrgs] = useState(null);
-  const [error, setError] = useState(null);
-  const [picked, setPicked] = useState('');
-
-  useEffect(() => {
-    if (!apiClient?.listOrganizations) return undefined;
-    let active = true;
-    apiClient
-      .listOrganizations(tenantId, { pageNumber: 1, pageSize: 1000 })
-      .then((r) => active && setOrgs(r?.items || []))
-      .catch((e) => {
-        if (!active) return;
-        setError(e);
-        setOrgs([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [apiClient, tenantId]);
-
-  return (
-    <div data-testid="board-picker">
-      <PageHeader title={t('board.title')} subtitle={t('board.subtitle')} />
-      <Explainer topic="board" />
-      {/* UT-05: a refused list shows only the error, never the empty state and its call to action. */}
-      {error && <ErrorBanner message={errorMessage(t, error)} />}
-      {error ? null : orgs === null ? (
-        <LoadingState />
-      ) : orgs.length === 0 ? (
-        <EmptyState
-          title={t('board.picker.emptyTitle')}
-          body={t('board.picker.emptyBody')}
-          action={
-            <StudioLink to={pathFor('organizations')} className="button button-primary" testId="board-picker-organizations" tipText={t('tips.board.picker.organizations')}>
-              {t('board.picker.organizations')}
-            </StudioLink>
-          }
-        />
-      ) : (
-        <section className="panel" aria-labelledby="board-picker-title">
-          <h2 id="board-picker-title" className="form-section-title">
-            {t('board.picker.title')}
-          </h2>
-          <div className="board-picker-row">
-            <div className="field">
-              <label htmlFor="board-picker-select" {...tip(t('tips.board.picker.select'))}>
-                {t('board.picker.select')}
-              </label>
-              <select id="board-picker-select" value={picked} onChange={(e) => setPicked(e.target.value)} data-testid="board-picker-select" {...tip(t('tips.board.picker.select'))}>
-                <option value="">{t('board.picker.choose')}</option>
-                {orgs.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button type="button" className="button-primary" disabled={!picked} onClick={() => navigate(pathFor('board', picked))} data-testid="board-picker-open" {...tip(t('tips.board.picker.open'))}>
-              {t('board.picker.open')}
-            </button>
-          </div>
-          <ul className="plain-list board-picker-list">
-            {orgs.map((o) => (
-              <li key={o.id}>
-                <StudioLink to={pathFor('board', o.id)} testId={`board-picker-link-${o.id}`} tipText={t('tips.board.picker.open')}>
-                  {o.name}
-                </StudioLink>{' '}
-                <OrganizationStatusBadge status={o.status} t={t} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
-  );
+  return <OrganizationPicker page="board" prefix="board" explainer="board" />;
 }
 
 /** One proposal on the board: evidence always, the diff on expand, Approve and Deny with an optional reason. */
@@ -406,6 +326,7 @@ function Board({ organizationId }) {
   // One report per author (newest); the author's earlier unhealthy reports in the window are only counted.
   const earlier = board.unhealthyEarlierCounts || {};
   const caps = capHits(board);
+  const failing = failedRunUnits(board);
   const proposals = (board.proposals || []).filter(proposalPending);
   const spendGroups = spendByUnit(board.spend);
   // Unit names link to the unit on its organization's Design tab (UXP1-S004).
@@ -517,6 +438,19 @@ function Board({ organizationId }) {
                   },
                   { key: 'escalations', label: t('board.chart.columns.escalations'), tip: t('tips.board.chart.columns.escalations'), render: (h) => formatNumber(h.openEscalations || 0, {}, lng) },
                   {
+                    key: 'failedRuns',
+                    label: t('board.chart.columns.failedRuns'),
+                    tip: t('tips.board.chart.columns.failedRuns'),
+                    render: (h) =>
+                      h.failedRuns > 0 && h.lastFailedRunId ? (
+                        <StudioLink to={pathFor('runs', h.lastFailedRunId)} tipText={t('tips.board.attention.openFailedRun')}>
+                          {formatNumber(h.failedRuns, {}, lng)}
+                        </StudioLink>
+                      ) : (
+                        formatNumber(h.failedRuns || 0, {}, lng)
+                      )
+                  },
+                  {
                     key: 'brakes',
                     label: t('board.chart.columns.brakes'),
                     tip: t('tips.board.chart.columns.brakes'),
@@ -619,6 +553,44 @@ function Board({ organizationId }) {
                       </div>
                     </li>
                   ))}
+                </ul>
+              )}
+              <h3 className="board-subhead">{t('board.attention.failedRuns', { count: failing.length })}</h3>
+              {failing.length === 0 ? (
+                <Empty text={t('board.attention.none')} />
+              ) : (
+                <ul className="plain-list board-list" data-testid="board-failed-runs">
+                  {failing.map((h) => {
+                    const frozen = !!h.frozen;
+                    return (
+                      <li key={h.unitId} data-failed-unit={h.unitId}>
+                        <strong>{unitName(h.unitId, h.unitName, 'board-failed-unit-link')}</strong>{' '}
+                        <span className="text-muted">{t('board.attention.failedRunsCount', { count: h.failedRuns })}</span>{' '}
+                        {h.lastFailedRunId && (
+                          <StudioLink to={pathFor('runs', h.lastFailedRunId)} testId={`board-failed-run-${h.unitId}`} tipText={t('tips.board.attention.openFailedRun')}>
+                            {t('board.attention.lastFailedRun')}
+                          </StudioLink>
+                        )}{' '}
+                        {when(h.lastFailedRunUtc)}{' '}
+                        {frozen ? (
+                          <Badge tone="info" tip={t('tips.board.chart.frozen')}>
+                            {t('board.chart.frozen')}
+                          </Badge>
+                        ) : (
+                          <button
+                            type="button"
+                            className="button-danger button-sm"
+                            aria-disabled={freezeCreateDenied ? 'true' : undefined}
+                            onClick={() => !freezeCreateDenied && setFreezing({ targetKind: 'OrgUnit', targetId: h.unitId, targetName: h.unitName || h.unitId })}
+                            data-testid={`board-failed-freeze-${h.unitId}`}
+                            {...tip(freezeCreateDenied || t('tips.board.attention.freezeUnit'))}
+                          >
+                            {t('board.brakes.freezeUnit')}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
               <h3 className="board-subhead">{t('board.attention.caps', { count: caps.length })}</h3>

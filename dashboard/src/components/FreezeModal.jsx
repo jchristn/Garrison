@@ -11,11 +11,22 @@ import { errorMessage } from '../utils/errors';
 import { enumLabel } from '../utils/enums';
 import { enumTip } from '../utils/tips';
 import { notifyFreezesChanged, reasonError } from '../utils/freezes';
+import { treeOrder } from '../utils/organizations';
 
 const PAGE = { pageNumber: 1, pageSize: 1000 };
 
 /** Pick-list entries for one target kind: { value, label }. */
-async function targetsOf(apiClient, tenantId, kind) {
+async function targetsOf(apiClient, tenantId, kind, t) {
+  // UXP2-114: a unit or a whole organization can be frozen from here too, not only from its board.
+  if (kind === 'Organization') {
+    const page = await apiClient.listOrganizations(tenantId, PAGE);
+    return (page.items || []).map((o) => ({ value: o.id, label: o.name }));
+  }
+  if (kind === 'OrgUnit') {
+    const page = await apiClient.listOrganizations(tenantId, PAGE);
+    const full = await Promise.all((page.items || []).slice(0, 200).map((o) => apiClient.getOrganization(tenantId, o.id).catch(() => ({ ...o, units: [] }))));
+    return full.flatMap((o) => treeOrder(o.units || []).map(({ unit }) => ({ value: unit.id, label: t('links.unitInOrganization', { unit: unit.name, organization: o.name }) })));
+  }
   const list = {
     Agent: () => apiClient.listAgents(tenantId, PAGE),
     Deployment: () => apiClient.listDeployments(tenantId, PAGE),
@@ -49,13 +60,13 @@ export default function FreezeModal({ targetKind = null, targetId = null, target
   useEffect(() => {
     if (fixed || !apiClient) return undefined;
     let cancelled = false;
-    targetsOf(apiClient, tenantId, kind)
+    targetsOf(apiClient, tenantId, kind, t)
       .then((list) => !cancelled && setOptions(list))
       .catch(() => !cancelled && setOptions([]));
     return () => {
       cancelled = true;
     };
-  }, [fixed, apiClient, tenantId, kind]);
+  }, [fixed, apiClient, tenantId, kind, t]);
 
   const name = fixed ? targetName || targetId : options.find((o) => o.value === target)?.label || target;
   const what = `${enumLabel(t, 'freezeTargetKind', kind)} ${name || ''}`.trim();

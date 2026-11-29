@@ -10755,3 +10755,205 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
   "emptyBody": "Eine Verbindung legt fest, mit welchem Harness oder Modell-Endpunkt ein Agent läuft, samt Modell, Einstellungen und Geheimnissen. Fügen Sie eine hinzu und wählen Sie sie dann für einen Architekten oder eine Bereitstellung."
  }
 });
+
+// LP6.5 (UX pass 2, autonomy forms and pages): the change rule eval gate (UXP2-104), freezing a unit from Freeze
+// something and the trail (UXP2-114), board attention for failed runs (UXP2-115), readable run callers (UXP2-202), canary
+// step progress (UXP2-205), memory turned off (UXP2-206), search box labels (UXP2-207), one organization picker
+// (UXP2-217), and why a keeper tick says Not reported (UXP2-013).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "components": {
+  "filters": {
+   "searchQuestion": "Fragen durchsuchen",
+   "searchSubject": "Betreffzeilen durchsuchen",
+   "searchTitle": "Titel durchsuchen"
+  },
+  "organizationPicker": {
+   "hint": "Wählen Sie eine Organisation, um sie zu öffnen."
+  }
+ },
+ "board": {
+  "attention": {
+   "failedRuns_one": "{{count}} Einheit mit einem fehlgeschlagenen Lauf",
+   "failedRuns_other": "{{count}} Einheiten mit einem fehlgeschlagenen Lauf",
+   "failedRunsCount_one": "{{count}} Lauf ist in der letzten Stunde fehlgeschlagen oder abgelaufen.",
+   "failedRunsCount_other": "{{count}} Läufe sind in der letzten Stunde fehlgeschlagen oder abgelaufen.",
+   "lastFailedRun": "Neuesten öffnen"
+  },
+  "chart": {
+   "columns": {
+    "failedRuns": "Fehlgeschlagene Läufe (1 Std.)"
+   }
+  }
+ },
+ "freezes": {
+  "actions": {
+   "freezeUnit": "Einheit sperren"
+  }
+ },
+ "evals": {
+  "canaryDetail": {
+   "progress": {
+    "title": "Fortschritt von Schritt {{step}}",
+    "met": "Erfüllt",
+    "notYet": "Noch nicht",
+    "underLimit": "Unter dem Grenzwert",
+    "overLimit": "Über dem Grenzwert",
+    "fields": {
+     "runs": "Abgeschlossene Läufe",
+     "minutes": "Zeit im Schritt",
+     "errorRate": "Fehlerquote",
+     "gate": "Eval-Schranke",
+     "evaluatedUtc": "Geprüft"
+    },
+    "runs": "{{finished}} von {{minimum}} abgeschlossenen Läufen",
+    "minutes": "{{elapsed}} von {{minimum}} Minuten",
+    "errorRate": "{{rate}}: {{failed}} von {{finished}} Läufen fehlgeschlagen oder abgelaufen (Grenzwert {{limit}})",
+    "noRunsYet": "In diesem Schritt ist noch kein Lauf des Kandidaten abgeschlossen (Grenzwert {{limit}}).",
+    "gateNotStarted": "Garrison startet einen Eval-Lauf des Kandidaten, sobald Läufe und Minuten erreicht sind.",
+    "evalRun": "Eval-Lauf: {{status}}",
+    "evalScore": "Bewertung {{score}}, benötigt {{minimum}}",
+    "waiting": {
+     "Runs": "Wartet darauf, dass in diesem Schritt weitere Läufe des Kandidaten abgeschlossen werden.",
+     "Minutes": "Wartet, bis die Mindestzeit des Schritts vergangen ist.",
+     "EvalRun": "Wartet auf die Eval-Schranke: Ein Eval-Lauf des Kandidaten muss bestehen.",
+     "NextSweep": "Nichts hält diesen Schritt auf. Der nächste Wartungsdurchlauf schaltet ihn weiter, übernimmt den Kandidaten oder setzt die Freigabe zurück."
+    }
+   }
+  }
+ },
+ "memory": {
+  "off": {
+   "title": "Das Agentengedächtnis ist auf diesem Server ausgeschaltet.",
+   "body": "Agenten können nichts speichern oder abrufen; ein Wächter-Zyklus, der meldet, etwas festgehalten zu haben, hat es also nicht getan.",
+   "howTo": "Zum Einschalten starten Sie den Server neu mit",
+   "compose": "Unter Docker Compose fügen Sie hinzu:",
+   "emptyTitle": "Das Agentengedächtnis ist aus",
+   "emptyBody": "Solange das Gedächtnis auf diesem Server ausgeschaltet ist, kann nichts gespeichert werden. Schalten Sie es ein und starten Sie den Server neu; Einträge erscheinen hier nach Bereich, sobald ein Agent einen schreibt."
+  }
+ },
+ "runCaller": {
+  "keeper": "Wächter {{name}}",
+  "eval": "Eval-Lauf",
+  "evalNamed": "Eval-Lauf {{name}}",
+  "setVersion": "{{name}} v{{version}}",
+  "shadow": "Schattentest",
+  "trigger": "Auslöser {{name}}",
+  "escalation": "Antwort auf eine Eskalation"
+ },
+ "views": {
+  "keeperDetail": {
+   "unreported": "Der Lauf des letzten Zyklus endete ohne gemeldetes Ergebnis, daher hat Garrison Nicht gemeldet eingetragen. Ein Wächter meldet, indem er Folgendes aufruft:",
+   "unreportedFix": "Ein Modell tut das, wenn das Ziel des Wächters es verlangt. Der Fake-Harness tut es nur, wenn sein Skript das Werkzeug aufruft; ein Beispiel-Wächter darauf zeigt daher nach jedem Zyklus Nicht gemeldet."
+  }
+ },
+ "resources": {
+  "changeRules": {
+   "fields": {
+    "gateEvalSet": "Eval-Schranke",
+    "gateThreshold": "Mindestbewertung"
+   },
+   "hints": {
+    "gateEvalSet": "Optional. Hält Änderungen der Art {{classes}} zurück, bis der Entwurf dieses Eval-Set bestanden hat; die übrigen Klassen der Regel gelten sofort. Nur ein Set, das eine Person freigegeben hat, kann als Schranke dienen.",
+    "gateThreshold": "Eine Bewertung von 0 bis 1, die der Eval-Lauf des Entwurfs erreichen muss. Leer bedeutet 1, also jeder Fall."
+   },
+   "columns": {
+    "gate": "Eval-Schranke"
+   },
+   "noGate": "Keine",
+   "noGateOption": "Keine Eval-Schranke",
+   "gateNotApproved": "{{name}} (noch nicht freigegeben)"
+  }
+ },
+ "changeRules": {
+  "gate": {
+   "text": "{{set}} mit {{score}} %"
+  },
+  "errors": {
+   "GateClassRequired": "Eine Eval-Schranke hält nur Mitglied hinzufügen und Modellwechsel zurück. Fügen Sie eine dieser Klassen hinzu oder wählen Sie Keine Eval-Schranke.",
+   "GateSetRequired": "Eine Mindestbewertung braucht ein Eval-Set. Wählen Sie eines oder leeren Sie die Bewertung.",
+   "EvalSetNotFound": "In diesem Mandanten gibt es kein Eval-Set mit diesem Namen.",
+   "EvalSetNotApproved": "Keine Version dieses Eval-Sets wurde von einer Person freigegeben. Geben Sie es zuerst unter Evaluierungen frei."
+  },
+  "form": {
+   "errors": {
+    "gateThreshold": "Geben Sie eine Bewertung von 0 bis 1 ein."
+   }
+  }
+ },
+ "explainers": {
+  "freezes": {
+   "p2": "Sperren Sie auf der Seite eines Agenten, einer Bereitstellung, eines Wächters oder einer Anwendung, bei einer Einheit auf ihrem Board oder in einem Schritt der Spur, oder hier mit Etwas sperren, womit Sie auch eine Einheit oder eine ganze Organisation sperren können. Nach dem Aufheben werden Läufe wieder angenommen; ein gesperrter Wächter wird aktiv, und sein nächstes Aufwachen wird über ein kurzes Zeitfenster verteilt."
+  },
+  "keepers": {
+   "p1": "Ein Wächter ist ein Agent mit einem Dauerauftrag, seinem Auftrag. Er wacht nach Zeitplan auf, prüft den Stand der Dinge, handelt im Rahmen dessen, was er selbstständig tun darf, und meldet jedes Mal mit garrison_keeper_complete_tick ein kurzes Ergebnis; ein Zyklus, der ohne diesen Aufruf endet, zeigt Nicht gemeldet. Jedes Aufwachen ist ein Zyklus, und jeder Zyklus ist ein Lauf der Bereitstellung des Wächters."
+  }
+ },
+ "tips": {
+  "components": {
+   "filters": {
+    "searchQuestion": "Findet Eskalationen, deren Frage diesen Text enthält, ohne Rücksicht auf Groß- und Kleinschreibung.",
+    "searchSubject": "Findet Nachrichten, deren Betreff diesen Text enthält, ohne Rücksicht auf Groß- und Kleinschreibung.",
+    "searchTitle": "Findet Einträge, deren Titel diesen Text enthält, ohne Rücksicht auf Groß- und Kleinschreibung."
+   }
+  },
+  "board": {
+   "attention": {
+    "title": "Was auf das Gremium wartet: offene Eskalationen, Berichte der letzten 7 Tage, die beeinträchtigt oder fehlerhaft sind, Einheiten mit einem Lauf, der in der letzten Stunde fehlgeschlagen oder abgelaufen ist, und Einheiten an einer Budgetgrenze.",
+    "openFailedRun": "Den neuesten Lauf dieser Einheit öffnen, der fehlgeschlagen oder abgelaufen ist.",
+    "freezeUnit": "Diese Einheit und alle Einheiten darunter sperren, sodass dort kein neuer Lauf startet, bis eine Person die Sperre aufhebt. Fragt vorher nach."
+   },
+   "chart": {
+    "needsPerson": "In dieser Einheit warten offene Eskalationen, ein in der letzten Stunde fehlgeschlagener oder abgelaufener Lauf oder eine Budgetgrenze auf eine Person. Der Zustand stammt nur aus den Berichten der Einheit und kann daher Unbekannt oder Gesund lauten, während dies wartet.",
+    "columns": {
+     "failedRuns": "Läufe von Leitung und Mitgliedern der Einheit, die in der letzten Stunde fehlgeschlagen oder abgelaufen sind. Eval-, Schatten- und Playground-Läufe zählen nicht. Wählen Sie die Zahl, um den neuesten zu öffnen."
+    }
+   }
+  },
+  "freezes": {
+   "actions": {
+    "freezeUnit": "Diese Einheit und ihren Teilbaum sperren: Neue Läufe von Leitung und Mitgliedern werden abgelehnt, bis eine Person die Sperre aufhebt. Fragt vorher nach."
+   }
+  },
+  "evals": {
+   "canaryDetail": {
+    "progress": {
+     "title": "Wie weit der aktuelle Schritt ist. Garrison ermittelt das bei jeder Aktualisierung der Seite; der Wartungsdurchlauf handelt danach.",
+     "runs": "Läufe des Kandidaten, die seit Beginn des Schritts abgeschlossen wurden, gemessen am Minimum des Schritts. Schatten-, Eval-, abgebrochene und abgelehnte Läufe zählen nicht.",
+     "minutes": "Minuten seit Beginn des Schritts, gemessen am Minimum des Schritts.",
+     "errorRate": "Der Anteil der abgeschlossenen Läufe, die fehlgeschlagen oder abgelaufen sind. Sobald der Schritt seine Mindestzahl an Läufen hat, setzt eine Quote über dem Grenzwert die Freigabe zurück.",
+     "gate": "Der Eval-Lauf, der über die Schranke des Schritts entscheidet, und seine Bewertung. Der Schritt geht erst weiter, wenn die Bewertung das Minimum der Freigabe erreicht.",
+     "evaluatedUtc": "Wann dieser Fortschritt ermittelt wurde.",
+     "openEvalRun": "Den Eval-Lauf öffnen, der über die Schranke dieses Schritts entscheidet."
+    }
+   }
+  },
+  "runCaller": {
+   "keeper": "Ein Zyklus dieses Wächters hat den Lauf gestartet ({{caller}}). Auswählen, um den Wächter zu öffnen.",
+   "eval": "Ein Fall dieses Eval-Laufs hat den Lauf gestartet ({{caller}}). Auswählen, um den Eval-Lauf zu öffnen.",
+   "shadow": "Der Bewerter eines Schattentests hat den Lauf gestartet ({{caller}}). Auswählen, um den Test zu öffnen.",
+   "trigger": "Dieser Auslöser hat ausgelöst und den Lauf gestartet ({{caller}}). Auswählen, um den Auslöser zu finden.",
+   "escalation": "Eine Antwort auf eine Eskalation hat den Agenten geweckt ({{caller}}). Auswählen, um die Eskalation zu öffnen."
+  },
+  "resources": {
+   "changeRules": {
+    "gateEvalSet": "Das Eval-Set, das der Entwurf einer Führungskraft bestehen muss, bevor diese Regel Einstellungen (Mitglied hinzufügen) oder einen Modellwechsel abdeckt. Geben Sie das Set zuerst unter Evaluierungen frei.",
+    "gateThreshold": "Die niedrigste Bewertung von 0 bis 1, die der Eval-Lauf des Entwurfs auf dem Set der Schranke erreichen muss. Standard 1.",
+    "gate": "Das Eval-Set und die Bewertung, die ein Entwurf bestehen muss, bevor diese Regel seine Änderungen der Art Mitglied hinzufügen und Modellwechsel abdeckt."
+   }
+  },
+  "enums": {
+   "tickOutcome": {
+    "Unreported": "Der Lauf des Zyklus endete ohne Aufruf von garrison_keeper_complete_tick und hat daher kein Ergebnis gemeldet. Ein Modell meldet, wenn das Ziel es verlangt; der Fake-Harness tut es nur, wenn sein Skript das Werkzeug aufruft."
+   }
+  }
+ }
+});

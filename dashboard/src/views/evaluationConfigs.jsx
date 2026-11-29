@@ -227,6 +227,8 @@ export function targetText(t, r, lookups) {
  */
 export const evalRunsConfig = {
   id: 'evalRuns',
+  // UXP2-207: the server has no text search for this list; its filters narrow it instead.
+  search: false,
   explainer: 'evalRuns',
   autoRefresh: 15,
   urlFilters: ['status', 'set'],
@@ -299,6 +301,8 @@ function stopTrial(r, ctx) {
  */
 export const shadowTrialsConfig = {
   id: 'shadowTrials',
+  // UXP2-207: the server has no text search for this list; its filters narrow it instead.
+  search: false,
   explainer: 'shadowTrials',
   formSize: 'medium',
   autoRefresh: 30,
@@ -393,6 +397,8 @@ export function stepText(t, r) {
  */
 export const canaryReleasesConfig = {
   id: 'canaryReleases',
+  // UXP2-207: the server has no text search for this list; its filters narrow it instead.
+  search: false,
   explainer: 'canaryReleases',
   formSize: 'large',
   autoRefresh: 30,

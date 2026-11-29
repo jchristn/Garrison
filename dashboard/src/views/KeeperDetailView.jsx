@@ -443,6 +443,14 @@ export default function KeeperDetailView({ recordId }) {
         )}
       </div>
 
+      {m.lastTickOutcome === 'Unreported' && (
+        <p className="info-banner" role="status" data-testid="keeper-unreported">
+          <span>
+            {t('views.keeperDetail.unreported')} <code>garrison_keeper_complete_tick</code>. {t('views.keeperDetail.unreportedFix')}
+          </span>
+        </p>
+      )}
+
       <section className="panel" aria-label={t('views.keeperDetail.revisionTitle')} data-testid="keeper-current-revision">
         <h3 className="section-title" {...tip(t('tips.views.keeperDetail.revisionTitle'))}>
           {rev ? t('views.keeperDetail.revisionHeading', { number: rev.number }) : t('views.keeperDetail.revisionTitle')}

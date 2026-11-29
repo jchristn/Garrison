@@ -21,6 +21,85 @@ import { stepText } from './evaluationConfigs';
 
 const POLL_MS = 15000;
 
+/** A met or not yet met marker for one condition of the current step. */
+function Check({ t, met, children }) {
+  return (
+    <span className="inline-meta">
+      <span className={`pill pill-${met ? 'success' : 'neutral'}`}>{t(met ? 'evals.canaryDetail.progress.met' : 'evals.canaryDetail.progress.notYet')}</span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/**
+ * How far the current step has got (UXP2-205): finished runs against the minimum, minutes against the minimum, the
+ * candidate's error rate against the limit, the eval gate, and what the step waits for. The server works it out on each
+ * read (`progress` on GET .../canary-releases/{id}); the page polls while the release runs.
+ */
+function StepProgress({ t, lng, release }) {
+  const p = release.progress;
+  const n = (v) => formatNumber(v ?? 0, { maximumFractionDigits: 0 }, lng);
+  const runsMet = p.finishedRuns >= p.minimumRuns;
+  const minutesMet = p.elapsedMinutes >= p.minimumMinutes;
+  const rate = p.errorRatePercent;
+  const rateOk = rate === null || rate === undefined || rate <= p.maxErrorRatePercent;
+  const label = (name) => t(`evals.canaryDetail.progress.fields.${name}`);
+  const tipOf = (name) => t(`tips.evals.canaryDetail.progress.${name}`);
+  let gate;
+  if (!p.evalGated) gate = t('evals.canary.noGate');
+  else if (!p.evalRunId) gate = t('evals.canaryDetail.progress.gateNotStarted');
+  else
+    gate = (
+      <span className="inline-meta">
+        <EvalLink to={pathFor('evalRuns', p.evalRunId)} tipText={t('tips.evals.canaryDetail.progress.openEvalRun')} testId="canary-progress-eval-run">
+          {t('evals.canaryDetail.progress.evalRun', { status: t(`enums.evalRunStatus.${p.evalRunStatus}`, { defaultValue: p.evalRunStatus || '' }) })}
+        </EvalLink>
+        {p.evalScore !== null && p.evalScore !== undefined && <span>{t('evals.canaryDetail.progress.evalScore', { score: scoreText(p.evalScore, lng), minimum: scoreText(release.minEvalScore, lng) })}</span>}
+      </span>
+    );
+  return (
+    <EvalSection id="progress" title={t('evals.canaryDetail.progress.title', { step: p.stepNumber })} tipText={t('tips.evals.canaryDetail.progress.title')} testId="canary-progress">
+      <p className="info-banner" role="status" data-testid="canary-progress-waiting" data-waiting={p.waitingFor}>
+        {t(`evals.canaryDetail.progress.waiting.${p.waitingFor}`, { defaultValue: p.summary || '' })}
+      </p>
+      <div className="detail-grid">
+        <EvalDetail name="runs" label={label('runs')} tipText={tipOf('runs')}>
+          <span data-testid="canary-progress-runs">
+            <Check t={t} met={runsMet}>
+              {t('evals.canaryDetail.progress.runs', { finished: n(p.finishedRuns), minimum: n(p.minimumRuns) })}
+            </Check>
+          </span>
+        </EvalDetail>
+        <EvalDetail name="minutes" label={label('minutes')} tipText={tipOf('minutes')}>
+          <span data-testid="canary-progress-minutes">
+            <Check t={t} met={minutesMet}>
+              {t('evals.canaryDetail.progress.minutes', { elapsed: n(Math.floor(p.elapsedMinutes)), minimum: n(p.minimumMinutes) })}
+            </Check>
+          </span>
+        </EvalDetail>
+        <EvalDetail name="errorRate" label={label('errorRate')} tipText={tipOf('errorRate')}>
+          <span data-testid="canary-progress-error-rate">
+            {rate === null || rate === undefined ? (
+              t('evals.canaryDetail.progress.noRunsYet', { limit: t('evals.percent', { value: p.maxErrorRatePercent }) })
+            ) : (
+              <span className="inline-meta">
+                <span className={`pill pill-${rateOk ? 'success' : 'danger'}`}>{t(rateOk ? 'evals.canaryDetail.progress.underLimit' : 'evals.canaryDetail.progress.overLimit')}</span>
+                <span>{t('evals.canaryDetail.progress.errorRate', { rate: t('evals.percent', { value: formatNumber(rate, { maximumFractionDigits: 1 }, lng) }), failed: n(p.failedRuns), finished: n(p.finishedRuns), limit: t('evals.percent', { value: p.maxErrorRatePercent }) })}</span>
+              </span>
+            )}
+          </span>
+        </EvalDetail>
+        <EvalDetail name="gate" label={label('gate')} tipText={tipOf('gate')}>
+          <span data-testid="canary-progress-gate">{gate}</span>
+        </EvalDetail>
+        <EvalDetail name="evaluatedUtc" label={label('evaluatedUtc')} tipText={tipOf('evaluatedUtc')}>
+          <span {...tip(formatDateTime(p.evaluatedUtc, lng))}>{formatRelativeTime(p.evaluatedUtc, lng)}</span>
+        </EvalDetail>
+      </div>
+    </EvalSection>
+  );
+}
+
 /**
  * One canary release (AA9.15): the agent, the candidate and baseline deployments with their weights before the
  * release, the steps (traffic percent, minimum runs, minimum minutes) with the current one marked, the error-rate
@@ -172,6 +251,8 @@ export default function CanaryReleaseDetailView({ recordId }) {
           {when(x.completedUtc)}
         </EvalDetail>
       </div>
+
+      {running && x.progress && <StepProgress t={t} lng={lng} release={x} />}
 
       <EvalSection id="steps" title={t('evals.canaryDetail.steps')} tipText={t('tips.evals.canaryDetail.steps')} testId="canary-steps">
         <LocalTableFrame

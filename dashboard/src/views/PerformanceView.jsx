@@ -6,7 +6,7 @@ import Explainer from '../components/Explainer';
 import LocalTableFrame from '../components/LocalTableFrame';
 import StudioLink from '../components/studio/StudioLink';
 import UnitPerformanceChart from '../components/UnitPerformanceChart';
-import { OrganizationStatusBadge } from '../components/OrganizationBadges';
+import OrganizationPicker from '../components/OrganizationPicker';
 import { ActiveBadge, Badge } from '../components/StatusBadge';
 import { LoadingState, ErrorBanner, EmptyState } from '../components/States';
 import { PlusIcon, RefreshIcon } from '../components/Icons';
@@ -68,66 +68,9 @@ function metricColumns(t, lng, hiddenKeys) {
   });
 }
 
-/** The organization picker for /dashboard/organizations?tab=performance. */
+/** The organization picker of the Performance tab: the same list as the Board tab (UXP2-217). */
 function PerformancePicker() {
-  const { t } = useTranslation();
-  const { apiClient } = useAuth();
-  const { tenantId } = useApp();
-  const [orgs, setOrgs] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!apiClient?.listOrganizations) return undefined;
-    let active = true;
-    apiClient
-      .listOrganizations(tenantId, { pageNumber: 1, pageSize: 1000 })
-      .then((r) => active && setOrgs(r?.items || []))
-      .catch((e) => {
-        if (!active) return;
-        setError(e);
-        setOrgs([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [apiClient, tenantId]);
-
-  return (
-    <div data-testid="performance-picker">
-      <PageHeader title={t('performance.title')} subtitle={t('performance.subtitle')} />
-      <Explainer topic="performance" />
-      {error && <ErrorBanner message={errorMessage(t, error)} />}
-      {orgs === null ? (
-        <LoadingState />
-      ) : orgs.length === 0 ? (
-        <EmptyState
-          title={t('performance.picker.emptyTitle')}
-          body={t('performance.picker.emptyBody')}
-          action={
-            <StudioLink to={pathFor('organizations')} className="button button-primary" testId="performance-picker-organizations" tipText={t('tips.board.picker.organizations')}>
-              {t('board.picker.organizations')}
-            </StudioLink>
-          }
-        />
-      ) : (
-        <section className="panel" aria-labelledby="performance-picker-title">
-          <h2 id="performance-picker-title" className="form-section-title">
-            {t('performance.picker.title')}
-          </h2>
-          <ul className="plain-list board-picker-list">
-            {orgs.map((o) => (
-              <li key={o.id}>
-                <StudioLink to={pathFor('performance', o.id)} testId={`performance-picker-link-${o.id}`} tipText={t('tips.performance.picker.open')}>
-                  {o.name}
-                </StudioLink>{' '}
-                <OrganizationStatusBadge status={o.status} t={t} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
-  );
+  return <OrganizationPicker page="performance" prefix="performance" explainer="performance" />;
 }
 
 /** The window picker: 24 hours, 7 days, 30 days, or a custom range of dates (at most 90 days). */

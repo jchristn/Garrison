@@ -87,7 +87,7 @@ describe('navigation and enums', () => {
 
   it('lists the freeze kinds, resource type, audit events, and notification events', () => {
     expect(ENUMS.freezeTargetKind).toEqual(['Agent', 'Deployment', 'Mandate', 'App', 'OrgUnit', 'Organization', 'TenantAutonomy']);
-    expect(FREEZE_TARGET_KINDS).toEqual(['Agent', 'Deployment', 'Mandate', 'App']);
+    expect(FREEZE_TARGET_KINDS).toEqual(['Agent', 'Deployment', 'Mandate', 'App', 'OrgUnit', 'Organization']);
     expect(ENUMS.resourceType).toContain('Freeze');
     expect(ENUMS.auditEventType).toEqual(expect.arrayContaining(['FreezeApplied', 'FreezeLifted', 'KillSwitchChanged']));
     expect(SUBSCRIBABLE_NOTIFICATION_EVENTS).toEqual(expect.arrayContaining(['FreezeApplied', 'MandateCapReached']));

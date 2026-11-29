@@ -398,7 +398,9 @@ export default function ResourceView({ config }) {
   ];
 
   const prefix = `resources.${config.id}`;
-  const recordLabel = (key) => t(config.labels?.[key] || `${prefix}.${key}`);
+  // `config.labels` maps label keys to catalog keys; as a function of the lookups it can change them (UXP2-206).
+  const labelKeys = typeof config.labels === 'function' ? config.labels(lookups) : config.labels;
+  const recordLabel = (key) => t(labelKeys?.[key] || `${prefix}.${key}`);
   const intro = config.intro ? config.intro({ ...extraCtx(), listInfo, filters, setFilters }) : null;
   const allFields = editing ? config.fields(editing.data, { ...ctx, mode: editing.mode, options, reloadOptions }) : [];
   const steps = config.steps || null;

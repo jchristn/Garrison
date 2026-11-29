@@ -17,6 +17,7 @@ import { formatMs, formatUsd } from '../../utils/telemetry';
 import { owningRunId } from '../../utils/trailLayout';
 import StudioLink from '../studio/StudioLink';
 import UnitLink from '../UnitLink';
+import FreezeUnitButton from '../FreezeUnitButton';
 import useOrgUnitIndex from '../../hooks/useOrgUnitIndex';
 import { pathFor } from '../../config/navConfig';
 import { findIndexedUnit } from '../../utils/organizations';
@@ -313,21 +314,25 @@ export default function TrailStepDrawer({ trail, node, onClose }) {
             </div>
           )}
 
-          {href && (
+          {(href || node.unitId) && (
             <div className="trail-drawer-actions">
-              <a
-                href={href}
-                className="button-secondary button-sm"
-                data-testid="trail-drawer-open-record"
-                {...tip(t('tips.trail.drawer.openRecord'))}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                  e.preventDefault();
-                  navigate(href);
-                }}
-              >
-                {node.kind === 'Reply' ? t('trail.drawer.openReplyingRun') : t('trail.drawer.openRecord')}
-              </a>
+              {href && (
+                <a
+                  href={href}
+                  className="button-secondary button-sm"
+                  data-testid="trail-drawer-open-record"
+                  {...tip(t('tips.trail.drawer.openRecord'))}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    navigate(href);
+                  }}
+                >
+                  {node.kind === 'Reply' ? t('trail.drawer.openReplyingRun') : t('trail.drawer.openRecord')}
+                </a>
+              )}
+              {/* UXP2-114: freeze the step's unit from here, without going to its board. */}
+              {node.unitId && <FreezeUnitButton unit={{ id: node.unitId, name: node.unitName }} testId="trail-drawer-freeze-unit" />}
             </div>
           )}
         </>

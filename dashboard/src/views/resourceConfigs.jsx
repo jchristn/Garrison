@@ -228,6 +228,8 @@ export const tenantsConfig = {
 
 export const usersConfig = {
   id: 'users',
+  // UXP2-207: the server has no text search for this list, so a search box would match nothing.
+  search: false,
   explainer: 'users',
   api: tenantApi('listUsers', 'createUser', 'updateUser', 'deleteUser'),
   blank: () => ({ email: '', password: '', firstName: '', lastName: '', isAdmin: false, isTenantAdmin: false, active: true }),
@@ -271,6 +273,8 @@ export const usersConfig = {
 
 export const credentialsConfig = {
   id: 'credentials',
+  // UXP2-207: the server has no text search for this list, so a search box would match nothing.
+  search: false,
   explainer: 'credentials',
   api: tenantApi('listCredentials', 'createCredential', 'updateCredential', 'deleteCredential'),
   loadOptions: async ({ apiClient, tenantId }) => ({ users: await safeList(apiClient.listUsers(tenantId, { pageNumber: 1, pageSize: 1000 })) }),

@@ -80,6 +80,9 @@ export const escalationsConfig = {
   explainer: 'escalations',
   autoRefresh: 15,
   search: true,
+  // UXP2-207: the server matches the search against the question.
+  searchPlaceholder: (t) => t('components.filters.searchQuestion'),
+  searchTip: (t) => t('tips.components.filters.searchQuestion'),
   defaultFilters: { status: 'Open' },
   urlFilters: ['status', 'severity', 'targetKind', 'agentId', 'mandateId', 'raisingRunId'],
   api: {

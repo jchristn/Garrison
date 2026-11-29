@@ -7,7 +7,38 @@ import { enumLabel } from './enums';
 import { formatNumber } from '../i18n/formatters';
 
 /** Field codes the change rule routes answer with, each explained under changeRules.errors.<code>. */
-export const CHANGE_RULE_ERROR_CODES = ['UnknownLimit', 'ClassNotInRule', 'UnitNotFound', 'Duplicate', 'BoundRequired', 'MinimumAboveMaximum', 'NegativeBound', 'ExpiryInPast', 'OrganizationNotFound', 'OrganizationNotSettable', 'TooMany'];
+export const CHANGE_RULE_ERROR_CODES = [
+  'UnknownLimit',
+  'ClassNotInRule',
+  'UnitNotFound',
+  'Duplicate',
+  'BoundRequired',
+  'MinimumAboveMaximum',
+  'NegativeBound',
+  'ExpiryInPast',
+  'OrganizationNotFound',
+  'OrganizationNotSettable',
+  'TooMany',
+  'GateClassRequired',
+  'GateSetRequired',
+  'EvalSetNotFound',
+  'EvalSetNotApproved'
+];
+
+/** The change classes an eval gate holds back (ChangeRuleMatcher.GatedClasses): hiring and model changes. */
+export const GATED_CHANGE_CLASSES = ['AddWorker', 'ModelChange'];
+
+/** True when a rule's classes include one an eval gate can hold back. */
+export function gateApplies(classes) {
+  return (classes || []).some((c) => GATED_CHANGE_CLASSES.includes(c));
+}
+
+/** The eval gate of a rule as words, "support-quality at 90%", or '' without a gate. */
+export function gateText(t, rule, lng) {
+  if (!rule?.gateEvalSet) return '';
+  const score = formatNumber((rule.gateThreshold ?? 1) * 100, { maximumFractionDigits: 1 }, lng);
+  return t('changeRules.gate.text', { set: rule.gateEvalSet, score });
+}
 
 /** The limit names a change class accepts; count for an unknown class. */
 export function limitNamesFor(changeClass) {
@@ -19,9 +50,9 @@ export function blankLimit(classes) {
   return { class: (classes || [])[0] || ENUMS.changeClass[0], name: 'count', minimum: null, maximum: null };
 }
 
-/** An empty rule form: active, no expiry, no classes, no limits. */
+/** An empty rule form: active, no expiry, no classes, no limits, no eval gate. */
 export function blankChangeRule() {
-  return { organizationId: '', unitId: '', name: '', description: '', active: true, expiresUtc: null, classes: [], limits: [] };
+  return { organizationId: '', unitId: '', name: '', description: '', active: true, expiresUtc: null, classes: [], limits: [], gateEvalSet: '', gateThreshold: null };
 }
 
 /** The form for a stored rule: classes flattened to their names. */
@@ -37,16 +68,25 @@ export function changeRuleToForm(rule) {
     active: rule.active !== false,
     expiresUtc: rule.expiresUtc || null,
     classes: (rule.classes || []).map((c) => c.class).filter(Boolean),
-    limits: (rule.limits || []).map((l) => ({ class: l.class, name: l.name, minimum: l.minimum ?? null, maximum: l.maximum ?? null }))
+    limits: (rule.limits || []).map((l) => ({ class: l.class, name: l.name, minimum: l.minimum ?? null, maximum: l.maximum ?? null })),
+    gateEvalSet: rule.gateEvalSet || '',
+    gateThreshold: rule.gateEvalSet ? (rule.gateThreshold ?? 1) : null
   };
 }
 
 const bound = (v) => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
 
-/** The request body for a rule form. Classes go as [{ class }], in the order of the enum. */
+/**
+ * The request body for a rule form. Classes go as [{ class }], in the order of the enum. The eval gate (UXP2-104) goes
+ * as gateEvalSet and gateThreshold (0 to 1, default 1); without a set both are left out, which removes a gate on update.
+ */
 export function changeRuleFormToBody(form) {
   const classes = ENUMS.changeClass.filter((c) => (form?.classes || []).includes(c));
+  const gateSet = String(form?.gateEvalSet || '').trim();
+  const threshold = bound(form?.gateThreshold);
+  const gate = gateSet ? { gateEvalSet: gateSet, gateThreshold: threshold === null ? 1 : threshold } : {};
   return {
+    ...gate,
     organizationId: form?.organizationId || '',
     unitId: form?.unitId || '',
     name: String(form?.name || '').trim(),
@@ -73,6 +113,12 @@ export function changeRuleFormErrors(form, t, now = Date.now()) {
   const classes = form?.classes || [];
   if (classes.length === 0) e.classes = t('changeRules.form.errors.classes');
   if (form?.expiresUtc && new Date(form.expiresUtc).getTime() <= now) e.expiresUtc = t('changeRules.errors.ExpiryInPast');
+  // UXP2-104: an eval gate holds back AddWorker and ModelChange only, and its threshold is a score from 0 to 1.
+  const gateSet = String(form?.gateEvalSet || '').trim();
+  const threshold = bound(form?.gateThreshold);
+  // Without a set the threshold is not sent, so only a gated rule's threshold is checked.
+  if (gateSet && !gateApplies(classes)) e.gateEvalSet = t('changeRules.errors.GateClassRequired');
+  if (gateSet && threshold !== null && (threshold < 0 || threshold > 1)) e.gateThreshold = t('changeRules.form.errors.gateThreshold');
   const limits = form?.limits || [];
   const problems = [];
   if (limits.length > CHANGE_RULE_LIMITS.limitsMax) problems.push(t('changeRules.errors.TooMany', { max: CHANGE_RULE_LIMITS.limitsMax }));

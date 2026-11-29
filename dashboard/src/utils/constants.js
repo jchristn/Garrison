@@ -426,7 +426,7 @@ export const ESCALATION_TARGET_KINDS = ['User', 'Role', 'Agent'];
 export const ESCALATION_LIMITS = { answerMax: 8000, reasonMax: 8000 };
 
 /** Targets a person can freeze from the dashboard (AA3): the kill switch has its own control. */
-export const FREEZE_TARGET_KINDS = ['Agent', 'Deployment', 'Mandate', 'App'];
+export const FREEZE_TARGET_KINDS = ['Agent', 'Deployment', 'Mandate', 'App', 'OrgUnit', 'Organization'];
 
 /** Freeze bounds, mirroring the server (AA3): a freeze, lift, or kill switch reason holds at most 2000 characters. */
 export const FREEZE_LIMITS = { reasonMax: 2000 };

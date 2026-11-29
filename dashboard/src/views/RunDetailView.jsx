@@ -45,7 +45,8 @@ import { jsonToText } from '../utils/jsonFields';
 import RunTrailPanel from '../components/trail/RunTrailPanel';
 import { resultSegments } from '../utils/runResult';
 import StudioLink from '../components/studio/StudioLink';
-import { senderText, threadPath } from '../utils/messages';
+import RunCaller from '../components/RunCaller';
+import { callerEvalRunId, evalRunLabel } from '../utils/runCaller';
 
 /** Run outcomes that are not failures: nothing happened yet, it succeeded, or someone cancelled it. */
 const NOT_FAILED_OUTCOMES = ['None', 'Succeeded', 'Cancelled'];
@@ -220,32 +221,6 @@ function callerMessageId(run) {
   return name.startsWith('message:') ? name.slice(8) : null;
 }
 
-/**
- * Who started the run (UXP1-S004): a message wake links to the message's thread and names the sender, a keeper tick
- * links to the keeper, anyone else is shown by name.
- */
-function RunCallerValue({ run, t, message, keeperName }) {
-  const text = run.callerName || run.callerId;
-  const messageId = callerMessageId(run);
-  if (messageId) {
-    if (!message) return <span {...tip(t('tips.resources.runs.callerMessage', { id: messageId }))}>{t('resources.runs.callerMessage')}</span>;
-    const sender = senderText(message);
-    return (
-      <StudioLink to={threadPath(message)} testId="run-caller-message-link" tipText={t('tips.links.openThread')}>
-        {sender ? t('links.messageFrom', { sender }) : t('resources.runs.callerMessage')}
-      </StudioLink>
-    );
-  }
-  if (run.mandateId && (run.callerName || '').startsWith('keeper:')) {
-    return (
-      <StudioLink to={pathFor('keepers', run.mandateId)} testId="run-caller-keeper-link" tipText={t('tips.views.runDetail.openKeeper')}>
-        {keeperName || run.callerName.slice(7)}
-      </StudioLink>
-    );
-  }
-  return text;
-}
-
 /** Run detail: live transcript (SSE with polling fallback), outcome, result, stderr, children, cancel and retry. */
 export default function RunDetailView({ recordId }) {
   const { t, i18n } = useTranslation();
@@ -396,6 +371,15 @@ export default function RunDetailView({ recordId }) {
       .then((m) => setRelated((prev) => ({ ...prev, message: m || null })))
       .catch(() => {});
   }, [apiClient, tenantId, messageId]);
+  // UXP2-202: an eval case names its eval run as the caller; its set and version make the caller readable.
+  const evalRunId = callerEvalRunId(run);
+  useEffect(() => {
+    if (!apiClient || !evalRunId || typeof apiClient.getEvalRun !== 'function') return;
+    apiClient
+      .getEvalRun(tenantId, evalRunId)
+      .then((x) => setRelated((prev) => ({ ...prev, evalRun: x || null })))
+      .catch(() => {});
+  }, [apiClient, tenantId, evalRunId]);
   useEffect(() => {
     if (!apiClient || !shadowTrialId || typeof apiClient.getShadowTrial !== 'function') return;
     apiClient
@@ -602,7 +586,7 @@ export default function RunDetailView({ recordId }) {
         <Detail label={t('views.runDetail.tokensLabel')} tip={t('tips.views.runDetail.tokens')}>{t('views.runDetail.tokens', { input: formatNumber(run.inputTokens || 0), output: formatNumber(run.outputTokens || 0) })}</Detail>
         <Detail label={t('resources.runs.columns.costUsd')} tip={t('tips.telemetry.costUsd')}>{`${formatUsd(tel.costUsd, i18n.language, na)}${tel.costUsd !== null && run.costEstimated ? ` (${t('views.runDetail.estimated')})` : ''}`}</Detail>
         <Detail label={t('views.runDetail.caller')} tip={t('tips.views.runDetail.caller')}>
-          <RunCallerValue run={run} t={t} message={related.message} keeperName={related.keeperName} />
+          <RunCaller run={run} message={related.message} keeperName={related.keeperName} evalRunLabel={evalRunLabel(t, related.evalRun)} />
         </Detail>
         <Detail label={t('resources.runs.columns.depth')} tip={t('tips.resources.runs.depth')}>{run.depth ?? 0}</Detail>
         <Detail label={t('views.runDetail.parent')} tip={t('tips.views.runDetail.parent')}>

@@ -42,9 +42,17 @@ export function capHits(board) {
     .map((h) => ({ ...h, rows: spend.filter((r) => r.unitId === h.unitId && r.amountUsd != null && r.spentUsd >= r.amountUsd) }));
 }
 
-/** How many things wait for the board's attention: open escalations, unhealthy reports, and cap hits. */
+/**
+ * Units with a run that failed or timed out in the last hour (UXP2-115: failedRuns on the unit health row), in chart
+ * order. Each row keeps failedRuns, lastFailedRunId, and lastFailedRunUtc.
+ */
+export function failedRunUnits(board) {
+  return (board?.unitHealth || []).filter((h) => Number(h.failedRuns || 0) > 0);
+}
+
+/** How many things wait for the board's attention: open escalations, unhealthy reports, units with failed runs, and cap hits. */
 export function attentionCount(board) {
-  return (board?.escalations || []).length + (board?.unhealthyReports || []).length + capHits(board).length;
+  return (board?.escalations || []).length + (board?.unhealthyReports || []).length + failedRunUnits(board).length + capHits(board).length;
 }
 
 /** Spend rows grouped by unit in the order they arrive: [{ unitId, unitName, rows }]. */
@@ -98,16 +106,18 @@ export function ceoUnavailable(t, ceo) {
 }
 
 /**
- * What a unit's row on the board says needs a person (UXP1-S013): open escalations and a budget cap, which the report
- * health alone leaves out (a unit that files no report shows Unknown however many questions it raised). Answers
- * { escalations, capped, needs }. needs is the server's needsAttention on the unit health row; a server from before
- * that field sends none, and then needs is true when either fact is present.
+ * What a unit's row on the board says needs a person (UXP1-S013, UXP2-115): open escalations, a run that failed or
+ * timed out in the last hour, and a budget cap, which the report health alone leaves out (a unit that files no report
+ * shows Unknown however many questions it raised or runs it lost). Answers { escalations, failed, capped, needs }.
+ * needs is the server's needsAttention on the unit health row; a server from before that field sends none, and then
+ * needs is true when any of the three is present.
  */
 export function unitAttention(h) {
   const escalations = Number(h?.openEscalations || 0);
+  const failed = Number(h?.failedRuns || 0);
   const capped = !!h?.overBudget;
-  const needs = typeof h?.needsAttention === 'boolean' ? h.needsAttention : escalations > 0 || capped;
-  return { escalations, capped, needs };
+  const needs = typeof h?.needsAttention === 'boolean' ? h.needsAttention : escalations > 0 || failed > 0 || capped;
+  return { escalations, failed, capped, needs };
 }
 
 /**
