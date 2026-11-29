@@ -50,6 +50,24 @@ namespace Garrison.Server.Runtime
             }
         }
 
+        /// <summary>
+        /// How long after a group is created a member whose run does not exist yet still counts as starting rather than
+        /// gone, in seconds. The group row is written before its member runs, so an evaluation from the leader sweep or
+        /// from a fast member finishing can run while later members are still being created; within this window such a
+        /// member is not counted as finished. Minimum 1, maximum 3600, default 60.
+        /// </summary>
+        public int MemberStartGraceSeconds
+        {
+            get
+            {
+                return _MemberStartGraceSeconds;
+            }
+            set
+            {
+                _MemberStartGraceSeconds = Math.Clamp(value, 1, 3600);
+            }
+        }
+
         #endregion
 
         #region Private-Members
@@ -62,6 +80,7 @@ namespace Garrison.Server.Runtime
         private readonly LoggingModule? _Logging;
         private readonly InputSchemaValidator _InputSchemas = new InputSchemaValidator();
         private int _GatherPollMs = 250;
+        private int _MemberStartGraceSeconds = 60;
 
         #endregion
 
@@ -221,7 +240,9 @@ namespace Garrison.Server.Runtime
             if (group.Status != FanOutGroupStatusEnum.Running) return group;
             List<Run?> runs = await MemberRunsAsync(group, token).ConfigureAwait(false);
             int total = group.Members.Count;
-            int finished = runs.Count(r => r == null || RunService.IsTerminal(r.Status));
+            // A member run that is missing while the group is young is still being created, not gone.
+            bool starting = DateTime.UtcNow - group.CreatedUtc < TimeSpan.FromSeconds(MemberStartGraceSeconds);
+            int finished = runs.Count(r => (r == null && !starting) || (r != null && RunService.IsTerminal(r.Status)));
             int succeeded = runs.Count(r => r != null && r.Status == RunStatusEnum.Succeeded);
             double cost = runs.Sum(r => r?.CostUsd ?? 0);
             long tokens = runs.Sum(r => r == null ? 0 : r.InputTokens + r.OutputTokens);

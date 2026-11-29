@@ -379,6 +379,84 @@ namespace Garrison.Server.Runtime
         }
 
         /// <summary>
+        /// Interval of the leader's safety sweep over suspended runs in milliseconds. Suspended runs resume on their
+        /// events (a child run finishing, an approval decided, a Blocking escalation resolved); the sweep only catches a
+        /// resume whose event was lost, so this is the longest such a run can wait. Minimum 1000, maximum 3600000,
+        /// default 60000. Refreshed from the cluster setting Runtime.ContinuationSweepIntervalMs.
+        /// </summary>
+        public int ContinuationSweepIntervalMs
+        {
+            get
+            {
+                return _ContinuationSweepIntervalMs;
+            }
+            set
+            {
+                _ContinuationSweepIntervalMs = Math.Clamp(value, 1000, 3600000);
+            }
+        }
+
+        /// <summary>
+        /// Most suspended runs one safety sweep rechecks. The next sweep continues after the last one, so every suspended
+        /// run is reached over successive sweeps. Minimum 1, maximum 10000, default 500. Refreshed from the cluster
+        /// setting Runtime.ContinuationSweepBatchSize.
+        /// </summary>
+        public int ContinuationSweepBatchSize
+        {
+            get
+            {
+                return _ContinuationSweepBatchSize;
+            }
+            set
+            {
+                _ContinuationSweepBatchSize = Math.Clamp(value, 1, 10000);
+            }
+        }
+
+        /// <summary>
+        /// Interval of the leader's cleanup of internal (.garrison/) artifacts in milliseconds: session checkpoints of
+        /// finished runs and internal artifacts whose run was removed. Minimum 10000, maximum 86400000, default 300000.
+        /// Refreshed from the cluster setting Runtime.InternalArtifactCleanupIntervalMs.
+        /// </summary>
+        public int InternalArtifactCleanupIntervalMs
+        {
+            get
+            {
+                return _InternalArtifactCleanupIntervalMs;
+            }
+            set
+            {
+                _InternalArtifactCleanupIntervalMs = Math.Clamp(value, 10000, 86400000);
+            }
+        }
+
+        /// <summary>
+        /// Consecutive runs ending with outcome WorkspaceFailed or InternalError after which a Ready node is cordoned
+        /// automatically, so a node that cannot set up workspaces stops taking runs from the queue. A run that ends any
+        /// other way, except a cancelled one, resets the count. 0 turns automatic cordoning off. Minimum 0, maximum 1000,
+        /// default 5. Refreshed from the cluster setting Scheduling.NodeAutoCordonFailures.
+        /// </summary>
+        public int NodeAutoCordonFailures
+        {
+            get
+            {
+                return _NodeAutoCordonFailures;
+            }
+            set
+            {
+                _NodeAutoCordonFailures = Math.Clamp(value, 0, 1000);
+            }
+        }
+
+        /// <summary>
+        /// Whether the failures counted by <see cref="NodeAutoCordonFailures"/> must come from runs of more than one
+        /// deployment before a node is cordoned. When true (the default), one misconfigured deployment (for example a
+        /// repository URL that cannot be cloned), whose runs fail on every node, does not cordon the whole fleet.
+        /// Refreshed from the cluster setting Scheduling.NodeAutoCordonDistinctDeployments.
+        /// </summary>
+        public bool NodeAutoCordonDistinctDeployments { get; set; } = true;
+
+        /// <summary>
         /// Most stages a pipeline may have (P12.9). Minimum 1, maximum 100, default 20. Refreshed from the cluster setting
         /// Runtime.PipelineMaxStages.
         /// </summary>
@@ -498,6 +576,10 @@ namespace Garrison.Server.Runtime
         private int _InvocationWaitPollMs = 5000;
         private int _MaxSynchronousWaiters = 256;
         private int _PipelineSweepIntervalMs = 5000;
+        private int _ContinuationSweepIntervalMs = 60000;
+        private int _ContinuationSweepBatchSize = 500;
+        private int _InternalArtifactCleanupIntervalMs = 300000;
+        private int _NodeAutoCordonFailures = 5;
         private int _PipelineMaxStages = 20;
         private int _MaxDelegationDepth = 3;
         private int _DelegationChildQueueDepth = 100;

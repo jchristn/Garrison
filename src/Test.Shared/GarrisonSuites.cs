@@ -70,6 +70,7 @@ namespace Test.Shared
                 suites.AddRange(EgressAllowlistSuite.Build());
                 suites.AddRange(IsolationProbeSuite.Build());
                 suites.AddRange(ControlPlaneTuningSuite.Build());
+                suites.AddRange(ControlPlaneLoadSuite.Build());
                 suites.AddRange(SecurityReviewSuite.Build());
                 suites.AddRange(SecurityHardeningSuite.Build());
                 suites.AddRange(SecurityWorkerSuite.Build());

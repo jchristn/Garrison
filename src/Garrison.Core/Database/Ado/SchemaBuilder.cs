@@ -470,6 +470,13 @@ namespace Garrison.Core.Database.Ado
             v64.BuildVersion64();
             migrations.Add(new SchemaMigration(64, "Agentic app appearance", v64._Statements, v64._Columns));
 
+            // A node's run failure streak (consecutive WorkspaceFailed or InternalError runs, and whether they came from
+            // more than one deployment) for the automatic cordon, with the reason a node is cordoned; and a partial index
+            // over internal (.garrison/) artifacts so the internal artifact cleanup reads only those rows.
+            SchemaBuilder v65 = new SchemaBuilder(catalog, dialect);
+            v65.BuildVersion65();
+            migrations.Add(new SchemaMigration(65, "Node run failure streak and internal artifact name index", v65._Statements, v65._Columns));
+
             return migrations;
         }
 
@@ -539,6 +546,16 @@ namespace Garrison.Core.Database.Ado
         {
             SqlDialect d = _Dialect;
             Column("organizations", "budgetfreezemarginpercent", d.TypeInt);
+        }
+
+        private void BuildVersion65()
+        {
+            SqlDialect d = _Dialect;
+            Column("nodes", "runfailurestreak", d.TypeInt + " NOT NULL DEFAULT 0");
+            Column("nodes", "runfailuredeploymentid", d.TypeId);
+            Column("nodes", "runfailuremixed", d.TypeBool + " NOT NULL DEFAULT " + d.BooleanLiteral(false));
+            Column("nodes", "statusreason", "VARCHAR(512)");
+            PartialIndex("artifacts", "internal", false, "name LIKE '.garrison/%'", "runid");
         }
 
         private void BuildVersion64()

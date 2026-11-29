@@ -937,6 +937,59 @@ namespace Garrison.Core.Database.Ado
         }
 
         /// <inheritdoc />
+        public async Task<int> ExtendLeasesAsync(string nodeId, List<RunLeaseState> leases, DateTime leaseExpiresUtc, CancellationToken token = default)
+        {
+            if (nodeId == null) throw new ArgumentNullException(nameof(nodeId));
+            if (leases == null) throw new ArgumentNullException(nameof(leases));
+            List<RunLeaseState> valid = leases.Where(l => l != null && !String.IsNullOrEmpty(l.RunId)).ToList();
+            if (valid.Count == 0) return 0;
+            // Two parameters per lease plus the node and the expiry.
+            int chunkSize = Math.Max(1, Math.Min(400, (_Driver.Dialect.MaximumParametersPerStatement - 2) / 2));
+            int extended = 0;
+            for (int start = 0; start < valid.Count; start += chunkSize)
+            {
+                token.ThrowIfCancellationRequested();
+                List<RunLeaseState> chunk = valid.Skip(start).Take(chunkSize).ToList();
+                List<string> predicates = new List<string>();
+                for (int i = 0; i < chunk.Count; i++) predicates.Add("(id = @id" + i + " AND leaseepoch = @epoch" + i + ")");
+                extended += await _Driver.NonQueryAsync(
+                    "UPDATE " + _Table + " SET leaseexpiresutc = @expires WHERE leasenodeid = @node AND status IN ('Leased', 'Running', 'Cancelling') AND (" + String.Join(" OR ", predicates) + ");",
+                    command =>
+                    {
+                        AdoDatabaseDriver.Add(command, "node", nodeId);
+                        AdoDatabaseDriver.Add(command, "expires", leaseExpiresUtc);
+                        for (int i = 0; i < chunk.Count; i++)
+                        {
+                            AdoDatabaseDriver.Add(command, "id" + i, chunk[i].RunId);
+                            AdoDatabaseDriver.Add(command, "epoch" + i, chunk[i].LeaseEpoch);
+                        }
+                    },
+                    token).ConfigureAwait(false);
+            }
+            return extended;
+        }
+
+        /// <inheritdoc />
+        public async Task<List<RunLeaseState>> ListLeaseStatesByNodeAsync(string nodeId, CancellationToken token = default)
+        {
+            if (nodeId == null) throw new ArgumentNullException(nameof(nodeId));
+            return await _Driver.QueryAsync(
+                "SELECT id, leaseepoch, status, cancelrequested, leaseexpiresutc FROM " + _Table + " WHERE leasenodeid = @node AND status IN ('Leased', 'Running', 'Cancelling');",
+                command => AdoDatabaseDriver.Add(command, "node", nodeId),
+                reader =>
+                {
+                    RunLeaseState state = new RunLeaseState();
+                    state.RunId = AdoConverters.Str(reader, "id");
+                    state.LeaseEpoch = AdoConverters.Long(reader, "leaseepoch");
+                    state.Status = AdoConverters.Enum<RunStatusEnum>(reader, "status", RunStatusEnum.Leased);
+                    state.CancelRequested = AdoConverters.Bool(reader, "cancelrequested");
+                    state.LeaseExpiresUtc = AdoConverters.NullableDate(reader, "leaseexpiresutc");
+                    return state;
+                },
+                token).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
         public async Task<Run?> ReadByIdempotencyKeyAsync(string tenantId, string? callerId, string idempotencyKey, CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));

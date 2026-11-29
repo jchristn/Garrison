@@ -25,6 +25,29 @@ namespace Garrison.Server.Runtime
         private readonly ArtifactService _Artifacts;
         private readonly string _ApiBaseUrl;
         private readonly RunSignals _Signals;
+        private string _SweepCursor = String.Empty;
+        private int _SweepBatchSize = 500;
+        private int _CleanupBatchSize = 1000;
+
+        /// <summary>
+        /// Most suspended runs one safety sweep batch rechecks (<see cref="SweepSuspendedAsync(CancellationToken)"/>).
+        /// Minimum 1, maximum 10,000, default 500. Set from the cluster setting Runtime.ContinuationSweepBatchSize.
+        /// </summary>
+        public int SweepBatchSize
+        {
+            get { return _SweepBatchSize; }
+            set { _SweepBatchSize = Math.Clamp(value, 1, 10000); }
+        }
+
+        /// <summary>
+        /// Most internal artifacts one cleanup pass reads (<see cref="CleanupInternalArtifactsAsync(CancellationToken)"/>).
+        /// Minimum 1, maximum 10,000, default 1,000.
+        /// </summary>
+        public int CleanupBatchSize
+        {
+            get { return _CleanupBatchSize; }
+            set { _CleanupBatchSize = Math.Clamp(value, 1, 10000); }
+        }
 
         /// <summary>Render an approved continuation prompt through a saved PromptTemplate. Required before resuming.</summary>
         public Func<Run, CancellationToken, Task<string>>? ResumePrompt { get; set; } = null;
@@ -176,31 +199,55 @@ namespace Garrison.Server.Runtime
             if (spec.Conversation != null) spec.Conversation.Resume = true;
         }
 
-        /// <summary>Requeue a suspended run after every approval has resolved; idempotent across replicas.</summary>
+        /// <summary>
+        /// Requeue a suspended run once nothing holds it: no pending approval, no open Blocking escalation, no unfinished
+        /// child, and no child it waits on that was never created. Idempotent across replicas. The readiness checks are
+        /// read-only and are not recorded as run database usage; only a requeue that happens is.
+        /// </summary>
         /// <param name="tenantId">Tenant.</param><param name="runId">Run.</param><param name="token">Cancellation token.</param><returns>Whether it was requeued.</returns>
         public async Task<bool> ResumeAsync(string tenantId, string runId, CancellationToken token)
         {
-            return await RunDatabaseTelemetry.MeasureAsync(_Database, tenantId, runId, "continuation_resume", ct => ResumeMeasuredCoreAsync(tenantId, runId, token), token).ConfigureAwait(false);
+            Run? run = await ReadyToResumeAsync(tenantId, runId, token).ConfigureAwait(false);
+            if (run == null) return false;
+            return await RunDatabaseTelemetry.MeasureAsync(_Database, tenantId, runId, "continuation_resume", ct => RequeueAsync(run, ct), token).ConfigureAwait(false);
         }
 
-        private async Task<bool> ResumeMeasuredCoreAsync(string tenantId, string runId, CancellationToken token)
+        /// <summary>
+        /// Resume the parent of a run that just finished, on whichever path it finished (worker report, cancellation,
+        /// timeout, lost lease, compile failure, rejection). Does nothing for a run without a parent.
+        /// </summary>
+        /// <param name="child">Finished run.</param><param name="token">Cancellation token.</param><returns>Whether the parent was requeued.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when child is null.</exception>
+        public async Task<bool> OnChildFinishedAsync(Run child, CancellationToken token)
+        {
+            if (child == null) throw new ArgumentNullException(nameof(child));
+            if (String.IsNullOrEmpty(child.ParentRunId)) return false;
+            return await ResumeAsync(child.TenantId, child.ParentRunId, token).ConfigureAwait(false);
+        }
+
+        private async Task<Run?> ReadyToResumeAsync(string tenantId, string runId, CancellationToken token)
         {
             Run? run = await _Database.Runs.ReadAsync(tenantId, runId, token).ConfigureAwait(false);
-            if (run == null || run.Status != RunStatusEnum.Suspended || run.PendingApprovals > 0 || run.CancelRequested) return false;
-            if (await _Database.Escalations.HasOpenBlockingAsync(tenantId, runId, token).ConfigureAwait(false)) return false;
+            if (run == null || run.Status != RunStatusEnum.Suspended || run.PendingApprovals > 0 || run.CancelRequested) return null;
+            if (await _Database.Escalations.HasOpenBlockingAsync(tenantId, runId, token).ConfigureAwait(false)) return null;
             List<string> waiting = await _Ado.QueryAsync("SELECT c.id FROM " + _Ado.Table("runs") + " c WHERE c.tenantid = @tenant AND c.parentrunid = @parent AND c.status NOT IN ('Succeeded','Failed','Cancelled','TimedOut','Rejected') " +
                 "AND (c.fanoutgroupid IS NULL OR EXISTS (SELECT 1 FROM " + _Ado.Table("fan_out_groups") + " g WHERE g.id = c.fanoutgroupid AND g.status = 'Running'));",
                 command => { AdoDatabaseDriver.Add(command, "tenant", tenantId); AdoDatabaseDriver.Add(command, "parent", runId); }, reader => AdoConverters.Str(reader, "id"), token).ConfigureAwait(false);
-            if (waiting.Count > 0) return false;
+            if (waiting.Count > 0) return null;
             List<string> uncreated = await _Ado.QueryAsync("SELECT w.childrunid FROM " + _Ado.Table("run_child_waits") + " w WHERE w.tenantid = @tenant AND w.parentrunid = @parent AND NOT EXISTS (SELECT 1 FROM " + _Ado.Table("runs") + " c WHERE c.id = w.childrunid);",
                 command => { AdoDatabaseDriver.Add(command, "tenant", tenantId); AdoDatabaseDriver.Add(command, "parent", runId); }, reader => AdoConverters.Str(reader, "childrunid"), token).ConfigureAwait(false);
-            if (uncreated.Count > 0) return false;
-            RunTransition transition = new RunTransition { RunId = runId, FromStatuses = new System.Collections.Generic.List<RunStatusEnum> { RunStatusEnum.Suspended }, ToStatus = RunStatusEnum.Queued, ClearLease = true, SetQueued = true };
+            if (uncreated.Count > 0) return null;
+            return run;
+        }
+
+        private async Task<bool> RequeueAsync(Run run, CancellationToken token)
+        {
+            RunTransition transition = new RunTransition { RunId = run.Id, FromStatuses = new List<RunStatusEnum> { RunStatusEnum.Suspended }, ToStatus = RunStatusEnum.Queued, ClearLease = true, SetQueued = true };
             bool queued = await _Database.Runs.TransitionAsync(transition, token).ConfigureAwait(false);
             if (queued)
             {
                 run.Status = RunStatusEnum.Queued;
-                _Signals.Notify(runId);
+                _Signals.Notify(run.Id);
                 _Signals.NotifyQueue(run);
             }
             return queued;
@@ -223,29 +270,95 @@ namespace Garrison.Server.Runtime
             return instruction;
         }
 
-        /// <summary>Recheck suspended parents after orphan recovery, timeout, or missed cross-replica completion signals.</summary>
-        /// <param name="token">Cancellation token.</param><returns>Whether any parent was requeued.</returns>
+        /// <summary>
+        /// Recheck every suspended run once and remove expired internal artifacts. Walks all suspended runs from the start
+        /// in batches of <see cref="SweepBatchSize"/>. Used by tests and by callers that want one complete pass; the leader
+        /// uses <see cref="SweepSuspendedAsync(CancellationToken)"/> and <see cref="CleanupInternalArtifactsAsync(CancellationToken)"/>
+        /// on their own cadences.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param><returns>Whether any run was requeued.</returns>
         public async Task<bool> SweepAsync(CancellationToken token)
         {
-            List<Run> suspended = await _Ado.QueryAsync("SELECT id,tenantid FROM " + _Ado.Table("runs") + " WHERE status = 'Suspended' AND pendingapprovals = 0 ORDER BY lastupdateutc LIMIT 1000;", null,
-                reader => new Run { Id = AdoConverters.Str(reader, "id"), TenantId = AdoConverters.Str(reader, "tenantid") }, token).ConfigureAwait(false);
-            List<Artifact> expired = await _Ado.QueryAsync("SELECT a.id,a.tenantid FROM " + _Ado.Table("artifacts") + " a LEFT JOIN " + _Ado.Table("runs") + " r ON r.id = a.runid WHERE LOWER(a.name) LIKE '.garrison/%' AND (r.id IS NULL OR (a.name = '.garrison/continuation.zip' AND r.status IN ('Succeeded','Failed','Cancelled','TimedOut','Rejected'))) LIMIT 1000;", null,
+            await CleanupInternalArtifactsAsync(token).ConfigureAwait(false);
+            int resumed = 0;
+            string cursor = String.Empty;
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                List<Run> batch = await ListSuspendedAfterAsync(cursor, SweepBatchSize, token).ConfigureAwait(false);
+                foreach (Run run in batch)
+                {
+                    if (await ResumeAsync(run.TenantId, run.Id, token).ConfigureAwait(false)) resumed++;
+                }
+                if (batch.Count < SweepBatchSize) break;
+                cursor = batch[batch.Count - 1].Id;
+            }
+            return resumed > 0;
+        }
+
+        /// <summary>
+        /// Safety sweep for suspended runs, one batch per call. Resumes are event driven (a child run finishing on any
+        /// path, an approval decided, a Blocking escalation resolved, a fan-out group finishing); this pass only catches a
+        /// resume whose event was lost, for example when a replica stopped between the event and the resume, or a
+        /// delegation wait record that expired. It continues in identifier order from where the previous call stopped and
+        /// starts over after the last suspended run, so over successive calls it reaches every suspended run, however many
+        /// there are. The leader calls it every <see cref="RuntimeOptions.ContinuationSweepIntervalMs"/>.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param><returns>Runs requeued by this batch.</returns>
+        public async Task<int> SweepSuspendedAsync(CancellationToken token)
+        {
+            string cursor = Volatile.Read(ref _SweepCursor);
+            int batchSize = SweepBatchSize;
+            List<Run> batch = await ListSuspendedAfterAsync(cursor, batchSize, token).ConfigureAwait(false);
+            int resumed = 0;
+            foreach (Run run in batch)
+            {
+                token.ThrowIfCancellationRequested();
+                // Advance first, so a run whose check fails is passed over until the next round instead of stalling the walk.
+                Volatile.Write(ref _SweepCursor, run.Id);
+                if (await ResumeAsync(run.TenantId, run.Id, token).ConfigureAwait(false)) resumed++;
+            }
+            if (batch.Count < batchSize) Volatile.Write(ref _SweepCursor, String.Empty);
+            return resumed;
+        }
+
+        /// <summary>
+        /// Delete internal (.garrison/) artifacts that are no longer needed: any whose run is gone, and the session
+        /// checkpoint of a run that finished. Reads at most <see cref="CleanupBatchSize"/> candidates through the partial
+        /// index on internal artifact names. A storage failure leaves the artifact for the next pass.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param><returns>Artifacts deleted.</returns>
+        public async Task<int> CleanupInternalArtifactsAsync(CancellationToken token)
+        {
+            // The predicate matches the partial index idx_artifacts_internal exactly, so both providers read only internal
+            // rows. Upload validation stores .garrison/ names only in this exact case.
+            List<Artifact> expired = await _Ado.QueryAsync("SELECT a.id,a.tenantid FROM " + _Ado.Table("artifacts") + " a LEFT JOIN " + _Ado.Table("runs") + " r ON r.id = a.runid WHERE a.name LIKE '.garrison/%' AND (r.id IS NULL OR (a.name = '.garrison/continuation.zip' AND r.status IN ('Succeeded','Failed','Cancelled','TimedOut','Rejected')))" + _Ado.Dialect.LimitOffsetClause() + ";",
+                command => { AdoDatabaseDriver.Add(command, "max", CleanupBatchSize); AdoDatabaseDriver.Add(command, "skip", 0); },
                 reader => new Artifact { Id = AdoConverters.Str(reader, "id"), TenantId = AdoConverters.Str(reader, "tenantid") }, token).ConfigureAwait(false);
+            int deleted = 0;
             foreach (Artifact artifact in expired)
             {
+                token.ThrowIfCancellationRequested();
                 try
                 {
                     Artifact? full = await _Database.Artifacts.ReadAsync(artifact.TenantId, artifact.Id, token).ConfigureAwait(false);
-                    if (full != null) await _Artifacts.DeleteAsync(full, token).ConfigureAwait(false);
+                    if (full == null) continue;
+                    await _Artifacts.DeleteAsync(full, token).ConfigureAwait(false);
+                    deleted++;
                 }
                 catch (Exception ex) when (ex is IOException || ex is HttpRequestException || ex is UnauthorizedAccessException || ex is NotFoundException)
                 {
-                    // Retry storage cleanup on the next sweep without preventing eligible parents from resuming.
+                    // Retry storage cleanup on the next pass.
                 }
             }
-            bool changed = false;
-            foreach (Run run in suspended) changed = await ResumeAsync(run.TenantId, run.Id, token).ConfigureAwait(false) || changed;
-            return changed;
+            return deleted;
+        }
+
+        private async Task<List<Run>> ListSuspendedAfterAsync(string cursor, int limit, CancellationToken token)
+        {
+            return await _Ado.QueryAsync("SELECT id,tenantid FROM " + _Ado.Table("runs") + " WHERE status = 'Suspended' AND pendingapprovals = 0 AND id > @cursor ORDER BY id" + _Ado.Dialect.LimitOffsetClause() + ";",
+                command => { AdoDatabaseDriver.Add(command, "cursor", cursor); AdoDatabaseDriver.Add(command, "max", limit); AdoDatabaseDriver.Add(command, "skip", 0); },
+                reader => new Run { Id = AdoConverters.Str(reader, "id"), TenantId = AdoConverters.Str(reader, "tenantid") }, token).ConfigureAwait(false);
         }
 
         private async Task<PromptTemplate> TemplateAsync(string tenantId, string key, CancellationToken token)

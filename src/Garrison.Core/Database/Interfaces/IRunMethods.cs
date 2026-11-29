@@ -343,6 +343,27 @@ namespace Garrison.Core.Database.Interfaces
         Task<List<Run>> ListActiveByNodeAsync(string nodeId, CancellationToken token = default);
 
         /// <summary>
+        /// Extend every lease a node reports in one statement (chunked only below the provider's bind parameter limit).
+        /// A lease is extended only when the node still holds the run at that epoch and the run is Leased, Running, or
+        /// Cancelling, exactly as <see cref="ExtendLeaseAsync"/> checks one.
+        /// </summary>
+        /// <param name="nodeId">Node identifier.</param>
+        /// <param name="leases">Leases the node reports: run identifier and epoch. Entries with an empty run identifier are ignored.</param>
+        /// <param name="leaseExpiresUtc">New expiry.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Leases extended.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when nodeId or leases is null.</exception>
+        Task<int> ExtendLeasesAsync(string nodeId, List<RunLeaseState> leases, DateTime leaseExpiresUtc, CancellationToken token = default);
+
+        /// <summary>
+        /// Lease fields of the active runs (Leased, Running, Cancelling) a node holds, without the rest of each row.
+        /// </summary>
+        /// <param name="nodeId">Node identifier.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Lease states.</returns>
+        Task<List<RunLeaseState>> ListLeaseStatesByNodeAsync(string nodeId, CancellationToken token = default);
+
+        /// <summary>
         /// Read a run by idempotency key for a caller.
         /// </summary>
         /// <param name="tenantId">Tenant identifier.</param>

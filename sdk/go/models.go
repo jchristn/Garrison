@@ -230,19 +230,23 @@ type NodePool struct {
 // MaxResidentWaiters are the delegation capacity the worker reported: reserve slots for children of waiting runs, and
 // the most runs that may wait on a child at once (0 means MaxConcurrentRuns). Containerized is true when the worker
 // reported at registration that it runs inside a container or pod (GARRISON_WORKER_CONTAINERIZED); the built-in Codex
-// profiles then default their sandbox to danger-full-access.
+// profiles then default their sandbox to danger-full-access. ConsecutiveRunFailures counts runs in a row that ended
+// WorkspaceFailed or InternalError (the control plane cordons the node at Scheduling.NodeAutoCordonFailures), and
+// StatusReason says why the server set the current status, for example an automatic cordon.
 type Node struct {
-	SupportsMcpTests     bool                   `json:"supportsMcpTests"`
-	Containerized        bool                   `json:"containerized"`
-	ExecutorCapabilities []ExecutorCapabilities `json:"executorCapabilities,omitempty"`
-	ID                   string                 `json:"id"`
-	Name                 string                 `json:"name"`
-	Status               string                 `json:"status"`
-	NodePoolID           string                 `json:"nodePoolId,omitempty"`
-	Executors            []string               `json:"executors,omitempty"`
-	MaxConcurrentRuns    int                    `json:"maxConcurrentRuns,omitempty"`
-	ChildReserveSlots    int                    `json:"childReserveSlots"`
-	MaxResidentWaiters   int                    `json:"maxResidentWaiters"`
+	SupportsMcpTests       bool                   `json:"supportsMcpTests"`
+	Containerized          bool                   `json:"containerized"`
+	ExecutorCapabilities   []ExecutorCapabilities `json:"executorCapabilities,omitempty"`
+	ID                     string                 `json:"id"`
+	Name                   string                 `json:"name"`
+	Status                 string                 `json:"status"`
+	NodePoolID             string                 `json:"nodePoolId,omitempty"`
+	Executors              []string               `json:"executors,omitempty"`
+	MaxConcurrentRuns      int                    `json:"maxConcurrentRuns,omitempty"`
+	ChildReserveSlots      int                    `json:"childReserveSlots"`
+	MaxResidentWaiters     int                    `json:"maxResidentWaiters"`
+	ConsecutiveRunFailures int                    `json:"consecutiveRunFailures"`
+	StatusReason           string                 `json:"statusReason,omitempty"`
 }
 
 // WorkspaceTemplate defines how a run workspace is prepared.

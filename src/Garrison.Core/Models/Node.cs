@@ -131,6 +131,20 @@ namespace Garrison.Core.Models
         public int ActiveRuns { get; set; } = 0;
 
         /// <summary>
+        /// Runs in a row on this node that ended with outcome WorkspaceFailed or InternalError. When it reaches the
+        /// cluster setting Scheduling.NodeAutoCordonFailures the node is cordoned automatically. Reset to 0 by a run that
+        /// ends any other way (except a cancelled one) and by uncordoning the node. Read-only; maintained by the server.
+        /// Default 0.
+        /// </summary>
+        public int ConsecutiveRunFailures { get; set; } = 0;
+
+        /// <summary>
+        /// Why the node has its current status, when the server set it: for example why it was cordoned automatically.
+        /// Null when an operator or a heartbeat set the status. Read-only; cleared by the next status change.
+        /// </summary>
+        public string? StatusReason { get; set; } = null;
+
+        /// <summary>
         /// Credential the node authenticates with.
         /// </summary>
         public string? CredentialId { get; set; } = null;

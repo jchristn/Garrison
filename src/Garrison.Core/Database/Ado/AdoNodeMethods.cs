@@ -204,6 +204,8 @@ namespace Garrison.Core.Database.Ado
             obj.ChildReserveSlots = AdoConverters.Int(reader, "childreserveslots");
             obj.MaxResidentWaiters = AdoConverters.Int(reader, "maxresidentwaiters");
             obj.ActiveRuns = AdoConverters.Int(reader, "activeruns");
+            obj.ConsecutiveRunFailures = AdoConverters.Int(reader, "runfailurestreak");
+            obj.StatusReason = AdoConverters.NullableStr(reader, "statusreason");
             obj.CredentialId = AdoConverters.NullableStr(reader, "credentialid");
             obj.SupportsMcpTests = AdoConverters.Bool(reader, "supportsmcptests");
             obj.Containerized = AdoConverters.Bool(reader, "containerized");
@@ -312,7 +314,7 @@ namespace Garrison.Core.Database.Ado
         public async Task<bool> SetStatusAsync(string nodeId, NodeStatusEnum status, CancellationToken token = default)
         {
             int affected = await _Driver.NonQueryAsync(
-                "UPDATE " + _Table + " SET status = @status, lastupdateutc = @now WHERE id = @id;",
+                "UPDATE " + _Table + " SET status = @status, statusreason = NULL, lastupdateutc = @now WHERE id = @id;",
                 command =>
                 {
                     AdoDatabaseDriver.Add(command, "id", nodeId);
@@ -321,6 +323,57 @@ namespace Garrison.Core.Database.Ado
                 },
                 token).ConfigureAwait(false);
             return affected > 0;
+        }
+
+        /// <inheritdoc />
+        public async Task RecordRunFailureAsync(string nodeId, string deploymentId, CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(nodeId)) throw new ArgumentNullException(nameof(nodeId));
+            string falseLiteral = _Driver.Dialect.BooleanLiteral(false);
+            string trueLiteral = _Driver.Dialect.BooleanLiteral(true);
+            // Every right-hand side reads the row as it was before this statement, on both providers.
+            await _Driver.NonQueryAsync(
+                "UPDATE " + _Table + " SET runfailurestreak = runfailurestreak + 1, " +
+                "runfailuredeploymentid = CASE WHEN runfailurestreak = 0 THEN @deployment ELSE runfailuredeploymentid END, " +
+                "runfailuremixed = CASE WHEN runfailurestreak = 0 THEN " + falseLiteral + " WHEN runfailuredeploymentid IS NULL OR runfailuredeploymentid <> @deployment THEN " + trueLiteral + " ELSE runfailuremixed END " +
+                "WHERE id = @id;",
+                command =>
+                {
+                    AdoDatabaseDriver.Add(command, "id", nodeId);
+                    AdoDatabaseDriver.Add(command, "deployment", deploymentId ?? String.Empty);
+                },
+                token).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public async Task ResetRunFailuresAsync(string nodeId, CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(nodeId)) throw new ArgumentNullException(nameof(nodeId));
+            await _Driver.NonQueryAsync(
+                "UPDATE " + _Table + " SET runfailurestreak = 0, runfailuredeploymentid = NULL, runfailuremixed = " + _Driver.Dialect.BooleanLiteral(false) + " WHERE id = @id AND runfailurestreak <> 0;",
+                command => AdoDatabaseDriver.Add(command, "id", nodeId),
+                token).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> TryAutoCordonAsync(string nodeId, int threshold, bool requireDistinctDeployments, string reason, CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(nodeId)) throw new ArgumentNullException(nameof(nodeId));
+            if (threshold < 1) throw new ArgumentOutOfRangeException(nameof(threshold), "The failure threshold must be at least 1.");
+            string text = reason ?? String.Empty;
+            if (text.Length > 512) text = text.Substring(0, 512);
+            int affected = await _Driver.NonQueryAsync(
+                "UPDATE " + _Table + " SET status = 'Cordoned', statusreason = @reason, lastupdateutc = @now WHERE id = @id AND status = 'Ready' AND runfailurestreak >= @threshold" +
+                (requireDistinctDeployments ? " AND runfailuremixed = " + _Driver.Dialect.BooleanLiteral(true) : String.Empty) + ";",
+                command =>
+                {
+                    AdoDatabaseDriver.Add(command, "id", nodeId);
+                    AdoDatabaseDriver.Add(command, "threshold", threshold);
+                    AdoDatabaseDriver.Add(command, "reason", text);
+                    AdoDatabaseDriver.Add(command, "now", DateTime.UtcNow);
+                },
+                token).ConfigureAwait(false);
+            return affected == 1;
         }
 
         #endregion

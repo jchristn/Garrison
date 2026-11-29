@@ -148,7 +148,11 @@ namespace Garrison.Server.Runtime
         /// </summary>
         public ApprovalService? Approvals { get; set; } = null;
 
-        /// <summary>Durable continuation wake-ups, including missed child-completion signals.</summary>
+        /// <summary>
+        /// Durable continuation wake-ups. A delegated run this service finishes resumes its parent at once; the leader also
+        /// runs the safety sweep over suspended runs every <see cref="RuntimeOptions.ContinuationSweepIntervalMs"/> and the
+        /// internal artifact cleanup every <see cref="RuntimeOptions.InternalArtifactCleanupIntervalMs"/>.
+        /// </summary>
         public ContinuationService? Continuations { get; set; } = null;
 
         /// <summary>
@@ -315,6 +319,8 @@ namespace Garrison.Server.Runtime
         private int _BackplaneRetentionMinutes = 5;
         private DateTime _LastCleanupUtc = DateTime.MinValue;
         private DateTime _LastPipelineSweepUtc = DateTime.MinValue;
+        private DateTime _LastContinuationSweepUtc = DateTime.MinValue;
+        private DateTime _LastArtifactCleanupUtc = DateTime.MinValue;
         private long _LeaderPasses = 0;
         private readonly SemaphoreSlim _BlockedLock = new SemaphoreSlim(1, 1);
         private readonly ConcurrentDictionary<string, BlockedRunState> _Blocked = new ConcurrentDictionary<string, BlockedRunState>(StringComparer.Ordinal);
@@ -561,7 +567,18 @@ namespace Garrison.Server.Runtime
                     ApprovalService? approvals = Approvals;
                     if (approvals != null && await AwakeAsync(token).ConfigureAwait(false)) await GarrisonTracing.BackgroundAsync("maintenance", "approvals", approvals.SweepAsync, token).ConfigureAwait(false);
                     ContinuationService? continuations = Continuations;
-                    if (continuations != null && await AwakeAsync(token).ConfigureAwait(false)) await GarrisonTracing.BackgroundAsync("maintenance", "continuations", continuations.SweepAsync, token).ConfigureAwait(false);
+                    // Suspended runs resume on their events; this is the slow safety sweep, one cursor batch per interval.
+                    if (continuations != null && (Now - _LastContinuationSweepUtc).TotalMilliseconds >= _Options.ContinuationSweepIntervalMs && await AwakeAsync(token).ConfigureAwait(false))
+                    {
+                        _LastContinuationSweepUtc = Now;
+                        continuations.SweepBatchSize = _Options.ContinuationSweepBatchSize;
+                        await GarrisonTracing.BackgroundAsync("maintenance", "continuations", async ct => await continuations.SweepSuspendedAsync(ct).ConfigureAwait(false) > 0, token).ConfigureAwait(false);
+                    }
+                    if (continuations != null && (Now - _LastArtifactCleanupUtc).TotalMilliseconds >= _Options.InternalArtifactCleanupIntervalMs && await AwakeAsync(token).ConfigureAwait(false))
+                    {
+                        _LastArtifactCleanupUtc = Now;
+                        await GarrisonTracing.BackgroundAsync("maintenance", "internal_artifacts", async ct => await continuations.CleanupInternalArtifactsAsync(ct).ConfigureAwait(false) > 0, token).ConfigureAwait(false);
+                    }
                     PipelineService? pipelines = Pipelines;
                     if (pipelines != null && (Now - _LastPipelineSweepUtc).TotalMilliseconds >= _Options.PipelineSweepIntervalMs && await AwakeAsync(token).ConfigureAwait(false))
                     {
@@ -993,6 +1010,9 @@ namespace Garrison.Server.Runtime
             // Called only after this pass's transition won, so a shadow run that timed out, lost its lease, or failed
             // blocked counts once as a candidate failure (AA9.7).
             ShadowTrials?.OnRunFinished(run);
+            // A delegated run that timed out, lost its lease, or failed blocked resumes its suspended parent now.
+            ContinuationService? continuations = Continuations;
+            if (continuations != null) await continuations.OnChildFinishedAsync(run, token).ConfigureAwait(false);
         }
 
         private async Task<bool> EnforceDeadlinesAsync(CancellationToken token)

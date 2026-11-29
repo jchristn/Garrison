@@ -110,6 +110,13 @@ namespace Garrison.Server.Routes
         {
             Node node = await RequireAsync(context).ConfigureAwait(false);
             await _Context.Database.Nodes.SetStatusAsync(node.Id, status, context.Token).ConfigureAwait(false);
+            // Uncordoning starts a fresh failure streak, so the node is not cordoned again by its next single failure.
+            if (status == NodeStatusEnum.Ready)
+            {
+                await _Context.Database.Nodes.ResetRunFailuresAsync(node.Id, context.Token).ConfigureAwait(false);
+                node.ConsecutiveRunFailures = 0;
+            }
+            node.StatusReason = null;
             if (node.Status != status) GarrisonMetrics.Count(GarrisonMetricCatalog.NodeTransitions, "status", status.ToString());
             node.Status = status;
             await _Context.Audit.WriteAsync(RouteHelpers.Context(context), AuditEventTypeEnum.NodeStatusChanged, "Node", node.Id, "Node " + node.Name + " set to " + status + ".", null, context.Token).ConfigureAwait(false);

@@ -35,7 +35,7 @@ namespace Garrison.Server.Runtime
         /// <summary>Revocable credential provider, or null when disabled.</summary>
         public CredentialBrokerService? CredentialBroker { get; set; } = null;
 
-        /// <summary>Durable continuation coordinator; null disables portable restore.</summary>
+        /// <summary>Durable continuation coordinator; null disables portable restore. A run that fails to compile or is rejected also resumes its suspended parent through it.</summary>
         public ContinuationService? Continuations { get; set; } = null;
 
         /// <summary>Called with every compiled spec before it is leased, for example to add asset download URLs (AD2.4); null does nothing.</summary>
@@ -627,6 +627,7 @@ namespace Garrison.Server.Runtime
                 run.CompletedUtc = DateTime.UtcNow;
                 await RunTelemetry.FinishedAsync(_Database, run, token).ConfigureAwait(false);
                 if (ended) ShadowTrials?.OnRunFinished(run);
+                if (ended && Continuations != null) await Continuations.OnChildFinishedAsync(run, token).ConfigureAwait(false);
                 return null;
             }
         }
@@ -652,6 +653,7 @@ namespace Garrison.Server.Runtime
             run.CompletedUtc = DateTime.UtcNow;
             await RunTelemetry.FinishedAsync(_Database, run, token).ConfigureAwait(false);
             if (ended) ShadowTrials?.OnRunFinished(run);
+            if (ended && Continuations != null) await Continuations.OnChildFinishedAsync(run, token).ConfigureAwait(false);
         }
 
         #endregion

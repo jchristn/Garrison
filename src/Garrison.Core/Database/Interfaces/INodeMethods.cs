@@ -97,6 +97,38 @@ namespace Garrison.Core.Database.Interfaces
         Task<bool> SetStatusAsync(string nodeId, NodeStatusEnum status, CancellationToken token = default);
 
         /// <summary>
+        /// Count one more run on a node that ended with a failure that points at the node (WorkspaceFailed or
+        /// InternalError), atomically, and note whether the failures in the current streak came from more than one
+        /// deployment.
+        /// </summary>
+        /// <param name="nodeId">Node identifier.</param>
+        /// <param name="deploymentId">Deployment of the failed run.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        Task RecordRunFailureAsync(string nodeId, string deploymentId, CancellationToken token = default);
+
+        /// <summary>
+        /// Reset a node's run failure streak to zero (a run ended any other way, or an operator uncordoned the node).
+        /// Writes only when the streak is not already zero.
+        /// </summary>
+        /// <param name="nodeId">Node identifier.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        Task ResetRunFailuresAsync(string nodeId, CancellationToken token = default);
+
+        /// <summary>
+        /// Cordon a Ready node whose run failure streak reached a threshold, with a reason, as one compare-and-set, so
+        /// exactly one caller across replicas wins.
+        /// </summary>
+        /// <param name="nodeId">Node identifier.</param>
+        /// <param name="threshold">Failures needed, at least 1.</param>
+        /// <param name="requireDistinctDeployments">Whether the streak must include runs of more than one deployment.</param>
+        /// <param name="reason">Status reason recorded on the node, at most 512 characters.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>True when this call cordoned the node.</returns>
+        Task<bool> TryAutoCordonAsync(string nodeId, int threshold, bool requireDistinctDeployments, string reason, CancellationToken token = default);
+
+        /// <summary>
         /// Count nodes per status, for the nodes gauge (P13.24).
         /// </summary>
         /// <param name="token">Cancellation token.</param>

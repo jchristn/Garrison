@@ -104,6 +104,7 @@ namespace Garrison.Server.Modules
             _Events.Logging = context.Logging;
             _Analytics = new RunAnalyticsService(context.Database);
             _Nodes = new NodeService(context.Database, _Options, context.Audit, _Signals);
+            _Nodes.Logging = context.Logging;
             ToolProbeCatalog toolProbes = new ToolProbeCatalog(context.Database);
             _Nodes.ToolProbes = toolProbes;
             _Runs.ToolProbes = toolProbes;
@@ -141,6 +142,7 @@ namespace Garrison.Server.Modules
             _Approvals.Continuations = continuations;
             _Maintenance.Continuations = continuations;
             _Scheduler.Continuations = continuations;
+            _Runs.Continuations = continuations;
             AgentAssetService assets = context.Get<AgentAssetService>();
             string assetBaseUrl = context.Settings.Rest.PublicBaseUrl ?? ExternalUrls.BindBaseUrl(context);
             FileSpaceService fileSpaces = context.Get<FileSpaceService>();
@@ -166,6 +168,7 @@ namespace Garrison.Server.Modules
             };
             _StructuredOutput.DecorateSpec = _Scheduler.DecorateSpec;
             _Events.Continuations = continuations;
+            _Events.Nodes = _Nodes;
             FanOutService fanOuts = new FanOutService(context.Database, _Runs, _Invoker, _Delegation, _Options, context.Logging);
             fanOuts.Continuations = continuations;
             _Events.FanOuts = fanOuts;
@@ -579,6 +582,11 @@ namespace Garrison.Server.Modules
             _Options.ConversationTranscriptChars = cluster.GetInt("Runtime.ConversationTranscriptChars");
             _Options.PipelineSweepIntervalMs = cluster.GetInt("Runtime.PipelineSweepIntervalMs");
             _Options.PipelineMaxStages = cluster.GetInt("Runtime.PipelineMaxStages");
+            _Options.ContinuationSweepIntervalMs = cluster.GetInt("Runtime.ContinuationSweepIntervalMs");
+            _Options.ContinuationSweepBatchSize = cluster.GetInt("Runtime.ContinuationSweepBatchSize");
+            _Options.InternalArtifactCleanupIntervalMs = cluster.GetInt("Runtime.InternalArtifactCleanupIntervalMs");
+            _Options.NodeAutoCordonFailures = cluster.GetInt("Scheduling.NodeAutoCordonFailures");
+            _Options.NodeAutoCordonDistinctDeployments = cluster.GetBool("Scheduling.NodeAutoCordonDistinctDeployments");
             if (_Manifests != null) _Manifests.MaxPipelineStages = _Options.PipelineMaxStages;
             if (_TriggerOptions != null)
             {
