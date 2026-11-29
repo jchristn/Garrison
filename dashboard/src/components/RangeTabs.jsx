@@ -9,7 +9,7 @@ import { tip } from './Tooltip';
 export default function RangeTabs({ ranges, value, onChange, onRefresh, loading, label }) {
   const { t } = useTranslation();
   return (
-    <div className="chart-controls">
+    <div className="chart-controls range-tabs">
       <div className="range-group segmented" role="group" aria-label={label || t('components.chart.range')}>
         {ranges.map((r) => (
           <button

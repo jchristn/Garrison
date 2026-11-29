@@ -7,7 +7,7 @@ import { tip } from './Tooltip';
 import useMeasuredWidth from '../hooks/useMeasuredWidth';
 import { niceTicks, chartMax } from '../utils/analytics';
 import { formatDateTime } from '../i18n/formatters';
-import { distinctAxisLabels } from '../utils/chart';
+import { chartDensity, distinctAxisLabels } from '../utils/chart';
 
 // Hand-rolled SVG time series chart in the style of ActivityChart: drawn at the measured container width in CSS
 // pixels, full width and tall, with a recessive grid, one y-axis, a hover crosshair and portaled tooltip that
@@ -16,7 +16,8 @@ import { distinctAxisLabels } from '../utils/chart';
 
 const TALL_H = 400;
 const SHORT_H = 280;
-// A chart with fewer than two points has no trend to show: it draws compact, with a note (UXP1-V030).
+// A chart with fewer than two points has no trend to show, and one whose data fills only a sliver of its range shows
+// none either: both draw compact, with a note (UXP1-V030, UXP2-213).
 const SPARSE_H = 180;
 // Average width of one 11px axis label glyph, to keep the first and last labels inside the chart.
 const AXIS_CHAR_W = 6.2;
@@ -61,9 +62,13 @@ export default function TimeSeriesChart({ id, title, help, titleTip, kind = 'lin
   const bodyRef = useRef(null);
   const svgRef = useRef(null);
   const W = useMeasuredWidth(bodyRef);
-  const pointCount = times.filter((_, i) => series.some((s) => s.values[i] !== null && s.values[i] !== undefined && s.values[i] !== 0)).length;
-  const sparse = pointCount > 0 && pointCount < 2;
-  const H = sparse ? SPARSE_H : W >= NARROW ? TALL_H : SHORT_H;
+  // UXP2-213: also compact when all the data sits in a small part of the range (a few buckets at one edge).
+  const density = chartDensity(times, series);
+  const sparse = density.sparse;
+  const compact = density.sparse || density.narrow;
+  // The note names the end of the last bucket with data, not its start.
+  const narrowEnd = density.narrow ? (bucketSeconds ? new Date(new Date(times[density.last]).getTime() + bucketSeconds * 1000).toISOString() : times[Math.min(density.last + 1, times.length - 1)]) : null;
+  const H = compact ? SPARSE_H : W >= NARROW ? TALL_H : SHORT_H;
   const plotW = Math.max(1, W - PAD_LEFT - PAD_RIGHT);
   const plotH = H - PAD_TOP - PAD_BOTTOM;
   const [hiddenKeys, setHiddenKeys] = useState([]);
@@ -210,6 +215,11 @@ export default function TimeSeriesChart({ id, title, help, titleTip, kind = 'lin
             {sparse && (
               <p className="chart-sparse-note" data-testid="chart-sparse" {...tip(t('tips.chart.sparse'))}>
                 {t('components.chart.sparse')}
+              </p>
+            )}
+            {density.narrow && (
+              <p className="chart-sparse-note" data-testid="chart-narrow" {...tip(t('tips.chart.narrow'))}>
+                {t('components.chart.narrow', { from: formatDateTime(times[density.first], lng), to: formatDateTime(narrowEnd, lng) })}
               </p>
             )}
             {hover && (

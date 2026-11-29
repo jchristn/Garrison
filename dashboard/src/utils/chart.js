@@ -51,3 +51,24 @@ export function distinctAxisLabels(times, indices, format) {
   }
   return out;
 }
+
+/**
+ * How much of a time series chart's range holds data (UXP1-V030, UXP2-213). `points` counts the buckets with a value
+ * other than zero; `first` and `last` are the first and last of them. The chart is `sparse` when it has fewer than two
+ * points (no trend), and `narrow` when all its data sits within a tenth of a range of at least `minBuckets` buckets
+ * (default 12), or within `minSpan` buckets (default 3) of a shorter tenth, such as the last half hour of a day. Either
+ * way the chart draws compact with a note, instead of a full-height plot with a sliver of data at one edge.
+ */
+export function chartDensity(times = [], series = [], { minSpan = 3, share = 0.1, minBuckets = 12 } = {}) {
+  const filled = [];
+  times.forEach((_, i) => {
+    if (series.some((s) => s.values[i] !== null && s.values[i] !== undefined && s.values[i] !== 0)) filled.push(i);
+  });
+  const points = filled.length;
+  const first = points ? filled[0] : -1;
+  const last = points ? filled[points - 1] : -1;
+  const sparse = points > 0 && points < 2;
+  const maxSpan = Math.max(minSpan, Math.floor(times.length * share));
+  const narrow = !sparse && points > 0 && times.length >= minBuckets && last - first + 1 <= maxSpan;
+  return { points, first, last, sparse, narrow };
+}

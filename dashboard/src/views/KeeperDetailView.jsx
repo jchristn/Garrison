@@ -343,6 +343,11 @@ export default function KeeperDetailView({ recordId }) {
             ) : null}
           </span>
         }
+        back={
+          <PageLink to={pathFor('keepers')} tipText={t('tips.views.keeperDetail.back')} navigate={navigate} testId="keeper-back">
+            {t('views.keeperDetail.back')}
+          </PageLink>
+        }
         actions={
           <>
             <button type="button" className="button-secondary" onClick={() => setJsonOpen(true)} {...tip(t('tips.views.keeperDetail.viewJson'))}>

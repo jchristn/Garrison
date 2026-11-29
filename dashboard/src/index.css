@@ -428,7 +428,9 @@ button[aria-disabled="true"]:hover { filter: none; }
    The actions keep to the right and wrap inside their own box instead of dropping under the title; only a narrow window
    stacks them below. A plain link among the actions looks like a secondary button. */
 .page-header > .page-header-text { flex: 1 1 18rem; }
-.page-header > .page-header-actions { flex: 0 1 auto; max-width: 62%; justify-content: flex-end; align-items: center; }
+/* UXP2-211: the actions keep their natural width, so when they do not fit beside the title the whole group moves to its
+   own row instead of leaving one button (Delete) alone on a second row. */
+.page-header > .page-header-actions { flex: 0 0 auto; max-width: 100%; margin-inline-start: auto; justify-content: flex-end; align-items: center; }
 .page-header-back { font-size: var(--font-size-sm); margin-bottom: 0.2rem; }
 .page-header-back a::before { content: '\2190'; margin-inline-end: 0.35rem; }
 [dir='rtl'] .page-header-back a::before { content: '\2192'; }
@@ -755,6 +757,11 @@ button[aria-disabled="true"]:hover { filter: none; }
 .chart-sparse-note { margin-top: var(--spacing-xs); font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 /* The range buttons and their refresh button stay together; the range group wraps inside itself on a phone. */
 .chart-controls .chart-controls { flex-wrap: nowrap; }
+/* UXP2-212: the same on Analytics, where the range control sits in the filter panel: the refresh button stays beside
+   the range buttons on a phone, and the buttons wrap inside their group instead. */
+.chart-controls.range-tabs { flex-wrap: nowrap; }
+.chart-controls.range-tabs > .range-group { flex: 0 1 auto; }
+.chart-controls.range-tabs > .icon-button { flex: 0 0 auto; }
 
 /* ================= Login ================= */
 .login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--spacing-lg); background: var(--color-background); }
@@ -898,6 +905,8 @@ button[aria-disabled="true"]:hover { filter: none; }
 .filter-select select { width: auto; max-width: 220px; }
 .filter-search { min-width: 200px; }
 .filter-select, .filter-date { width: auto; min-width: 140px; }
+/* UXP2-209: a short select fills its 140 px filter instead of leaving a gap after it, so filters sit one gap apart. */
+.filter-inline .filter-select > select { min-width: 100%; }
 .bulk-bar { display: flex; align-items: center; gap: var(--spacing-sm); padding: var(--spacing-sm) var(--spacing-md); background: var(--color-primary-soft); border-bottom: 1px solid var(--color-border); font-size: var(--font-size-sm); }
 .select-cell { width: 36px; text-align: center; }
 .select-cell input { width: auto; }
