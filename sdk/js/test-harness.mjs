@@ -883,6 +883,8 @@ await check("performance and org brakes", async () => {
   try {
     org = await client.organizations.create({ name: `sdk-js-perf-${suffix}`, mission: "Exercise JavaScript SDK performance.", budgetFreezeMarginPercent: 15 });
     require(org.budgetFreezeMarginPercent === 15, `budgetFreezeMarginPercent round-trips on create: ${JSON.stringify(org)}`);
+    const granted = await client.organizations.update(org.id, { name: org.name, mission: org.mission, budgetFreezeMarginPercent: 15, credentialGrants: ["sdk-js-missing-secret"] });
+    require(JSON.stringify(granted.credentialGrants) === JSON.stringify(["sdk-js-missing-secret"]) && (granted.warnings || []).some((w) => w.code === "SecretNotFound"), `credential grants round-trip and warn about a missing secret: ${JSON.stringify(granted)}`);
     const root = await client.organizations.createUnit(org.id, { name: "board", leadAgentId: state.agent, leadTitle: "CEO" });
     const first = await client.organizations.createRevision(org.id, "First");
     await client.organizations.publish(org.id, first.id);

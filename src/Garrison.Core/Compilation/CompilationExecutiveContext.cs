@@ -33,5 +33,11 @@ namespace Garrison.Core.Compilation
         /// In-force change rules that bear on the subtree.
         /// </summary>
         public List<CompilationExecutiveRule> Rules { get; set; } = new List<CompilationExecutiveRule>();
+
+        /// <summary>
+        /// The organization's credential grants: names of the secrets the executive may bind to workers below it, or the
+        /// single entry "*" for every secret in the tenant. Names only, never values. Empty when there are none.
+        /// </summary>
+        public List<string> CredentialGrants { get; set; } = new List<string>();
     }
 }

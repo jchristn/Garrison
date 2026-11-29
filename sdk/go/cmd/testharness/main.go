@@ -2160,6 +2160,20 @@ func main() {
 		if org.BudgetFreezeMarginPercent == nil || *org.BudgetFreezeMarginPercent != 15 {
 			return fmt.Errorf("budgetFreezeMarginPercent round-trips on create: %+v", org)
 		}
+		grants := []string{"sdk-go-missing-secret"}
+		granted, err := client.Organizations.Update(ctx, org.ID, garrison.Organization{Name: org.Name, Mission: org.Mission, BudgetFreezeMarginPercent: num(15), CredentialGrants: &grants})
+		if err != nil {
+			return err
+		}
+		warned := false
+		for _, w := range granted.Warnings {
+			if w.Code == "SecretNotFound" {
+				warned = true
+			}
+		}
+		if granted.CredentialGrants == nil || len(*granted.CredentialGrants) != 1 || (*granted.CredentialGrants)[0] != "sdk-go-missing-secret" || !warned {
+			return fmt.Errorf("credential grants round-trip and warn about a missing secret: %+v", granted)
+		}
 		root, err := client.Organizations.CreateUnit(ctx, org.ID, garrison.OrgUnit{Name: "board", LeadAgentID: str(agentID), LeadTitle: str("CEO")})
 		if err != nil {
 			return err

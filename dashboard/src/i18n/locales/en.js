@@ -11350,3 +11350,69 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "Credential grants",
+   "hint": "The secrets this organization's CEO may hand to the workers it hires, for example a model login or a repository token. The CEO picks which hire gets which credential; it never sees their values. Grant only what the work needs: text the CEO reads, such as an issue or a web page, could try to talk it into handing a credential to the wrong worker.",
+   "allLabel": "All secrets in this tenant",
+   "allHint": "The CEO may hand out any secret, including ones added later. Use this for an organization you trust with the whole tenant.",
+   "namesLabel": "Secrets the CEO may hand out",
+   "namesHint": "Only these secrets. Granting a secret needs permission to use it yourself.",
+   "noSecrets": "This tenant has no secrets yet. Add them on the Secrets page, then grant them here.",
+   "summaryLabel": "CEO may hand out",
+   "all": "All secrets",
+   "none": "None",
+   "notFound": "Saved. These granted secrets do not exist yet: {{names}}. The CEO can hand them out once someone creates them.",
+   "errors": {
+    "SecretUseDenied": "You can grant only secrets you may use yourself (Execute on Secret). Ask someone with the Secret manager role to grant these."
+   }
+  }
+ },
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "softwareSteward": {
+     "name": "Software steward",
+     "body": "A CEO that takes over an existing codebase, hires its own team, and deploys, tests, and fixes it until it meets your acceptance criteria."
+    },
+    "softwareBuilder": {
+     "name": "Software builder",
+     "body": "A CEO that builds a new product from your brief in an empty repository, hiring the team it needs, then runs the same test and fix loop."
+    }
+   }
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "Restructure",
+   "CredentialBinding": "Credential binding"
+  }
+ }
+});

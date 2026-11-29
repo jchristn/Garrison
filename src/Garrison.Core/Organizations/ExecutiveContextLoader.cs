@@ -85,6 +85,7 @@ namespace Garrison.Core.Organizations
             CompilationExecutiveContext context = new CompilationExecutiveContext();
             context.OrganizationName = found.Organization.Name;
             context.UnitName = led.Name;
+            context.CredentialGrants = Organization.NormalizeGrants(found.Organization.CredentialGrants);
             HashSet<string> agents = new HashSet<string>(StringComparer.Ordinal);
             foreach (OrgUnit unit in found.Subtree(led.Id).Where(u => u.Id != led.Id))
             {

@@ -4174,11 +4174,11 @@ Paths are relative to `/v1.0/api/tenants/{tenantId}`. `{id}` takes an identifier
 
 #### `POST /v1.0/api/tenants/{tenantId}/organizations`
 
-Create an organization from an `Organization` body: `name` is required; `description`, `mission`, and `budgetFreezeMarginPercent` (0 to 100, default 10) are optional. It starts as `Draft` with no units. Errors: 400 `ValidationFailed` (`name`, `description`, `mission` lengths, `budgetFreezeMarginPercent` outside 0 to 100); 409 `NameConflict`.
+Create an organization from an `Organization` body: `name` is required; `description`, `mission`, `budgetFreezeMarginPercent` (0 to 100, default 10), and `credentialGrants` are optional. It starts as `Draft` with no units. `credentialGrants` names the secrets the organization's executives may bind to the workers below them, or holds `"*"` for every secret in the tenant ([Credential grants](docs/EXECUTIVES.md#credential-grants)); it is trimmed, deduplicated, and sorted, and `"*"` replaces any names beside it. Each named secret needs Execute on it, and `"*"` needs Execute on Secret across the tenant. A name with no secret yet is kept, and the response's `warnings` lists it with code `SecretNotFound`. Errors: 400 `ValidationFailed` (`name`, `description`, `mission` lengths, `budgetFreezeMarginPercent` outside 0 to 100, a grant name over 256 characters, more than 256 grants), 400 with field code `SecretUseDenied` on `credentialGrants`; 409 `NameConflict`.
 
 #### `PUT /v1.0/api/tenants/{tenantId}/organizations/{id}`
 
-Change `name`, `description`, `mission`, and `budgetFreezeMarginPercent` (0 to 100; a body without it sets the default 10, as `PUT` replaces these fields). `status` moves to `Retired` (from `Draft` or `Active`), or from `Retired` back to `Active` (or `Draft` if it was never published); leave it out to keep the status. Any other change answers 409 `StatusNotSettable`. Units are not changed here.
+Change `name`, `description`, `mission`, and `budgetFreezeMarginPercent` (0 to 100; a body without it sets the default 10, as `PUT` replaces these fields). `credentialGrants` replaces the grants when present and keeps them when absent; an empty list removes them. Only a change needs the secret permissions described under create, so removing grants needs only Update on Organization. `status` moves to `Retired` (from `Draft` or `Active`), or from `Retired` back to `Active` (or `Draft` if it was never published); leave it out to keep the status. Any other change answers 409 `StatusNotSettable`. Units are not changed here.
 
 #### `DELETE /v1.0/api/tenants/{tenantId}/organizations/{id}`
 
@@ -7809,6 +7809,8 @@ A scheduled check: an `EvalSet` trigger and the newest eval run it started.
 | `description` | `string?` | At most 2000 characters. |
 | `mission` | `string?` | At most 8000 characters. Member runs see it through `builtin/org-context`. |
 | `budgetFreezeMarginPercent` | `int` | How far past a unit budget its subtree may spend before the budget guard freezes the unit, in percent: the unit is frozen when its spend in a window reaches `amountUsd * (1 + margin / 100)`. Default 10, 0 (freeze at the budget) to 100; outside that range answers 400. |
+| `credentialGrants` | `string[]` | Secret names the organization's executives may bind to workers below them, or `["*"]` for every secret in the tenant. Empty when there are none. In a request, absent keeps the stored grants. |
+| `warnings` | `FieldWarning[]` | Create and update responses only, when there is something to report: `SecretNotFound` for a grant of a secret that does not exist yet. |
 | `status` | `OrganizationStatusEnum` | `Draft` until the first publish, then `Active`; `Frozen` under an Organization freeze; `Retired`. |
 | `rootUnitId` | `string?` | Root unit of the working tree. Set by the server. |
 | `currentRevisionId`, `currentRevisionNumber` | `string?`, `int` | The live revision, or `null` and 0 before the first publish. Set by the server. |
@@ -9681,7 +9683,7 @@ One change of an executive's draft and the rule that covers it (AA8.5).
 
 #### `ChangeClassEnum`
 
-`PromptRetune`, `WakeTuning`, `MandateTextEdit`, `AddWorker`, `RemoveWorker`, `ModelChange`, `DeploymentWeight`. See [docs/EXECUTIVES.md](docs/EXECUTIVES.md#change-classes) for the fields each covers.
+`PromptRetune`, `WakeTuning`, `MandateTextEdit`, `AddWorker`, `RemoveWorker`, `ModelChange`, `DeploymentWeight`, `Restructure`, `CredentialBinding`. See [docs/EXECUTIVES.md](docs/EXECUTIVES.md#change-classes) for the fields each covers.
 
 #### `OrgProposal`
 

@@ -450,9 +450,12 @@ namespace Garrison.Server.Services
             Dictionary<string, ManifestApplyItem> planned = new Dictionary<string, ManifestApplyItem>(StringComparer.Ordinal);
             if (upserts.Count > 0)
             {
-                ManifestApplyOptions options = new ManifestApplyOptions { DryRun = true, PrincipalName = ctx?.PrincipalName, PrincipalType = ctx?.PrincipalType ?? PrincipalTypeEnum.User, PrincipalId = ctx?.PrincipalId };
-                // The architect's run validates as the person it acts for: a run never holds Execute on Secret itself.
-                if (ctx != null) options.SecretUse = _Server.Authorization.SecretUseForDryRun(ctx, tenantId);
+                // An executive's draft is built on the live tree and checked by the executive validator, and its apply is itself
+                // an org revision, so the drift check that protects approved proposals from a person's manifest does not apply.
+                ManifestApplyOptions options = new ManifestApplyOptions { DryRun = true, PrincipalName = ctx?.PrincipalName, PrincipalType = ctx?.PrincipalType ?? PrincipalTypeEnum.User, PrincipalId = ctx?.PrincipalId, Force = !String.IsNullOrEmpty(draft.ExecutiveUnitId) };
+                // The architect's run validates as the person it acts for: a run never holds Execute on Secret itself. An
+                // executive's draft may also bind the secrets the board granted its organization.
+                if (ctx != null) options.SecretUse = await GrantedSecretUseAsync(draft, tenantId, _Server.Authorization.SecretUseForDryRun(ctx, tenantId), token).ConfigureAwait(false);
                 ManifestApply dryRun = await _Server.Get<ManifestService>().ApplyAsync(tenantId, Bundle(upserts), options, token).ConfigureAwait(false);
                 foreach (ManifestApplyItem item in dryRun.Items) planned[item.Kind + "/" + item.Name] = item;
             }
@@ -767,13 +770,20 @@ namespace Garrison.Server.Services
                 await ReopenInvalidAsync(ctx, approvals, approval, draft, "The draft no longer validates: " + String.Join("; ", diff.Items.Where(i => i.Change == "Failed").Select(i => i.Kind + "/" + i.Name + ": " + i.Message)), token).ConfigureAwait(false);
             }
 
-            // A run acts with the secrets of the person who started it; executive mandate revisions say so (AA8.7).
+            // A run acts with the secrets of the person who started it; executive mandate revisions say so (AA8.7). An
+            // executive's draft may also bind the secrets the board granted its organization: the grant is the authority,
+            // given by a person who held Execute on them, whether a person or a change rule applies the draft.
+            SecretUseChecker callerSecrets = ctx.PrincipalType == PrincipalTypeEnum.Run ? _Server.Authorization.SecretUseForDryRun(ctx, approval.TenantId) : _Server.Authorization.SecretUse(ctx, approval.TenantId);
             ManifestApplyOptions options = new ManifestApplyOptions
             {
                 PrincipalName = ctx.PrincipalName, PrincipalType = ctx.PrincipalType, PrincipalId = ctx.PrincipalId,
-                SecretUse = ctx.PrincipalType == PrincipalTypeEnum.Run ? _Server.Authorization.SecretUseForDryRun(ctx, approval.TenantId) : _Server.Authorization.SecretUse(ctx, approval.TenantId),
-                MandateRevisionSource = executive ? MandateRevisionSourceEnum.Executive : MandateRevisionSourceEnum.Architect
+                SecretUse = await GrantedSecretUseAsync(draft, approval.TenantId, callerSecrets, token).ConfigureAwait(false),
+                MandateRevisionSource = executive ? MandateRevisionSourceEnum.Executive : MandateRevisionSourceEnum.Architect,
+                Force = executive
             };
+            List<ExecutiveCredentialUse> credentialUses = new List<ExecutiveCredentialUse>();
+            ExecutiveDraftContext? credentialContext = executive ? await _Server.Get<ExecutiveAuthority>().ContextAsync(draft, token).ConfigureAwait(false) : null;
+            if (credentialContext != null) credentialUses = ExecutiveDraftValidator.GrantedCredentialUses(credentialContext);
             string? revertId = executive ? await CreateRevertDraftAsync(draft, token).ConfigureAwait(false) : null;
             List<StudioDraftItem> upserts = draft.Items.Where(i => i.Operation == StudioDraftOperationEnum.Upsert).ToList();
             string? applyId = null;
@@ -799,6 +809,7 @@ namespace Garrison.Server.Services
                 }
             }
             if (executive) await RecordExecutiveApplyAsync(ctx, approval, draft, revertId, byRule, token).ConfigureAwait(false);
+            if (credentialContext != null) await AuditCredentialUsesAsync(ctx, approval.TenantId, credentialContext, credentialUses, draft, token).ConfigureAwait(false);
             if (byRule) await approvals.ResolveDraftByRuleAsync(approval, reason ?? "Applied under change rules.", token).ConfigureAwait(false);
             else await approvals.ResolveDraftAsync(ctx, approval, true, reason, token).ConfigureAwait(false);
             await _Server.Database.StudioDrafts.TransitionAsync(draft.TenantId, draft.Id, draft.Version, StudioDraftStatusEnum.PendingApproval, StudioDraftStatusEnum.Applied, approval.Id, applyId, token).ConfigureAwait(false);
@@ -806,6 +817,32 @@ namespace Garrison.Server.Services
             await _Server.Audit.WriteAsync(ctx, AuditEventTypeEnum.ConfigurationChanged, "StudioDraft", draft.Id, "Applied draft " + draft.Title + " (" + Summarize(diff) + ")" + (byRule ? " under change rules " + approval.RulePattern : String.Empty) + (applyId == null ? "." : " as manifest apply " + applyId + "."), approval.TenantId, token).ConfigureAwait(false);
             if (executive) GarrisonMetrics.Count(GarrisonMetricCatalog.OrgProposals, "source", source, "outcome", "applied");
             return await _Server.Database.Approvals.ReadAsync(approval.TenantId, approval.Id, token).ConfigureAwait(false) ?? approval;
+        }
+
+        private async Task<SecretUseChecker> GrantedSecretUseAsync(StudioDraft draft, string tenantId, SecretUseChecker caller, CancellationToken token)
+        {
+            // Only an executive's draft binds under credential grants; the validator has already refused any binding to the
+            // executive itself, outside its subtree, or of a secret the grants do not cover.
+            if (String.IsNullOrEmpty(draft.ExecutiveUnitId) || String.IsNullOrEmpty(draft.OrganizationId)) return caller;
+            Organization? organization = await _Server.Database.Organizations.ReadAsync(tenantId, draft.OrganizationId, token).ConfigureAwait(false);
+            if (organization == null || organization.CredentialGrants == null || organization.CredentialGrants.Count == 0) return caller;
+            return new SecretUseChecker(_Server.Database, async (secretId, ct) =>
+            {
+                Secret? secret = await _Server.Database.Secrets.ReadAsync(tenantId, secretId, ct).ConfigureAwait(false);
+                if (secret != null && organization.GrantsSecret(secret.Name)) return true;
+                return await caller.CanUseAsync(secretId, ct).ConfigureAwait(false);
+            }, ct => caller.CanUseAllAsync(ct));
+        }
+
+        private async Task AuditCredentialUsesAsync(RequestContext ctx, string tenantId, ExecutiveDraftContext context, List<ExecutiveCredentialUse> uses, StudioDraft draft, CancellationToken token)
+        {
+            // Names only, never values: which granted secret the executive gave to which worker.
+            foreach (ExecutiveCredentialUse use in uses)
+            {
+                await _Server.Audit.WriteAsync(ctx, AuditEventTypeEnum.ConfigurationChanged, "Organization", context.Scope.OrganizationId,
+                    "Executive " + context.Scope.AgentName + " of organization " + context.Scope.OrganizationName + " bound granted secret " + use.SecretName + " to " + use.Kind + " " + use.Name + " (draft " + draft.Title + ").",
+                    tenantId, token).ConfigureAwait(false);
+            }
         }
 
         private async Task DeleteEvalCopiesAsync(string tenantId, string draftId, CancellationToken token)

@@ -18,7 +18,7 @@ Read these before you upgrade from 0.2.0.
 - **Every run gets a run token and the Garrison MCP server**, so any run can escalate. The endpoint is preflighted only when the run needs more than escalation.
 - **`docker/update.sh` pulls instead of building.** `docker/compose.yaml` has no build contexts any more: it runs the published `jchristn77/garrison-*:v0.3.0` images, and `update.sh` (`update.bat`) runs `docker compose pull`, `down`, `up -d`, and `docker ps -a`, nothing else. The `--pull` and `--observability` options and the port precheck are gone. On a first install run `docker/env-secrets.sh` once to generate the keys and passwords into `.env`. The factory reset pulls too. To run code from a checkout, publish it with `build-*.sh` first.
 - **Git mirrors are rebuilt.** The worker's git cache has a new layout, so existing mirrors are not reused and are evicted once idle.
-- The database schema moves from version 45 to 66. Sqlite and PostgreSQL migrate on startup.
+- The database schema moves from version 45 to 67. Sqlite and PostgreSQL migrate on startup.
 
 ### Added
 
@@ -40,6 +40,7 @@ Autonomy:
 Seeing what agents did:
 
 - **Activity trail.** Every run has a Trail tab that answers what happened to a request: where it started, every agent it reached, child runs, messages and the runs they woke, reports, escalations, approvals, state-changing tool calls, and the reply. It has sequence, graph, and list views and opens from any run in the chain with that run marked. Steps you may not read are redacted, and the trail never carries agent-written text. Runs also record how they came in (REST, MCP, A2A, app, trigger, keeper, message, and so on). See `docs/TRAILS.md`.
+- **Credential grants and the software organizations.** An organization's `credentialGrants` (set by people only) lists the secrets its CEO may bind to the workers it hires, or `*` for every secret in the tenant. With it, a CEO can staff a team on real harnesses without waiting on you for each credential. The new `software-steward` and `software-builder` examples (and templates) start a CEO with no team: it designs the organization it needs and deploys, tests, fixes, and redeploys an existing codebase, or builds a new one from your brief, until it meets your acceptance criteria. The CEO still never sees a secret's value and still cannot change itself, anything above it, budgets upward, or the rules.
 - **Organization designer.** An organization's Design tab is a canvas: drag agents onto units, set leads, draw peer lines, attach keepers, set budgets, and see which change rules cover a unit. Publish checks run after every edit and mark units with problems, Undo and Redo work, and nothing is live until you publish. A new organization can start blank or from one of nine example templates (gerbil, site reliability, product development, customer support, security operations, release engineering, data quality, content marketing, and finance operations), and a validate route checks a working tree without publishing.
 - **Learn page and guided tours.** The Learn page explains Garrison in seven diagrams, from the runtime to brakes, each readable as a list, with a glossary. Seven tours walk through real pages on your own tenant, remember where you stopped, and offer to apply an example when a tour needs records you do not have.
 

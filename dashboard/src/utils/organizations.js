@@ -345,7 +345,76 @@ export function spendTone(row) {
 
 /** The organization form of the list page and the Edit details dialog. */
 export function organizationToForm(org) {
-  return { id: org?.id, name: org?.name || '', description: org?.description || '', mission: org?.mission || '', budgetFreezeMarginPercent: org?.budgetFreezeMarginPercent ?? ORGANIZATION_LIMITS.budgetFreezeMargin.default };
+  const grants = credentialGrantsOf(org);
+  return {
+    id: org?.id,
+    name: org?.name || '',
+    description: org?.description || '',
+    mission: org?.mission || '',
+    budgetFreezeMarginPercent: org?.budgetFreezeMarginPercent ?? ORGANIZATION_LIMITS.budgetFreezeMargin.default,
+    credentialGrantsAll: grants.includes(ALL_SECRETS),
+    credentialGrants: grants.filter((g) => g !== ALL_SECRETS)
+  };
+}
+
+/** The entry of credentialGrants that grants every secret in the tenant. */
+export const ALL_SECRETS = '*';
+
+/** An organization's credential grants as a clean list of names (or ['*']), empty when it has none. */
+export function credentialGrantsOf(org) {
+  const list = Array.isArray(org?.credentialGrants) ? org.credentialGrants : [];
+  return [...new Set(list.map((g) => String(g || '').trim()).filter(Boolean))];
+}
+
+/** The credentialGrants a form sends: ['*'] for All secrets, else the chosen names without duplicates. */
+export function credentialGrantsFromForm(form) {
+  if (form?.credentialGrantsAll) return [ALL_SECRETS];
+  return [...new Set((Array.isArray(form?.credentialGrants) ? form.credentialGrants : []).map((g) => String(g || '').trim()).filter(Boolean))];
+}
+
+/**
+ * How an organization's credential grants read on its page: All secrets with a warning tone, the names, or None.
+ * Returns { text, tone } with tone 'warning', 'neutral', or 'muted'.
+ */
+export function credentialGrantsSummary(t, org) {
+  const grants = credentialGrantsOf(org);
+  if (grants.includes(ALL_SECRETS)) return { text: t('organizations.credentialGrants.all'), tone: 'warning' };
+  if (!grants.length) return { text: t('organizations.credentialGrants.none'), tone: 'muted' };
+  return { text: grants.join(', '), tone: 'neutral' };
+}
+
+/**
+ * The two form fields for credential grants: an All secrets checkbox and, when it is off, a choice of the tenant's
+ * secrets by name. `secretNames` lists the names; a granted name no longer in the list still shows so it can be removed.
+ */
+export function credentialGrantFields(t, secretNames = [], data = null) {
+  const chosen = Array.isArray(data?.credentialGrants) ? data.credentialGrants : [];
+  const options = [...new Set([...(secretNames || []), ...chosen])].sort((a, b) => a.localeCompare(b));
+  return [
+    { name: 'credentialGrantsSection', type: 'section', label: t('organizations.credentialGrants.title'), hint: t('organizations.credentialGrants.hint'), tip: t('tips.organizations.credentialGrants.title') },
+    { name: 'credentialGrantsAll', type: 'checkbox', span: 'full', label: t('organizations.credentialGrants.allLabel'), hint: t('organizations.credentialGrants.allHint'), tip: t('tips.organizations.credentialGrants.all') },
+    {
+      name: 'credentialGrants',
+      type: 'multiselect',
+      label: t('organizations.credentialGrants.namesLabel'),
+      hint: options.length ? t('organizations.credentialGrants.namesHint') : t('organizations.credentialGrants.noSecrets'),
+      tip: t('tips.organizations.credentialGrants.names'),
+      options,
+      showIf: (d) => !d?.credentialGrantsAll
+    }
+  ];
+}
+
+/** The credential grants message for a refused save: SecretUseDenied on credentialGrants, else null. */
+export function credentialGrantError(t, err) {
+  const code = err?.fieldCodes?.credentialGrants || (err?.body?.errorField === 'credentialGrants' ? err?.body?.errorCode || err?.code : null) || (err?.code === 'SecretUseDenied' ? 'SecretUseDenied' : null);
+  return code === 'SecretUseDenied' ? t('organizations.credentialGrants.errors.SecretUseDenied') : null;
+}
+
+/** Field errors of a refused organization save, with credential grants in organization wording, or null. */
+export function organizationSaveFieldErrors(t, err) {
+  const grants = credentialGrantError(t, err);
+  return grants ? { credentialGrants: grants } : null;
 }
 
 /** The budget freeze margin (AA11.5) of a form or record as a number, the default 10 when empty. */
@@ -354,14 +423,14 @@ export function freezeMargin(value) {
   return Number(value);
 }
 
-/** The PUT body that keeps an organization's text and changes only its status. */
+/** The PUT body that keeps an organization's text and credential grants and changes only its status. */
 export function statusBody(org, status) {
-  return { name: org.name, description: org.description || null, mission: org.mission || null, budgetFreezeMarginPercent: freezeMargin(org.budgetFreezeMarginPercent), status };
+  return { name: org.name, description: org.description || null, mission: org.mission || null, budgetFreezeMarginPercent: freezeMargin(org.budgetFreezeMarginPercent), credentialGrants: credentialGrantsOf(org), status };
 }
 
 /** The request body of an organization form. */
 export function organizationFormToBody(form) {
-  return { name: (form.name || '').trim(), description: text(form.description), mission: text(form.mission), budgetFreezeMarginPercent: freezeMargin(form.budgetFreezeMarginPercent) };
+  return { name: (form.name || '').trim(), description: text(form.description), mission: text(form.mission), budgetFreezeMarginPercent: freezeMargin(form.budgetFreezeMarginPercent), credentialGrants: credentialGrantsFromForm(form) };
 }
 
 /**

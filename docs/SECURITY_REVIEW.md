@@ -755,6 +755,7 @@ SR-29 below covered the REST side and is fixed.
 | 53 | `change_rules`, `change_rule_classes`, `change_rule_limits` | `executives-<provider>/rules` |
 | 54 | `eval_sets`, `eval_set_tags`, `eval_cases`, `eval_case_checks`, `eval_case_files`, `eval_runs`, `eval_case_results`, `eval_case_check_results`, `shadow_trials`, `canary_releases`, `canary_release_steps` | `evaluation-<provider>/sets`, `evaluation-<provider>/runs`, `evaluation-<provider>/shadow`, `evaluation-<provider>/canary`, `eval-<provider>/routes`, `shadow-<provider>/routes`, `canary-<provider>/routes` |
 | 55 to 59 | No new tables. New columns on `tenant_environments`, `eval_sets`, `change_rules`, `studio_drafts`, `mandate_revisions`, `conversations`, `organizations`, `triggers`, `eval_runs`, and `trigger_fires` | The cases of the tables that own the columns |
+| 67 | `org_credential_grants` | `organizations-<provider>/credential-grants`, `examples-<provider>/credential-grants` |
 
 ### SR-28 Low: mandate child tables had no data-layer isolation test
 

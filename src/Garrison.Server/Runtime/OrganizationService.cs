@@ -49,6 +49,12 @@ namespace Garrison.Server.Runtime
         public Func<string, string, CancellationToken, Task<bool>>? CancelTickRunAsync { get; set; } = null;
 
         /// <summary>
+        /// Builds the secret use checker for a caller in a tenant, used to check credential grants on create and update
+        /// (Execute on each granted secret, or on Secret across the tenant for "*"). Null refuses every grant.
+        /// </summary>
+        public Func<RequestContext, string, SecretUseChecker>? SecretUseFactory { get; set; } = null;
+
+        /// <summary>
         /// Tree validator with the configured limits.
         /// </summary>
         public OrgTreeValidator Validator
@@ -168,9 +174,11 @@ namespace Garrison.Server.Runtime
             organization.TenantId = tenantId;
             ApplyFields(organization, body);
             await EnsureNameFreeAsync(tenantId, organization.Name, null, token).ConfigureAwait(false);
+            organization.CredentialGrants = Organization.NormalizeGrants(body.CredentialGrants);
+            await RequireGrantsAsync(ctx, tenantId, organization, token).ConfigureAwait(false);
             organization.CreatedBy = ctx.PrincipalName;
             await _Database.Organizations.CreateAsync(organization, token).ConfigureAwait(false);
-            await AuditAsync(ctx, organization, "Created organization " + organization.Name + ".", token).ConfigureAwait(false);
+            await AuditAsync(ctx, organization, "Created organization " + organization.Name + "." + GrantNote(organization.CredentialGrants), token).ConfigureAwait(false);
             await NotifyAsync(organization, "Created", token).ConfigureAwait(false);
             return organization;
         }
@@ -192,8 +200,18 @@ namespace Garrison.Server.Runtime
             if (ctx == null) throw new ArgumentNullException(nameof(ctx));
             if (existing == null) throw new ArgumentNullException(nameof(existing));
             if (body == null) throw new ValidationException("An organization is required.");
+            List<string> before = Organization.NormalizeGrants(existing.CredentialGrants);
             ApplyFields(existing, body);
             await EnsureNameFreeAsync(existing.TenantId, existing.Name, existing.Id, token).ConfigureAwait(false);
+            bool grantsChanged = false;
+            if (body.CredentialGrants != null)
+            {
+                // Null leaves the grants alone; a list replaces them, and only a change needs the secret permissions.
+                List<string> after = Organization.NormalizeGrants(body.CredentialGrants);
+                grantsChanged = !before.SequenceEqual(after, StringComparer.OrdinalIgnoreCase);
+                existing.CredentialGrants = after;
+                if (grantsChanged) await RequireGrantsAsync(ctx, existing.TenantId, existing, token).ConfigureAwait(false);
+            }
             // Draft is never set by a caller, so a body without a status (the Draft default) leaves the status alone.
             if (body.Status != existing.Status && body.Status != OrganizationStatusEnum.Draft)
             {
@@ -211,7 +229,7 @@ namespace Garrison.Server.Runtime
                 }
             }
             await _Database.Organizations.UpdateAsync(existing, token).ConfigureAwait(false);
-            await AuditAsync(ctx, existing, "Updated organization " + existing.Name + " (" + existing.Status + ").", token).ConfigureAwait(false);
+            await AuditAsync(ctx, existing, "Updated organization " + existing.Name + " (" + existing.Status + ")." + (grantsChanged ? GrantNote(existing.CredentialGrants) : String.Empty), token).ConfigureAwait(false);
             await NotifyAsync(existing, "Updated", token).ConfigureAwait(false);
             return existing;
         }
@@ -1245,6 +1263,27 @@ namespace Garrison.Server.Runtime
             target.Name = name;
             target.Description = String.IsNullOrWhiteSpace(body.Description) ? null : body.Description.Trim();
             target.Mission = String.IsNullOrWhiteSpace(body.Mission) ? null : body.Mission.Trim();
+        }
+
+        private async Task RequireGrantsAsync(RequestContext ctx, string tenantId, Organization organization, CancellationToken token)
+        {
+            List<string> grants = organization.CredentialGrants ?? new List<string>();
+            if (grants.Count == 0) return;
+            if (grants.Any(g => g.Length > 256)) throw new ValidationException("The organization is invalid.", new Dictionary<string, string> { { "credentialGrants", "A secret name has at most 256 characters." } });
+            if (grants.Count > 256) throw new ValidationException("The organization is invalid.", new Dictionary<string, string> { { "credentialGrants", "At most 256 credential grants; grant \"*\" for every secret." } });
+            if (SecretUseFactory == null)
+            {
+                string message = "Credential grants cannot be checked on this server.";
+                throw new ValidationException(message, new Dictionary<string, string> { { "credentialGrants", message } }, new Dictionary<string, string> { { "credentialGrants", SecretUseChecker.DeniedCode } });
+            }
+            await SecretUseFactory(ctx, tenantId).RequireForGrantsAsync(tenantId, organization, token).ConfigureAwait(false);
+        }
+
+        private static string GrantNote(List<string>? grants)
+        {
+            // Names only, never values.
+            if (grants == null || grants.Count == 0) return " Credential grants: none.";
+            return " Credential grants: " + String.Join(", ", grants) + ".";
         }
 
         private async Task EnsureNameFreeAsync(string tenantId, string name, string? exceptId, CancellationToken token)

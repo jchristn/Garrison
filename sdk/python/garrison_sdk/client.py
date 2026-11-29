@@ -1188,7 +1188,7 @@ ORGANIZATION_VALIDATION_SEVERITIES = ("Error", "Warning")
 ORGANIZATION_VALIDATION_PROBLEM_CODES = ("UnitWithoutLead", "AgentInTwoUnits", "PeerLineToMissingUnit", "BudgetOverParent", "KeeperDeploymentMissing", "UnitDetachedFromRoot", "OneRoot", "Cycle", "UnitNameTaken", "TooManyUnits", "TooManyMembers", "TooManyPeerLines", "BudgetPeriodTaken", "BudgetInvalid", "AgentInactive", "MandateMismatch", "NoRootUnit")
 USAGE_QUOTA_SCOPES = ("Tenant", "Agent", "Deployment", "Mandate", "OrgUnit")
 # Change rules: a ChangeRule class entry's "class", a limit's "class", and ChangeRuleMatchItem["classes"].
-CHANGE_CLASSES = ("PromptRetune", "WakeTuning", "MandateTextEdit", "AddWorker", "RemoveWorker", "ModelChange", "DeploymentWeight")
+CHANGE_CLASSES = ("PromptRetune", "WakeTuning", "MandateTextEdit", "AddWorker", "RemoveWorker", "ModelChange", "DeploymentWeight", "Restructure", "CredentialBinding")
 # Evaluation: EvalSet["state"] and ["origin"], EvalCaseCheck["scorer"], EvalRun["status"], ["targetType"], and
 # ["inputMode"], ShadowTrial["status"], and CanaryRelease["status"]. Permissions name the resources with
 # EVALUATION_RESOURCE_TYPES.
@@ -1552,7 +1552,10 @@ class OrgUnit(TypedDict, total=False):
 class Organization(TypedDict, total=False):
     """An organization. status is one of ORGANIZATION_STATUSES. units is the working tree, root first, when one
     organization is read; None on lists. budgetFreezeMarginPercent (0 to 100, default 10) is how far past a unit budget
-    the subtree may spend before the budget guard freezes the unit; 0 freezes at the cap."""
+    the subtree may spend before the budget guard freezes the unit; 0 freezes at the cap. credentialGrants names the
+    secrets the organization's executives may bind to the workers below them, or ["*"] for every secret in the tenant;
+    saving a change needs Execute on each named secret, and leaving it out of an update keeps the grants. warnings is
+    set on create and update responses only (code SecretNotFound for a grant of a secret that does not exist yet)."""
     id: str
     tenantId: str
     name: str
@@ -1560,6 +1563,8 @@ class Organization(TypedDict, total=False):
     mission: Optional[str]
     status: str
     budgetFreezeMarginPercent: int
+    credentialGrants: List[str]
+    warnings: Optional[List[FieldWarning]]
     rootUnitId: Optional[str]
     currentRevisionId: Optional[str]
     currentRevisionNumber: int

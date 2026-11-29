@@ -27,12 +27,18 @@ namespace Garrison.Core.Services
         /// </summary>
         public static readonly string DeniedCode = "SecretUseDenied";
 
+        /// <summary>
+        /// Warning code for a credential grant that names a secret that does not exist yet.
+        /// </summary>
+        public static readonly string GrantNotFoundCode = "SecretNotFound";
+
         #endregion
 
         #region Private-Members
 
         private readonly DatabaseDriverBase _Database;
         private readonly Func<string, CancellationToken, Task<bool>> _CanUse;
+        private readonly Func<CancellationToken, Task<bool>>? _CanUseAll;
 
         #endregion
 
@@ -48,6 +54,19 @@ namespace Garrison.Core.Services
         {
             _Database = database ?? throw new ArgumentNullException(nameof(database));
             _CanUse = canUse ?? throw new ArgumentNullException(nameof(canUse));
+        }
+
+        /// <summary>
+        /// Instantiate with a check for every secret in the tenant, used for the credential grant "*".
+        /// </summary>
+        /// <param name="database">Database, used to name secrets and find the deployments that use an MCP server or profile.</param>
+        /// <param name="canUse">Returns whether the caller may use the secret with the given identifier.</param>
+        /// <param name="canUseAll">Returns whether the caller may use every secret in the tenant (Execute on Secret across the tenant), or null to refuse "*".</param>
+        /// <exception cref="ArgumentNullException">Thrown when database or canUse is null.</exception>
+        public SecretUseChecker(DatabaseDriverBase database, Func<string, CancellationToken, Task<bool>> canUse, Func<CancellationToken, Task<bool>>? canUseAll)
+            : this(database, canUse)
+        {
+            _CanUseAll = canUseAll;
         }
 
         #endregion
@@ -77,6 +96,63 @@ namespace Garrison.Core.Services
                 string name = secret != null ? secret.Name : id;
                 string message = subject + " uses secret " + name + ", and you do not have permission to use it (Execute on Secret, for example the SecretManager or SecretUser role).";
                 throw new ValidationException(message, new Dictionary<string, string> { { field, message } }, new Dictionary<string, string> { { field, DeniedCode } });
+            }
+        }
+
+        /// <summary>
+        /// Whether the caller may use one secret.
+        /// </summary>
+        /// <param name="secretId">Secret identifier.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>True when permitted.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when secretId is null or empty.</exception>
+        public Task<bool> CanUseAsync(string secretId, CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(secretId)) throw new ArgumentNullException(nameof(secretId));
+            return _CanUse(secretId, token);
+        }
+
+        /// <summary>
+        /// Whether the caller may use every secret in the tenant, as the credential grant "*" requires.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>True when permitted; false when this checker has no tenant-wide check.</returns>
+        public Task<bool> CanUseAllAsync(CancellationToken token = default)
+        {
+            return _CanUseAll == null ? Task.FromResult(false) : _CanUseAll(token);
+        }
+
+        /// <summary>
+        /// Require permission to grant an organization's credential grants: Execute on each named secret, or on Secret
+        /// across the tenant for "*". A name with no secret yet is allowed (the board may grant a secret it creates later)
+        /// and adds a SecretNotFound warning to the organization.
+        /// </summary>
+        /// <param name="tenantId">Tenant identifier.</param>
+        /// <param name="organization">Organization as it will be saved, with normalized grants.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when tenantId or organization is null.</exception>
+        /// <exception cref="ValidationException">Thrown with field code SecretUseDenied on credentialGrants when a grant may not be given.</exception>
+        public async Task RequireForGrantsAsync(string tenantId, Organization organization, CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
+            if (organization == null) throw new ArgumentNullException(nameof(organization));
+            foreach (string grant in organization.CredentialGrants ?? new List<string>())
+            {
+                token.ThrowIfCancellationRequested();
+                if (grant == Organization.AllSecretsGrant)
+                {
+                    if (await CanUseAllAsync(token).ConfigureAwait(false)) continue;
+                    throw GrantDenied("Granting every secret (\"*\") on organization " + organization.Name + " needs permission to use every secret in the tenant (Execute on Secret across the tenant, for example the SecretManager role).");
+                }
+                Secret? secret = await _Database.Secrets.ReadByNameAsync(tenantId, grant, token).ConfigureAwait(false);
+                if (secret == null)
+                {
+                    organization.AddWarning(new FieldWarning("credentialGrants", GrantNotFoundCode, grant, grant, "Secret " + grant + " does not exist yet. The grant is kept, and an executive can bind it once the secret is created."));
+                    continue;
+                }
+                if (await _CanUse(secret.Id, token).ConfigureAwait(false)) continue;
+                throw GrantDenied("Organization " + organization.Name + " grants secret " + secret.Name + ", and you do not have permission to use it (Execute on Secret, for example the SecretManager or SecretUser role).");
             }
         }
 
@@ -176,6 +252,8 @@ namespace Garrison.Core.Services
                     return RequireAsync(tenantId, new List<string?> { workspace.GitCredentialSecretId }, "gitCredentialSecretId", "Workspace template " + workspace.Name, token);
                 case Agent agent:
                     return RequireAsync(tenantId, new List<string?> { agent.RemoteCredentialSecretId }, "remoteCredentialSecretId", "Agent " + agent.Name, token);
+                case Organization organization:
+                    return RequireForGrantsAsync(tenantId, organization, token);
                 default:
                     return Task.CompletedTask;
             }
@@ -242,6 +320,11 @@ namespace Garrison.Core.Services
         #endregion
 
         #region Private-Methods
+
+        private static ValidationException GrantDenied(string message)
+        {
+            return new ValidationException(message, new Dictionary<string, string> { { "credentialGrants", message } }, new Dictionary<string, string> { { "credentialGrants", DeniedCode } });
+        }
 
         private static IEnumerable<string?> SecretBindings(Deployment deployment)
         {

@@ -1907,6 +1907,16 @@ namespace Garrison.Core.Compilation
                 rule["gate"] = r.Gate;
                 return (object?)rule;
             }).ToList();
+            bool all = executive.CredentialGrants.Contains(Organization.AllSecretsGrant);
+            map["grantsAll"] = all;
+            map["grantsSome"] = !all && executive.CredentialGrants.Count > 0;
+            map["grantsNone"] = executive.CredentialGrants.Count == 0;
+            map["grants"] = executive.CredentialGrants.Where(g => g != Organization.AllSecretsGrant).Select(g =>
+            {
+                Dictionary<string, object?> grant = TemplateContext.NewMap();
+                grant["name"] = g;
+                return (object?)grant;
+            }).ToList();
             return map;
         }
 

@@ -12,7 +12,7 @@ import { pathFor } from '../config/navConfig';
 import { formatDateTime, formatNumber, formatRelativeTime, truncate } from '../i18n/formatters';
 import { copyToClipboard } from '../utils/clipboard';
 import { resourceTip, optionalText } from '../utils/tips';
-import { organizationFormErrors, organizationFormToBody, organizationToForm } from '../utils/organizations';
+import { credentialGrantFields, organizationFormErrors, organizationFormToBody, organizationSaveFieldErrors, organizationToForm } from '../utils/organizations';
 import { deniedReasonFor, permissionsLookup } from '../utils/permissions';
 
 const ID = 'organizations';
@@ -67,7 +67,13 @@ export const organizationsConfig = {
   toBody: (d) => organizationFormToBody(d),
   validate: (d, t) => organizationFormErrors(d, t),
   // 409 NameConflict belongs on the name field with organization wording.
-  errorFields: (e, t) => (e?.code === 'NameConflict' ? { name: t('organizations.errors.NameConflict') } : null),
+  // SecretUseDenied on credentialGrants: the caller may not grant a secret it cannot use itself.
+  errorFields: (e, t) => (e?.code === 'NameConflict' ? { name: t('organizations.errors.NameConflict') } : organizationSaveFieldErrors(t, e)),
+  fieldErrorSpecial: (t) => (key, code) => (key === 'credentialGrants' && code === 'SecretUseDenied' ? t('organizations.credentialGrants.errors.SecretUseDenied') : null),
+  // Secret names for the credential grants choice; names only, never values.
+  loadOptions: async ({ apiClient, tenantId }) => ({
+    secretNames: apiClient.listSecrets ? (await apiClient.listSecrets(tenantId, { pageNumber: 1, pageSize: 1000 }).then((r) => r.items || []).catch(() => [])).map((x) => x.name).filter(Boolean) : []
+  }),
   afterCreate: (created, ctx) => {
     if (created?.id) ctx.navigate(pathFor('organizations', created.id));
   },
@@ -113,7 +119,8 @@ export const organizationsConfig = {
       field(t, 'name', 'text', { required: true, placeholder: 'refund-operations', hintValues: { max: L.nameMax } }),
       field(t, 'description', 'textarea', { rows: 2, hintValues: { max: L.descriptionMax } }),
       field(t, 'mission', 'textarea', { rows: 4, hintValues: { max: L.missionMax } }),
-      field(t, 'budgetFreezeMarginPercent', 'number', { min: L.budgetFreezeMargin.min, max: L.budgetFreezeMargin.max, hintValues: L.budgetFreezeMargin })
+      field(t, 'budgetFreezeMarginPercent', 'number', { min: L.budgetFreezeMargin.min, max: L.budgetFreezeMargin.max, hintValues: L.budgetFreezeMargin }),
+      ...credentialGrantFields(t, ctx?.options?.secretNames || [], d)
     ];
   },
   rowActions: (r, ctx) => [

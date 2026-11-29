@@ -11251,3 +11251,69 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "憑證授予",
+   "hint": "呢個組織嘅 CEO 可以交俾佢請返嚟嘅工作者嘅密鑰，例如模型登入或者程式碼庫權杖。由 CEO 決定邊個工作者攞邊項憑證，但佢永遠睇唔到啲值。只係授予工作需要嘅嘢：CEO 讀到嘅文字（例如問題單或者網頁）可能會引誘佢將憑證交俾錯嘅工作者。",
+   "allLabel": "呢個租戶入面所有密鑰",
+   "allHint": "CEO 可以交出任何密鑰，包括之後先加嘅。只係用喺你肯託付成個租戶嘅組織。",
+   "namesLabel": "CEO 可以交出嘅密鑰",
+   "namesHint": "只限呢啲密鑰。要授予一個密鑰，你自己要有權用佢。",
+   "noSecrets": "呢個租戶仲未有密鑰。請先喺「密鑰」頁面加，然後喺度授予。",
+   "summaryLabel": "CEO 可以交出",
+   "all": "所有密鑰",
+   "none": "冇",
+   "notFound": "已儲存。以下授予咗嘅密鑰仲未存在：{{names}}。有人建立之後，CEO 就可以交出佢哋。",
+   "errors": {
+    "SecretUseDenied": "你只可以授予自己有權用嘅密鑰（密鑰嘅執行權限）。請搵有密鑰管理員角色嘅人幫你授予。"
+   }
+  }
+ },
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "softwareSteward": {
+     "name": "軟件維護",
+     "body": "接手現有程式碼庫、自己組隊，持續部署、測試同修正，直到符合你嘅驗收標準嘅 CEO。"
+    },
+    "softwareBuilder": {
+     "name": "軟件新建",
+     "body": "根據你嘅要求喺空嘅程式碼庫度起新產品、請返需要嘅團隊，然後行同一個測試同修正循環嘅 CEO。"
+    }
+   }
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "重組",
+   "CredentialBinding": "憑證綁定"
+  }
+ }
+});

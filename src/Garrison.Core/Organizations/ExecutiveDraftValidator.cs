@@ -12,8 +12,9 @@ namespace Garrison.Core.Organizations
     /// Hard limits on an executive's draft (AA8.3, AA-022). Every changed item must lie strictly below the executive's
     /// unit; the draft may not touch the executive's own agent, deployments, mandates, or unit, anything above it, any
     /// kind other than Agent, Deployment, Mandate, PromptTemplate, AgentAsset, and its own Organization, any secret or
-    /// credential reference, any live record by deletion, any budget upwards, or any deployment's management access. No
-    /// change rule lifts these. Stateless and thread-safe.
+    /// credential reference to a secret the board has not granted the organization (credentialGrants), the grants
+    /// themselves, any live record by deletion, any budget upwards, or any deployment's management access. No change rule
+    /// lifts these. Stateless and thread-safe.
     /// </summary>
     public static class ExecutiveDraftValidator
     {
@@ -30,7 +31,7 @@ namespace Garrison.Core.Organizations
         public const string SelfModification = "SelfModification";
 
         /// <summary>
-        /// The kind, operation, or field is never open to executives (secrets and credentials, deletes, infrastructure).
+        /// The kind, operation, or field is never open to executives (secrets the board has not granted, deletes, infrastructure).
         /// </summary>
         public const string ForbiddenKind = "ForbiddenKind";
 
@@ -86,6 +87,30 @@ namespace Garrison.Core.Organizations
             return refusals;
         }
 
+        /// <summary>
+        /// The granted secrets a draft binds to workers below the executive: for each upserted Agent, Deployment, or
+        /// AgentAsset, every secret its changed secret or credential references name that the organization's credential
+        /// grants cover. Used to audit the bindings when the draft applies; the names only, never values.
+        /// </summary>
+        /// <param name="context">The draft read against the executive's scope.</param>
+        /// <returns>The bindings, in item order.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when context is null.</exception>
+        public static List<ExecutiveCredentialUse> GrantedCredentialUses(ExecutiveDraftContext context)
+        {
+            if (context == null) throw new ArgumentNullException(nameof(context));
+            List<ExecutiveCredentialUse> uses = new List<ExecutiveCredentialUse>();
+            foreach (ExecutiveDraftItem item in context.Items)
+            {
+                if (item.Operation != StudioDraftOperationEnum.Upsert || (item.Kind != "Agent" && item.Kind != "Deployment" && item.Kind != "AgentAsset")) continue;
+                List<ManifestFieldChange> changes = SpecDiff.Compare(item.Live?.Spec, item.Document?.Spec);
+                foreach (string name in ReferencedSecrets(item, changes).Where(n => context.Scope.IsGranted(n)))
+                {
+                    uses.Add(new ExecutiveCredentialUse { Kind = item.Kind, Name = item.Name, SecretName = name });
+                }
+            }
+            return uses;
+        }
+
         #endregion
 
         #region Private-Methods
@@ -104,13 +129,13 @@ namespace Garrison.Core.Organizations
 
             List<ManifestFieldChange> changes = SpecDiff.Compare(item.Live?.Spec, item.Document?.Spec);
             if (item.Live != null && changes.Count == 0) return null;
-            ManifestFieldChange? secret = changes.FirstOrDefault(c => c.Field.IndexOf("secret", StringComparison.OrdinalIgnoreCase) >= 0 || c.Field.IndexOf("credential", StringComparison.OrdinalIgnoreCase) >= 0);
+            ExecutiveRefusal? credential = Credentials(context, item, changes);
 
             switch (item.Kind)
             {
                 case "Agent":
                     if (context.IsExecutive(item.Name)) return Refuse(item, SelfModification, "This is your own agent; a person changes it.");
-                    if (secret != null) return Refuse(item, ForbiddenKind, "Executives cannot change secret or credential references (" + secret.Field + ").");
+                    if (credential != null) return credential;
                     if (!context.AgentInside(item.Name))
                     {
                         return Refuse(item, OutsideSubtree, item.Live == null
@@ -123,7 +148,7 @@ namespace Garrison.Core.Organizations
                         DeploymentSpec? draft = ExecutiveDraftContext.Spec<DeploymentSpec>(item.Document);
                         DeploymentSpec? live = ExecutiveDraftContext.Spec<DeploymentSpec>(item.Live);
                         if (scope.OwnDeploymentNames.Contains(item.Name) || context.IsExecutive(draft?.Agent)) return Refuse(item, SelfModification, "This is a deployment of your own agent; a person changes it.");
-                        if (secret != null) return Refuse(item, ForbiddenKind, "Executives cannot change secret or credential references (" + secret.Field + ").");
+                        if (credential != null) return credential;
                         if (item.Live != null && !scope.DeploymentNames.Contains(item.Name)) return Refuse(item, OutsideSubtree, "Deployment " + item.Name + " belongs to an agent outside your subtree.");
                         if (!context.AgentInside(draft?.Agent)) return Refuse(item, OutsideSubtree, "Deployment " + item.Name + " must deploy an agent below " + scope.UnitName + "; " + (draft?.Agent ?? "no agent") + " is not.");
                         ManagementAccessEnum before = live?.ManagementAccess ?? ManagementAccessEnum.None;
@@ -157,13 +182,54 @@ namespace Garrison.Core.Organizations
                     return null;
                 case "AgentAsset":
                     if (item.Live == null) return null;
-                    if (secret != null) return Refuse(item, ForbiddenKind, "Executives cannot change secret or credential references (" + secret.Field + ").");
+                    if (credential != null) return credential;
                     if (scope.SharedAssetNames.Contains(item.Name)) return Refuse(item, OutsideSubtree, "Agent asset " + item.Name + " is shared with units outside your subtree, so it is read-only to you. Copy it under a new name for your workers.");
                     if (!scope.ExclusiveAssetNames.Contains(item.Name)) return Refuse(item, OutsideSubtree, "Agent asset " + item.Name + " is not used below " + scope.UnitName + ".");
                     return null;
                 default:
                     return Refuse(item, ForbiddenKind, item.Kind + " is not open to executives.");
             }
+        }
+
+        private static ExecutiveRefusal? Credentials(ExecutiveDraftContext context, ExecutiveDraftItem item, List<ManifestFieldChange> changes)
+        {
+            // A secret or credential reference the draft adds or changes must name a secret the board granted the
+            // organization (credentialGrants, by name or "*"). Removing a reference needs no grant.
+            List<string> names = ReferencedSecrets(item, changes);
+            List<string> ungranted = names.Where(n => !context.Scope.IsGranted(n)).ToList();
+            if (ungranted.Count == 0) return null;
+            string which = ungranted.Count == 1 ? "Secret " + ungranted[0] + " is" : "Secrets " + String.Join(", ", ungranted) + " are";
+            return Refuse(item, ForbiddenKind, which + " not granted to organization " + context.Scope.OrganizationName + ", so you cannot bind " + (ungranted.Count == 1 ? "it" : "them")
+                + ". The board can add " + (ungranted.Count == 1 ? "it" : "them") + " to the organization's credentialGrants; you may bind only granted secrets"
+                + (context.Scope.CredentialGrants.Count == 0 ? " (none are granted)." : " (" + String.Join(", ", context.Scope.CredentialGrants) + ")."));
+        }
+
+        private static List<string> ReferencedSecrets(ExecutiveDraftItem item, List<ManifestFieldChange> changes)
+        {
+            List<ManifestFieldChange> touched = changes.Where(c => IsCredentialField(c.Field)).ToList();
+            List<string> names = new List<string>();
+            if (touched.Count == 0) return names;
+            Dictionary<string, string?> draftFields = new Dictionary<string, string?>(StringComparer.Ordinal);
+            foreach (ManifestFieldChange field in SpecDiff.Compare(null, item.Document?.Spec)) draftFields[field.Field] = field.After;
+            foreach (ManifestFieldChange change in touched)
+            {
+                int dot = change.Field.LastIndexOf('.');
+                string leaf = dot < 0 ? change.Field : change.Field.Substring(dot + 1);
+                string? name = change.After;
+                if (String.Equals(leaf, "alias", StringComparison.OrdinalIgnoreCase))
+                {
+                    // An alias change redirects the secret its binding names, so the bound secret must be granted.
+                    name = dot < 0 ? null : draftFields.TryGetValue(change.Field.Substring(0, dot) + ".secret", out string? bound) ? bound : null;
+                }
+                if (String.IsNullOrWhiteSpace(name) || name == "[]") continue;
+                if (!names.Contains(name.Trim(), StringComparer.OrdinalIgnoreCase)) names.Add(name.Trim());
+            }
+            return names;
+        }
+
+        private static bool IsCredentialField(string field)
+        {
+            return field.IndexOf("secret", StringComparison.OrdinalIgnoreCase) >= 0 || field.IndexOf("credential", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private static List<ExecutiveRefusal> Organization(ExecutiveDraftContext context, ExecutiveDraftItem item)
@@ -181,6 +247,10 @@ namespace Garrison.Core.Organizations
                 || (draft.BudgetFreezeMarginPercent ?? 10) != (live.BudgetFreezeMarginPercent ?? 10))
             {
                 refusals.Add(Refuse(item, OutsideSubtree, "The organization's description, mission, and budget freeze margin belong to the board."));
+            }
+            if (draft.CredentialGrants != null && !Garrison.Core.Models.Organization.NormalizeGrants(draft.CredentialGrants).SequenceEqual(Garrison.Core.Models.Organization.NormalizeGrants(live.CredentialGrants), StringComparer.OrdinalIgnoreCase))
+            {
+                refusals.Add(Refuse(item, AuthorityChange, "The organization's credentialGrants belong to the board; an executive can never change which secrets it may bind."));
             }
             foreach (string name in context.LiveUnits.Keys.Union(context.DraftUnits.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
             {

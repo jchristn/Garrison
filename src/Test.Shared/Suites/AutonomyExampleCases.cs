@@ -200,7 +200,7 @@ namespace Test.Shared.Suites
 
         /// <summary>
         /// The organization templates (product development, customer support, security operations, release engineering,
-        /// data quality, content marketing, finance operations) apply side by side in one tenant with the site-reliability
+        /// data quality, content marketing, finance operations, software steward, software builder) apply side by side in one tenant with the site-reliability
         /// organization, re-apply unchanged, publish their charts, and each scripted tick completes with its outcome and
         /// sends its messages along a peer line.
         /// </summary>
@@ -269,6 +269,122 @@ namespace Test.Shared.Suites
             }
         }
 
+        /// <summary>
+        /// The software-steward organization's CEO hires workers that carry granted secrets: a hire into a new unit, a
+        /// second hire, and a rebinding on an existing worker all apply under the staffing rule with no person, each
+        /// deployment bound to a secret the organization grants and each binding audited by name; with the grants narrowed, binding another secret is ForbiddenKind, and
+        /// changing the grants is AuthorityChange.
+        /// </summary>
+        /// <param name="provider">Database provider.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        internal static async Task CredentialGrantsAsync(DatabaseTypeEnum provider, CancellationToken token)
+        {
+            string root = MemoryRoot();
+            try
+            {
+                await using (TestCluster cluster = await TestCluster.StartAsync(provider, 1, s => EnableMemory(s, root), token).ConfigureAwait(false))
+                {
+                    TestServerHost host = cluster.Server;
+                    host.Server.Context.Get<MaintenanceService>().Keepers = null;
+                    KeeperScheduler scheduler = host.Server.Context.Get<KeeperScheduler>();
+                    OrganizationService organizations = host.Server.Context.Get<OrganizationService>();
+                    Secret claude = await HttpTestHelpers.SendAsync<Secret>(host.AdminClient, HttpMethod.Post, T(host) + "/secrets", new SecretRequest { Name = "claude-credential", Kind = SecretKindEnum.AnthropicApiKey, Value = "sk-ant-steward" }, 201, token).ConfigureAwait(false);
+                    Secret database = await HttpTestHelpers.SendAsync<Secret>(host.AdminClient, HttpMethod.Post, T(host) + "/secrets", new SecretRequest { Name = "prod-database", Kind = SecretKindEnum.AnthropicApiKey, Value = "postgres://steward" }, 201, token).ConfigureAwait(false);
+
+                    // The Claude Code variants validate once their secrets exist (a dry run; nothing is written).
+                    foreach (string example in new[] { "software-steward", "software-builder" })
+                    {
+                        string git = example == "software-steward" ? "stw-git-token" : "bld-git-token";
+                        await HttpTestHelpers.SendAsync<Secret>(host.AdminClient, HttpMethod.Post, T(host) + "/secrets", new SecretRequest { Name = git, Kind = SecretKindEnum.GitCredential, Value = "{\"username\":\"x-access-token\",\"password\":\"ghp_example\"}" }, 201, token).ConfigureAwait(false);
+                        ManifestApply planned = await host.Server.Context.Get<ManifestService>().ApplyAsync(host.TenantId, Bundle(example + "/org.yaml", example + "/claude-code.yaml"), new ManifestApplyOptions { DryRun = true, PrincipalName = "admin", PrincipalType = PrincipalTypeEnum.Administrator }, token).ConfigureAwait(false);
+                        Assert.True(planned.FailedCount == 0, example + "/claude-code.yaml validates: " + String.Join("; ", planned.Items.Where(i => i.Result == ManifestApplyResultEnum.Failed).Select(i => i.Kind + "/" + i.Name + ": " + i.Message)));
+                    }
+
+                    await ExamplesSuite.ApplyAsync(host, Bundle("software-steward/org.yaml", "software-steward/fake-harness.yaml"), token).ConfigureAwait(false);
+                    await HttpTestHelpers.SendAsync<Mandate>(host.AdminClient, HttpMethod.Post, T(host) + "/mandates/stw-ceo-mandate/pause", null, 200, token).ConfigureAwait(false);
+                    List<ChangeRule> ruleBodies = Assert.NotNull(Serializer.Deserialize<List<ChangeRule>>(Read("software-steward/change-rules.json")), "change-rules.json");
+                    List<ChangeRule> rules = new List<ChangeRule>();
+                    foreach (ChangeRule body in ruleBodies)
+                    {
+                        rules.Add(await HttpTestHelpers.SendAsync<ChangeRule>(host.AdminClient, HttpMethod.Post, T(host) + "/change-rules", body, 201, token).ConfigureAwait(false));
+                    }
+                    ChangeRule hires = rules.Single(r => r.Name == "CEO staffing");
+                    Organization org = Assert.NotNull(await organizations.FindAsync(host.TenantId, "software-steward-org", token).ConfigureAwait(false), "The organization");
+                    Assert.True(org.CredentialGrants != null && org.CredentialGrants.SequenceEqual(new[] { "*" }), "The template grants every secret: " + Serializer.Serialize(org.CredentialGrants));
+
+                    // The CEO's scripted tick lists its rules and briefs the board on its plan.
+                    MandateTick tick = await ResumeAndTickAsync(host, scheduler, "stw-ceo-mandate", token).ConfigureAwait(false);
+                    Assert.True(tick.Outcome == TickOutcomeEnum.Acted, "The CEO's tick: " + Serializer.Serialize(tick));
+                    Report brief = (await HttpTestHelpers.SendAsync<EnumerationResult<Report>>(host.AdminClient, HttpMethod.Get, T(host) + "/reports?author=stw-ceo&kind=Brief", null, 200, token).ConfigureAwait(false)).Objects.Single();
+                    Assert.True(brief.Audience == ReportAudienceEnum.Board, "The plan is a board brief: " + Serializer.Serialize(brief));
+                    await HttpTestHelpers.SendAsync<Mandate>(host.AdminClient, HttpMethod.Post, T(host) + "/mandates/stw-ceo-mandate/pause", null, 200, token).ConfigureAwait(false);
+
+                    Agent ceo = Assert.NotNull(await host.Server.Context.Database.Agents.ReadByNameAsync(host.TenantId, "stw-ceo", token).ConfigureAwait(false), "The CEO");
+                    Deployment executive = (await host.Server.Context.Database.Deployments.ListByAgentAsync(host.TenantId, ceo.Id, token).ConfigureAwait(false)).Single(d => d.Name == "stw-ceo");
+                    Run run = OrganizationSuite.RunOf(host, ceo);
+                    run.DeploymentId = executive.Id;
+                    run.LeaseExpiresUtc = DateTime.UtcNow.AddMinutes(10);
+                    run = await host.Server.Context.Database.Runs.CreateAsync(run, token).ConfigureAwait(false);
+                    using (TestMcpClient client = await OrganizationSuite.RunClientAsync(host, run, token).ConfigureAwait(false))
+                    {
+                        // A new unit is Restructure and its first worker AddWorker; the CEO's staffing rule covers both, so the
+                        // draft applies with no person, binding the granted model credential.
+                        StudioDraft first = await HireDraftAsync(host, client, org, "stw-tester", "test", true, "claude-credential", token).ConfigureAwait(false);
+                        StudioDraftDiff firstDiff = await client.CallAsync<StudioDraftDiff>("garrison_studio_validate", new { draftId = first.Id }, token).ConfigureAwait(false);
+                        Assert.True(firstDiff.Valid && firstDiff.Refusals.Count == 0 && firstDiff.AppliesByRule, "A new unit with a hire applies under the staffing rule: " + Serializer.Serialize(firstDiff));
+                        Approval restructured = await client.CallAsync<Approval>("garrison_studio_request_apply", new { draftId = first.Id, version = first.Version }, token).ConfigureAwait(false);
+                        Assert.True(restructured.Status == ApprovalStatusEnum.Approved && restructured.DecisionSource == ApprovalSourceEnum.Rule, "The rule applies the new unit and its worker: " + Serializer.Serialize(restructured));
+                        await ExpectBindingAsync(host, "stw-tester", claude.Id, token).ConfigureAwait(false);
+
+                        // A second worker in the new unit is AddWorker, which the CEO's rule covers: it applies at once.
+                        StudioDraft second = await HireDraftAsync(host, client, org, "stw-fixer", "test", false, "claude-credential", token).ConfigureAwait(false);
+                        StudioDraftDiff secondDiff = await client.CallAsync<StudioDraftDiff>("garrison_studio_validate", new { draftId = second.Id }, token).ConfigureAwait(false);
+                        Assert.True(secondDiff.Valid && secondDiff.AppliesByRule && secondDiff.RuleMatches.All(m => m.RuleId == hires.Id), "The rule covers the hire: " + Serializer.Serialize(secondDiff));
+                        Approval applied = await client.CallAsync<Approval>("garrison_studio_request_apply", new { draftId = second.Id, version = second.Version }, token).ConfigureAwait(false);
+                        Assert.True(applied.Status == ApprovalStatusEnum.Approved && applied.DecisionSource == ApprovalSourceEnum.Rule, "The rule applies the hire with its granted secret: " + Serializer.Serialize(applied));
+                        await ExpectBindingAsync(host, "stw-fixer", claude.Id, token).ConfigureAwait(false);
+
+                        // Rebinding a granted secret on a worker that already exists is CredentialBinding, also under the rule.
+                        StudioDraft rebind = await client.CallAsync<StudioDraft>("garrison_studio_create_draft", new { title = "Give the tester the database" }, token).ConfigureAwait(false);
+                        ManifestDocument tester = await ExecutiveAuthoritySuite.LiveAsync(host, "Deployment", "stw-tester", token).ConfigureAwait(false);
+                        Dictionary<string, object?> resources = tester.Spec["resources"] as Dictionary<string, object?> ?? throw new TestAssertionException("The tester's deployment has resources");
+                        resources["secrets"] = new List<object?> { new Dictionary<string, object?> { ["alias"] = "anthropic", ["secret"] = "prod-database" } };
+                        rebind = await client.CallAsync<StudioDraft>("garrison_studio_put_item", new { draftId = rebind.Id, version = rebind.Version, kind = "Deployment", name = "stw-tester", document = ExecutiveAuthoritySuite.Yaml(tester) }, token).ConfigureAwait(false);
+                        StudioDraftDiff rebindDiff = await client.CallAsync<StudioDraftDiff>("garrison_studio_validate", new { draftId = rebind.Id }, token).ConfigureAwait(false);
+                        Assert.True(rebindDiff.Valid && rebindDiff.AppliesByRule, "A granted rebinding applies under the rule: " + Serializer.Serialize(rebindDiff));
+                        Approval rebound = await client.CallAsync<Approval>("garrison_studio_request_apply", new { draftId = rebind.Id, version = rebind.Version }, token).ConfigureAwait(false);
+                        Assert.True(rebound.Status == ApprovalStatusEnum.Approved && rebound.DecisionSource == ApprovalSourceEnum.Rule, "The rule rebinds the secret: " + Serializer.Serialize(rebound));
+                        await ExpectBindingAsync(host, "stw-tester", database.Id, token).ConfigureAwait(false);
+
+                        AuditPage audit = await HttpTestHelpers.SendAsync<AuditPage>(host.AdminClient, HttpMethod.Get, T(host) + "/audit?maxResults=500", null, 200, token).ConfigureAwait(false);
+                        List<string> bindings = audit.Objects.Select(a => a.Description ?? String.Empty).Where(d => d.Contains("bound granted secret", StringComparison.Ordinal)).ToList();
+                        Assert.True(bindings.Any(d => d.Contains("stw-ceo", StringComparison.Ordinal) && d.Contains("software-steward-org", StringComparison.Ordinal) && d.Contains("claude-credential", StringComparison.Ordinal) && d.Contains("Deployment stw-tester", StringComparison.Ordinal))
+                            && bindings.Any(d => d.Contains("Deployment stw-fixer", StringComparison.Ordinal)) && !audit.Objects.Any(a => (a.Description ?? String.Empty).Contains("sk-ant-steward", StringComparison.Ordinal)),
+                            "Each binding is audited by name, never by value: " + String.Join(" | ", bindings));
+
+                        // Narrowed to the model credential, the CEO cannot hand out the database secret, or widen its grants.
+                        await HttpTestHelpers.SendAsync<Organization>(host.AdminClient, HttpMethod.Put, T(host) + "/organizations/" + org.Id, new Organization { Name = org.Name, Description = org.Description, Mission = org.Mission, CredentialGrants = new List<string> { "claude-credential" } }, 200, token).ConfigureAwait(false);
+                        StudioDraft third = await HireDraftAsync(host, client, org, "stw-deployer", "test", false, "prod-database", token).ConfigureAwait(false);
+                        StudioDraftDiff thirdDiff = await client.CallAsync<StudioDraftDiff>("garrison_studio_validate", new { draftId = third.Id }, token).ConfigureAwait(false);
+                        ExecutiveRefusal refused = thirdDiff.Refusals.Single();
+                        Assert.True(!thirdDiff.Valid && refused.Code == ExecutiveDraftValidator.ForbiddenKind && refused.Name == "stw-deployer" && refused.Message.Contains("prod-database", StringComparison.Ordinal), "An ungranted secret is refused: " + Serializer.Serialize(thirdDiff.Refusals));
+
+                        StudioDraft widen = await client.CallAsync<StudioDraft>("garrison_studio_create_draft", new { title = "Grant myself every secret" }, token).ConfigureAwait(false);
+                        ManifestDocument live = await ExecutiveAuthoritySuite.LiveAsync(host, "Organization", org.Name, token).ConfigureAwait(false);
+                        live.Spec["credentialGrants"] = new List<object?> { "*" };
+                        widen = await client.CallAsync<StudioDraft>("garrison_studio_put_item", new { draftId = widen.Id, version = widen.Version, kind = "Organization", name = org.Name, document = ExecutiveAuthoritySuite.Yaml(live) }, token).ConfigureAwait(false);
+                        StudioDraftDiff widenDiff = await client.CallAsync<StudioDraftDiff>("garrison_studio_validate", new { draftId = widen.Id }, token).ConfigureAwait(false);
+                        Assert.True(!widenDiff.Valid && widenDiff.Refusals.Any(r => r.Code == ExecutiveDraftValidator.AuthorityChange), "The grants belong to the board: " + Serializer.Serialize(widenDiff.Refusals));
+                    }
+                }
+            }
+            finally
+            {
+                DeleteRoot(root);
+            }
+        }
+
         #endregion
 
         #region Private-Members
@@ -295,7 +411,13 @@ namespace Test.Shared.Suites
                     new Dictionary<string, string> { { "mkt-editorial-keeper", "mkt-seo-keeper" } }),
                 new OrgTemplateExample("finance-operations", "finance-operations-org", 4,
                     new Dictionary<string, TickOutcomeEnum> { { "fin-ops-lead-brief", TickOutcomeEnum.Acted }, { "fin-cloud-spend-watch", TickOutcomeEnum.Attention }, { "fin-payables-watch", TickOutcomeEnum.Escalated }, { "fin-variance-watch", TickOutcomeEnum.Acted } },
-                    new Dictionary<string, string> { { "fin-spend-keeper", "fin-variance-keeper" } })
+                    new Dictionary<string, string> { { "fin-spend-keeper", "fin-variance-keeper" } }),
+                new OrgTemplateExample("software-steward", "software-steward-org", 1,
+                    new Dictionary<string, TickOutcomeEnum> { { "stw-ceo-mandate", TickOutcomeEnum.Acted } },
+                    new Dictionary<string, string>()),
+                new OrgTemplateExample("software-builder", "software-builder-org", 1,
+                    new Dictionary<string, TickOutcomeEnum> { { "bld-ceo-mandate", TickOutcomeEnum.Acted } },
+                    new Dictionary<string, string>())
         };
 
         #endregion
@@ -351,6 +473,39 @@ namespace Test.Shared.Suites
             ManifestDocument live = await ExecutiveAuthoritySuite.LiveAsync(host, "Organization", org.Name, token).ConfigureAwait(false);
             string liveYaml = ExecutiveAuthoritySuite.Yaml(live);
             Assert.True(liveYaml.Contains("driver-upgrade", StringComparison.Ordinal), "The dependencies unit has its new worker: " + liveYaml);
+        }
+
+        private static async Task<StudioDraft> HireDraftAsync(TestServerHost host, TestMcpClient client, Organization org, string agent, string unitName, bool newUnit, string secret, CancellationToken token)
+        {
+            // An Agent, its Deployment binding one secret, and the live Organization with the agent placed under the root.
+            StudioDraft draft = await client.CallAsync<StudioDraft>("garrison_studio_create_draft", new { title = "Hire " + agent }, token).ConfigureAwait(false);
+            string agentYaml = "apiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: " + agent + "\nspec:\n  description: Works on the software.\n";
+            string deploymentYaml = "apiVersion: garrison/v1\nkind: Deployment\nmetadata:\n  name: " + agent + "\nspec:\n  agent: " + agent + "\n  harnessProfile: autonomy-script\n  timeoutSeconds: 120\n  resources:\n    secrets:\n      - { alias: anthropic, secret: " + secret + " }\n";
+            draft = await client.CallAsync<StudioDraft>("garrison_studio_put_item", new { draftId = draft.Id, version = draft.Version, kind = "Agent", name = agent, document = agentYaml }, token).ConfigureAwait(false);
+            draft = await client.CallAsync<StudioDraft>("garrison_studio_put_item", new { draftId = draft.Id, version = draft.Version, kind = "Deployment", name = agent, document = deploymentYaml }, token).ConfigureAwait(false);
+            ManifestDocument organization = await ExecutiveAuthoritySuite.LiveAsync(host, "Organization", org.Name, token).ConfigureAwait(false);
+            Dictionary<string, object?> steward = ExecutiveAuthoritySuite.FindUnit(organization.Spec["units"], "steward") ?? throw new TestAssertionException("The exported organization names steward");
+            if (newUnit)
+            {
+                List<object?> children = steward.TryGetValue("units", out object? existing) && existing is List<object?> list ? list : new List<object?>();
+                children.Add(new Dictionary<string, object?> { ["name"] = unitName, ["lead"] = agent, ["leadTitle"] = "Tester" });
+                steward["units"] = children;
+            }
+            else
+            {
+                Dictionary<string, object?> unit = ExecutiveAuthoritySuite.FindUnit(organization.Spec["units"], unitName) ?? throw new TestAssertionException("The exported organization names " + unitName);
+                List<object?> members = unit.TryGetValue("members", out object? existing) && existing is List<object?> list ? list : new List<object?>();
+                members.Add(new Dictionary<string, object?> { ["agent"] = agent, ["title"] = "Worker" });
+                unit["members"] = members;
+            }
+            return await client.CallAsync<StudioDraft>("garrison_studio_put_item", new { draftId = draft.Id, version = draft.Version, kind = "Organization", name = org.Name, document = ExecutiveAuthoritySuite.Yaml(organization) }, token).ConfigureAwait(false);
+        }
+
+        private static async Task ExpectBindingAsync(TestServerHost host, string deploymentName, string secretId, CancellationToken token)
+        {
+            Deployment? deployment = await host.Server.Context.Database.Deployments.ReadByNameAsync(host.TenantId, deploymentName, token).ConfigureAwait(false);
+            Assert.True(deployment != null && deployment.ResourceBindings.Any(b => b.Kind == ResourceBindingKindEnum.Secret && b.Alias == "anthropic" && b.ResourceId == secretId),
+                "Deployment " + deploymentName + " carries the granted secret: " + Serializer.Serialize(deployment?.ResourceBindings));
         }
 
         private static async Task<MandateTick> ResumeAndTickAsync(TestServerHost host, KeeperScheduler scheduler, string mandateName, CancellationToken token)

@@ -1,0 +1,40 @@
+# The software-builder-org organization on Claude Code. Apply it together with org.yaml, after creating the secrets below.
+#
+#   claude-credential   your Claude credential (an API key or a Claude Code OAuth token)
+#   bld-git-token       a GitCredential secret with push access to the repository
+#
+# The workspace template below clones the board's repository for the CEO, so it can read the code it is responsible
+# for. The CEO gives the workers it hires the same workspace and secrets by name (credentialGrants in org.yaml).
+apiVersion: garrison/v1
+kind: WorkspaceTemplate
+metadata:
+  name: bld-repository
+spec:
+  kind: GitRepository
+  # The board's repository. Replace it before you apply.
+  gitUrl: https://github.com/<owner>/<repository>.git
+  gitRef: main
+  gitCredentialSecret: bld-git-token
+  retention: KeepOnFailure
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: bld-ceo
+spec:
+  agent: bld-ceo
+  harnessProfile: builtin/claude-code
+  managementAccess: OrgSubtree
+  model: sonnet
+  maxTurns: 40
+  maxBudgetUsd: 1
+  timeoutSeconds: 900
+  workspace: bld-repository
+  prompts:
+    System: bld-ceo-system
+  resources:
+    secrets:
+      - { alias: anthropic, secret: claude-credential }
+  parameters:
+    permissionMode: default
+    allowedTools: "Read,Grep,Glob,Bash(git log:*),Bash(git status:*),mcp__garrison"

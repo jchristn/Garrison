@@ -1498,6 +1498,8 @@ namespace Garrison.Sdk.Test
                     {
                         organization = await client.Organizations.CreateAsync(new Organization { Name = "sdk-cs-perf-" + suffix, Mission = "Exercise C# SDK performance.", BudgetFreezeMarginPercent = 15 }, token).ConfigureAwait(false);
                         Require(organization.BudgetFreezeMarginPercent == 15, "budgetFreezeMarginPercent round-trips on create");
+                        Organization granted = await client.Organizations.UpdateAsync(organization.Id, new Organization { Name = organization.Name, Mission = organization.Mission, BudgetFreezeMarginPercent = 15, CredentialGrants = new List<string> { "sdk-cs-missing-secret" } }, token).ConfigureAwait(false);
+                        Require(granted.CredentialGrants != null && granted.CredentialGrants.Count == 1 && granted.CredentialGrants[0] == "sdk-cs-missing-secret" && granted.Warnings != null && granted.Warnings.Exists(w => w.Code == "SecretNotFound"), "credential grants round-trip and warn about a missing secret");
                         OrgUnit root = await client.Organizations.CreateUnitAsync(organization.Id, new OrgUnit { Name = "board", LeadAgentId = agentId, LeadTitle = "CEO" }, token).ConfigureAwait(false);
                         OrgRevision first = await client.Organizations.CreateRevisionAsync(organization.Id, new OrgRevisionRequest { Note = "First" }, token).ConfigureAwait(false);
                         await client.Organizations.PublishAsync(organization.Id, first.Id, token).ConfigureAwait(false);

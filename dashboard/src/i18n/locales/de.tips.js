@@ -5626,3 +5626,54 @@ tips.views.studio.discardPending = "Diesen Entwurf nach Bestätigung dauerhaft l
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "Geheimnisse, die der CEO dieser Organisation an seine Mitarbeiter binden darf. Ihre Werte liest er nie.",
+   "all": "Dem CEO dieser Organisation jedes Geheimnis des Mandanten freigeben, jetzt und künftig.",
+   "names": "Wählen Sie die Geheimnisse, die der CEO an seine Mitarbeiter weitergeben darf.",
+   "summary": "Die Geheimnisse, die der CEO dieser Organisation an seine Mitarbeiter weitergeben darf."
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "softwareSteward": "Das Beispiel Software-Betreuung: ein CEO, der ein eigenes Team einstellt, um eine bestehende Codebasis bereitzustellen, zu testen und zu reparieren. Er darf jedes Geheimnis weitergeben (*).",
+   "softwareBuilder": "Das Beispiel Software-Neubau: ein CEO, der nach Ihrer Vorgabe ein neues Produkt baut und ein eigenes Team einstellt. Er darf jedes Geheimnis weitergeben (*)."
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "Änderungen am Organigramm unterhalb der Führungskraft: neue, entfernte oder verschobene Einheiten, Querverbindungen, die Leitung einer Einheit, Titel und gesenkte Einheitsbudgets.",
+   "CredentialBinding": "Ein Geheimnis an einen bestehenden Mitarbeiter binden, ändern oder entfernen. Nur Geheimnisse, die die Organisation freigibt."
+  },
+  "managementAccess": {
+   "OrgSubtree": "Führungsbefugnis über die Einheiten unter der Einheit, die dieser Agent leitet: Läufe dürfen dort Änderungen vorschlagen. Änderungsregeln können Routineänderungen sofort anwenden; der Rest wartet auf einen Menschen. Nie sich selbst, nichts darüber, keine Budgeterhöhungen und keine Regeln; Geheimnisse nur, wenn die Organisation sie freigibt."
+  }
+ }
+});

@@ -437,6 +437,11 @@ namespace Garrison.Server.Services
             {
                 AuthorizationDecision decision = await EvaluateAsync(ctx, tenantId, ResourceTypeEnum.Secret, OperationTypeEnum.Execute, secretId, token).ConfigureAwait(false);
                 return decision.Permitted;
+            }, async token =>
+            {
+                // No resource identifier: only a grant across the tenant permits it, never one scoped to a single secret.
+                AuthorizationDecision decision = await EvaluateAsync(ctx, tenantId, ResourceTypeEnum.Secret, OperationTypeEnum.Execute, null, token).ConfigureAwait(false);
+                return decision.Permitted;
             });
         }
 
@@ -460,6 +465,12 @@ namespace Garrison.Server.Services
                 RequestContext? origin = await OriginAsync(ctx, tenantId, token).ConfigureAwait(false);
                 if (origin == null) return false;
                 AuthorizationDecision decision = await EvaluateAsync(origin, tenantId, ResourceTypeEnum.Secret, OperationTypeEnum.Execute, secretId, token).ConfigureAwait(false);
+                return decision.Permitted;
+            }, async token =>
+            {
+                RequestContext? origin = await OriginAsync(ctx, tenantId, token).ConfigureAwait(false);
+                if (origin == null) return false;
+                AuthorizationDecision decision = await EvaluateAsync(origin, tenantId, ResourceTypeEnum.Secret, OperationTypeEnum.Execute, null, token).ConfigureAwait(false);
                 return decision.Permitted;
             });
         }

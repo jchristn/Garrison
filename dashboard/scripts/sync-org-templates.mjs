@@ -23,7 +23,9 @@ export const TEMPLATE_FILES = {
   RELEASE_ENGINEERING_MANIFEST: ['release-engineering/org.yaml', 'release-engineering/fake-harness.yaml'],
   DATA_QUALITY_MANIFEST: ['data-quality/org.yaml', 'data-quality/fake-harness.yaml'],
   CONTENT_MARKETING_MANIFEST: ['content-marketing/org.yaml', 'content-marketing/fake-harness.yaml'],
-  FINANCE_OPERATIONS_MANIFEST: ['finance-operations/org.yaml', 'finance-operations/fake-harness.yaml']
+  FINANCE_OPERATIONS_MANIFEST: ['finance-operations/org.yaml', 'finance-operations/fake-harness.yaml'],
+  SOFTWARE_STEWARD_MANIFEST: ['software-steward/org.yaml', 'software-steward/fake-harness.yaml'],
+  SOFTWARE_BUILDER_MANIFEST: ['software-builder/org.yaml', 'software-builder/fake-harness.yaml']
 };
 
 /** The files of one export joined as one multi-document manifest, the way the example READMEs apply them. */

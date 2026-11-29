@@ -854,6 +854,11 @@ def t_organizations():
     try:
         org = client.organizations.create({"name": f"sdk-py-org-{SUFFIX}", "mission": "Exercise the Python SDK."})
         require(org["id"].startswith("org_") and org["status"] == "Draft", f"create an organization: {org}")
+        granted = client.organizations.update(org["id"], {"name": org["name"], "mission": "Exercise the Python SDK.", "credentialGrants": ["sdk-py-missing-secret"]})
+        require(granted["credentialGrants"] == ["sdk-py-missing-secret"] and any(w["code"] == "SecretNotFound" for w in granted.get("warnings") or []),
+                f"credential grants round-trip and warn about a missing secret: {granted}")
+        kept = client.organizations.update(org["id"], {"name": org["name"], "mission": "Exercise the Python SDK."})
+        require(kept["credentialGrants"] == ["sdk-py-missing-secret"], f"an update without credentialGrants keeps them: {kept}")
         root = client.organizations.create_unit(org["id"], {"name": "board", "leadAgentId": state["agent"], "leadTitle": "CEO"})
         require(root["id"].startswith("oun_") and root.get("parentUnitId") is None and root["leadAgentId"] == state["agent"], f"add the root unit: {root}")
         child = client.organizations.create_unit(org["id"], {"name": "engineering", "parentUnitId": root["id"], "leadAgentId": member["name"],

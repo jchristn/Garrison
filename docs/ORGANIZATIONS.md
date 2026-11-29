@@ -13,6 +13,7 @@ An organization has:
 | `mission` | What the organization exists to do, at most 8000 characters. Member runs see it through `builtin/org-context` |
 | `status` | `Draft` until the first publish, then `Active`. `Frozen` while an Organization freeze holds it. `Retired` when a person retires it |
 | `budgetFreezeMarginPercent` | How far past a unit budget, in percent, a subtree may spend before the budget guard freezes the unit. 0 to 100, default 10; 0 freezes at the cap ([Budgets](#budgets)) |
+| `credentialGrants` | Names of the secrets the organization's executives may bind to the workers below them, or `["*"]` for every secret in the tenant. Empty by default. Saving a change needs Execute on each named secret (`"*"`: on Secret across the tenant), fails with field code `SecretUseDenied` otherwise, and warns `SecretNotFound` for a name with no secret yet. Leaving it out of an update keeps it. Board-owned: no executive draft can change it ([Credential grants](EXECUTIVES.md#credential-grants)) |
 | `rootUnitId` | The root unit of the working tree. Set by the server |
 | `currentRevisionId`, `currentRevisionNumber` | The live revision, or none before the first publish. Set by the server |
 
@@ -286,9 +287,9 @@ A lead sees scheduled check results but cannot change them. The checks are trigg
 | Route | What it does |
 |---|---|
 | `GET /organizations` | Organizations by name. `search`, `maxResults`, `skip` |
-| `POST /organizations` | Create one (`name`, `description`, `mission`, `budgetFreezeMarginPercent`). It starts `Draft` with no units |
+| `POST /organizations` | Create one (`name`, `description`, `mission`, `budgetFreezeMarginPercent`, `credentialGrants`). It starts `Draft` with no units |
 | `GET /organizations/{id}` | One organization, by identifier or name, with its working tree |
-| `PUT /organizations/{id}` | Change the name, description, mission, or `budgetFreezeMarginPercent`, or set `status` to `Retired` or back to `Active` |
+| `PUT /organizations/{id}` | Change the name, description, mission, `budgetFreezeMarginPercent`, or `credentialGrants` (absent keeps them), or set `status` to `Retired` or back to `Active`. The response carries `warnings` when a grant names a secret that does not exist yet |
 | `DELETE /organizations/{id}` | Delete it. See [Retention and deletion](#retention-and-deletion) |
 | `GET, POST /organizations/{id}/units` | List the working tree, root first, or add a unit |
 | `GET, PUT, DELETE /organizations/{id}/units/{unitId}` | Read, replace, or remove a unit of the working tree |

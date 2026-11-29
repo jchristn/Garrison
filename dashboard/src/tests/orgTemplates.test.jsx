@@ -70,7 +70,7 @@ describe('template manifests', () => {
   });
 
   it('name everything they create, with the organization last', () => {
-    expect(ORG_TEMPLATES.map((x) => x.id)).toEqual(['blank', 'gerbil', 'siteReliability', 'productDevelopment', 'customerSupport', 'securityOperations', 'releaseEngineering', 'dataQuality', 'contentMarketing', 'financeOperations']);
+    expect(ORG_TEMPLATES.map((x) => x.id)).toEqual(['blank', 'gerbil', 'siteReliability', 'productDevelopment', 'customerSupport', 'securityOperations', 'releaseEngineering', 'dataQuality', 'contentMarketing', 'financeOperations', 'softwareSteward', 'softwareBuilder']);
     for (const x of ORG_TEMPLATES.filter((y) => y.manifest)) {
       const orgs = templateContents(x.manifest).filter((c) => c.kind === 'Organization');
       expect(orgs, x.id).toEqual([{ kind: 'Organization', name: x.organization }]);

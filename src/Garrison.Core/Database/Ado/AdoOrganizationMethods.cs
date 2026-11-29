@@ -28,6 +28,7 @@ namespace Garrison.Core.Database.Ado
         private readonly string _Members;
         private readonly string _PeerLines;
         private readonly string _Budgets;
+        private readonly string _Grants;
         private readonly string _Revisions;
         private readonly string _RevisionUnits;
         private readonly string _RevisionMembers;
@@ -55,6 +56,7 @@ namespace Garrison.Core.Database.Ado
             _Members = driver.Table("org_unit_members");
             _PeerLines = driver.Table("org_unit_peer_lines");
             _Budgets = driver.Table("org_unit_budgets");
+            _Grants = driver.Table("org_credential_grants");
             _Revisions = driver.Table("org_revisions");
             _RevisionUnits = driver.Table("org_revision_units");
             _RevisionMembers = driver.Table("org_revision_members");
@@ -78,7 +80,12 @@ namespace Garrison.Core.Database.Ado
             obj.CreatedUtc = now;
             obj.LastUpdateUtc = now;
             string values = "@" + String.Join(", @", _Columns.Split(", "));
-            await _Driver.NonQueryAsync("INSERT INTO " + _Table + " (" + _Columns + ") VALUES (" + values + ");", command => Bind(command, obj), token).ConfigureAwait(false);
+            obj.CredentialGrants = Organization.NormalizeGrants(obj.CredentialGrants);
+            await _Driver.ExecuteInTransactionAsync(async (connection, transaction, ct) =>
+            {
+                await AdoDatabaseDriver.ExecuteAsync(connection, transaction, "INSERT INTO " + _Table + " (" + _Columns + ") VALUES (" + values + ");", command => Bind(command, obj), ct).ConfigureAwait(false);
+                await WriteGrantsAsync(connection, transaction, obj, ct).ConfigureAwait(false);
+            }, token).ConfigureAwait(false);
             return obj;
         }
 
@@ -87,8 +94,25 @@ namespace Garrison.Core.Database.Ado
         {
             if (obj == null) throw new ArgumentNullException(nameof(obj));
             obj.LastUpdateUtc = DateTime.UtcNow;
-            await _Driver.NonQueryAsync("UPDATE " + _Table + " SET name = @name, description = @description, mission = @mission, budgetfreezemarginpercent = @budgetfreezemarginpercent, status = @status, rootunitid = @rootunitid, currentrevisionid = @currentrevisionid, currentrevisionnumber = @currentrevisionnumber, lastupdateutc = @lastupdateutc WHERE id = @id AND tenantid = @tenantid;",
-                command => Bind(command, obj), token).ConfigureAwait(false);
+            string sql = "UPDATE " + _Table + " SET name = @name, description = @description, mission = @mission, budgetfreezemarginpercent = @budgetfreezemarginpercent, status = @status, rootunitid = @rootunitid, currentrevisionid = @currentrevisionid, currentrevisionnumber = @currentrevisionnumber, lastupdateutc = @lastupdateutc WHERE id = @id AND tenantid = @tenantid;";
+            if (obj.CredentialGrants == null)
+            {
+                // Null leaves the grants as they are.
+                await _Driver.NonQueryAsync(sql, command => Bind(command, obj), token).ConfigureAwait(false);
+                await LoadGrantsAsync(new List<Organization> { obj }, token).ConfigureAwait(false);
+                return obj;
+            }
+            obj.CredentialGrants = Organization.NormalizeGrants(obj.CredentialGrants);
+            await _Driver.ExecuteInTransactionAsync(async (connection, transaction, ct) =>
+            {
+                await AdoDatabaseDriver.ExecuteAsync(connection, transaction, sql, command => Bind(command, obj), ct).ConfigureAwait(false);
+                await AdoDatabaseDriver.ExecuteAsync(connection, transaction, "DELETE FROM " + _Grants + " WHERE organizationid = @id AND tenantid = @tenantid;", command =>
+                {
+                    AdoDatabaseDriver.Add(command, "id", obj.Id);
+                    AdoDatabaseDriver.Add(command, "tenantid", obj.TenantId);
+                }, ct).ConfigureAwait(false);
+                await WriteGrantsAsync(connection, transaction, obj, ct).ConfigureAwait(false);
+            }, token).ConfigureAwait(false);
             return obj;
         }
 
@@ -110,11 +134,13 @@ namespace Garrison.Core.Database.Ado
         {
             if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
             if (String.IsNullOrEmpty(id)) throw new ArgumentNullException(nameof(id));
-            return await _Driver.QuerySingleAsync("SELECT * FROM " + _Table + " WHERE id = @key AND tenantid = @tenantid;", command =>
+            Organization? found = await _Driver.QuerySingleAsync("SELECT * FROM " + _Table + " WHERE id = @key AND tenantid = @tenantid;", command =>
             {
                 AdoDatabaseDriver.Add(command, "key", id);
                 AdoDatabaseDriver.Add(command, "tenantid", tenantId);
             }, Map, token).ConfigureAwait(false);
+            if (found != null) await LoadGrantsAsync(new List<Organization> { found }, token).ConfigureAwait(false);
+            return found;
         }
 
         /// <inheritdoc />
@@ -122,11 +148,13 @@ namespace Garrison.Core.Database.Ado
         {
             if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
             if (String.IsNullOrEmpty(name)) throw new ArgumentNullException(nameof(name));
-            return await _Driver.QuerySingleAsync("SELECT * FROM " + _Table + " WHERE name = @key AND tenantid = @tenantid;", command =>
+            Organization? found = await _Driver.QuerySingleAsync("SELECT * FROM " + _Table + " WHERE name = @key AND tenantid = @tenantid;", command =>
             {
                 AdoDatabaseDriver.Add(command, "key", name);
                 AdoDatabaseDriver.Add(command, "tenantid", tenantId);
             }, Map, token).ConfigureAwait(false);
+            if (found != null) await LoadGrantsAsync(new List<Organization> { found }, token).ConfigureAwait(false);
+            return found;
         }
 
         /// <inheritdoc />
@@ -150,6 +178,7 @@ namespace Garrison.Core.Database.Ado
                 AdoDatabaseDriver.Add(command, "max", query.MaxResults);
                 AdoDatabaseDriver.Add(command, "skip", query.Skip);
             }, Map, token).ConfigureAwait(false);
+            await LoadGrantsAsync(objects, token).ConfigureAwait(false);
             return EnumerationResult<Organization>.Build(query, total, objects);
         }
 
@@ -157,19 +186,23 @@ namespace Garrison.Core.Database.Ado
         public async Task<List<Organization>> ListLiveAsync(string tenantId, CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
-            return await _Driver.QueryAsync("SELECT * FROM " + _Table + " WHERE tenantid = @tenantid AND status IN ('Active', 'Frozen') AND currentrevisionid IS NOT NULL ORDER BY createdutc ASC, id ASC;",
+            List<Organization> objects = await _Driver.QueryAsync("SELECT * FROM " + _Table + " WHERE tenantid = @tenantid AND status IN ('Active', 'Frozen') AND currentrevisionid IS NOT NULL ORDER BY createdutc ASC, id ASC;",
                 command => AdoDatabaseDriver.Add(command, "tenantid", tenantId), Map, token).ConfigureAwait(false);
+            await LoadGrantsAsync(objects, token).ConfigureAwait(false);
+            return objects;
         }
 
         /// <inheritdoc />
         public async Task<List<Organization>> ListLiveAcrossTenantsAsync(int limit, CancellationToken token = default)
         {
-            return await _Driver.QueryAsync("SELECT * FROM " + _Table + " WHERE status IN ('Active', 'Frozen') AND currentrevisionid IS NOT NULL ORDER BY createdutc ASC, id ASC" + _Driver.Dialect.LimitOffsetClause() + ";",
+            List<Organization> objects = await _Driver.QueryAsync("SELECT * FROM " + _Table + " WHERE status IN ('Active', 'Frozen') AND currentrevisionid IS NOT NULL ORDER BY createdutc ASC, id ASC" + _Driver.Dialect.LimitOffsetClause() + ";",
                 command =>
                 {
                     AdoDatabaseDriver.Add(command, "max", Math.Clamp(limit, 1, 100000));
                     AdoDatabaseDriver.Add(command, "skip", 0);
                 }, Map, token).ConfigureAwait(false);
+            await LoadGrantsAsync(objects, token).ConfigureAwait(false);
+            return objects;
         }
 
         /// <inheritdoc />
@@ -190,7 +223,7 @@ namespace Garrison.Core.Database.Ado
                 {
                     await AdoDatabaseDriver.ExecuteAsync(connection, transaction, "DELETE FROM " + table + " WHERE revisionid IN (" + revisions + ");", bind, ct).ConfigureAwait(false);
                 }
-                foreach (string table in new[] { _Revisions, _Members, _PeerLines, _Budgets, _Units })
+                foreach (string table in new[] { _Revisions, _Members, _PeerLines, _Budgets, _Units, _Grants })
                 {
                     await AdoDatabaseDriver.ExecuteAsync(connection, transaction, "DELETE FROM " + table + " WHERE organizationid = @id AND tenantid = @tenantid;", bind, ct).ConfigureAwait(false);
                 }
@@ -531,6 +564,38 @@ namespace Garrison.Core.Database.Ado
             AdoDatabaseDriver.Add(command, "createdby", obj.CreatedBy);
             AdoDatabaseDriver.Add(command, "createdutc", obj.CreatedUtc);
             AdoDatabaseDriver.Add(command, "lastupdateutc", obj.LastUpdateUtc);
+        }
+
+        private async Task WriteGrantsAsync(DbConnection connection, DbTransaction transaction, Organization obj, CancellationToken token)
+        {
+            List<string> grants = obj.CredentialGrants ?? new List<string>();
+            for (int position = 0; position < grants.Count; position++)
+            {
+                await AdoDatabaseDriver.ExecuteAsync(connection, transaction, "INSERT INTO " + _Grants + " (id, tenantid, organizationid, position, secretname) VALUES (@id, @tenantid, @organizationid, @position, @secretname);", command =>
+                {
+                    AdoDatabaseDriver.Add(command, "id", obj.Id + "_g" + position.ToString("D4", CultureInfo.InvariantCulture));
+                    AdoDatabaseDriver.Add(command, "tenantid", obj.TenantId);
+                    AdoDatabaseDriver.Add(command, "organizationid", obj.Id);
+                    AdoDatabaseDriver.Add(command, "position", position);
+                    AdoDatabaseDriver.Add(command, "secretname", grants[position]);
+                }, token).ConfigureAwait(false);
+            }
+        }
+
+        private async Task LoadGrantsAsync(List<Organization> organizations, CancellationToken token)
+        {
+            if (organizations.Count == 0) return;
+            foreach (Organization organization in organizations) organization.CredentialGrants = new List<string>();
+            Dictionary<string, Organization> byId = organizations.GroupBy(o => o.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            List<string> ids = byId.Keys.ToList();
+            List<KeyValuePair<string, string>> rows = await _Driver.QueryAsync(
+                "SELECT organizationid, secretname FROM " + _Grants + " WHERE " + AdoInList.Clause("organizationid", "o", ids.Count) + " ORDER BY organizationid ASC, position ASC;",
+                command => AdoInList.Bind(command, "o", ids),
+                reader => new KeyValuePair<string, string>(AdoConverters.Str(reader, "organizationid"), AdoConverters.Str(reader, "secretname")), token).ConfigureAwait(false);
+            foreach (KeyValuePair<string, string> row in rows)
+            {
+                if (byId.TryGetValue(row.Key, out Organization? organization)) organization.CredentialGrants!.Add(row.Value);
+            }
         }
 
         private static void BindUnit(DbCommand command, OrgUnit unit)

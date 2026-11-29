@@ -40,6 +40,20 @@ namespace Garrison.Core.Enums
         /// <summary>
         /// A deployment's routing weight.
         /// </summary>
-        DeploymentWeight
+        DeploymentWeight,
+
+        /// <summary>
+        /// The shape of the chart below the executive: a unit added, removed, or moved under another parent; peer lines
+        /// added or removed; a unit's lead, lead title, lead mandate, or description changed; members' titles or mandates
+        /// changed; or a unit budget lowered. A budget going up stays a hard limit that no rule lifts.
+        /// </summary>
+        Restructure,
+
+        /// <summary>
+        /// A secret or credential reference added, changed, or removed on an existing worker below the executive, such as a
+        /// deployment's <c>resources.secrets</c>. The organization's credentialGrants must name every secret it binds; a
+        /// new worker's bindings are part of AddWorker.
+        /// </summary>
+        CredentialBinding
     }
 }

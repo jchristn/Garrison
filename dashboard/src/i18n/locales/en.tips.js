@@ -5620,3 +5620,54 @@ tips.views.studio.discardPending = "Permanently delete this draft after confirma
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "Secrets this organization's CEO may bind to the workers it hires. It never reads their values.",
+   "all": "Grant every secret in the tenant, now and later, to this organization's CEO.",
+   "names": "Choose the secrets the CEO may hand to its hires.",
+   "summary": "The secrets this organization's CEO may hand to the workers it hires."
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "softwareSteward": "The software steward example: a CEO that hires its own team to deploy, test, and fix an existing codebase. It may hand out every secret (*).",
+   "softwareBuilder": "The software builder example: a CEO that builds a new product from your brief and hires its own team. It may hand out every secret (*)."
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "Changes to the chart below the executive: new, removed, or moved units, peer lines, a unit's lead, titles, and lowered unit budgets.",
+   "CredentialBinding": "Binding, changing, or removing a secret on a worker that already exists. Only secrets the organization grants."
+  },
+  "managementAccess": {
+   "OrgSubtree": "Executive authority over the units below the one this agent leads: runs may propose changes there. Change rules can apply routine ones at once; the rest wait for a person. Never itself, anything above it, budgets going up, or rules; secrets only when the organization grants them."
+  }
+ }
+});

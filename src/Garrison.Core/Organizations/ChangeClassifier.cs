@@ -12,8 +12,10 @@ namespace Garrison.Core.Organizations
     /// AddWorker; an agent joining a unit is AddWorker and one leaving is RemoveWorker; a deployment's model fields are
     /// ModelChange, its weight DeploymentWeight, and its prompt bindings PromptRetune; a mandate's wake fields are
     /// WakeTuning and its text fields MandateTextEdit; a prompt template or agent asset is PromptRetune (AddWorker when new
-    /// in a draft that adds an agent); an agent's card text, skills, tags, and assets are PromptRetune. Anything else is
-    /// unclassified. Stateless and thread-safe.
+    /// in a draft that adds an agent); an agent's card text, skills, tags, and assets are PromptRetune. A unit added,
+    /// removed, or moved, its peer lines, lead, lead title, lead mandate, description, members' titles and mandates, and a
+    /// lowered budget are Restructure; a secret or credential reference on an existing agent or deployment is
+    /// CredentialBinding. Anything else is unclassified. Stateless and thread-safe.
     /// </summary>
     public static class ChangeClassifier
     {
@@ -23,6 +25,7 @@ namespace Garrison.Core.Organizations
         private static readonly HashSet<string> _DeploymentModel = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "model", "fallbackModel", "effort", "inferenceEndpoint" };
         private static readonly HashSet<string> _DeploymentPrompt = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "prompts", "description" };
         private static readonly HashSet<string> _MandateText = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "objective", "healthyDefinition", "autonomy", "escalationPolicy", "direction", "signals", "changeNote" };
+        private static readonly HashSet<string> _UnitStructure = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "parent", "description", "lead", "leadTitle", "leadMandate", "members", "peers", "budgetsLowered" };
         private static readonly HashSet<string> _MandateWake = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "wakeMode", "minIntervalSeconds", "maxIntervalSeconds", "backoffFactor", "jitterPercent" };
 
         #endregion
@@ -71,7 +74,8 @@ namespace Garrison.Core.Organizations
                 {
                     string head = SpecDiff.Head(field.Field);
                     ChangeClassEnum? cls = null;
-                    switch (item.Kind)
+                    if ((item.Kind == "Agent" || item.Kind == "Deployment") && IsCredentialField(field.Field)) cls = ChangeClassEnum.CredentialBinding;
+                    else switch (item.Kind)
                     {
                         case "Agent":
                             if (_AgentPrompt.Contains(head)) cls = ChangeClassEnum.PromptRetune;
@@ -157,7 +161,7 @@ namespace Garrison.Core.Organizations
                     ChangeClassification structural = New(item, unitId);
                     structural.Detail = (was == null ? "adds unit " : "removes unit ") + name;
                     structural.Subject = "Unit/" + name.ToLowerInvariant();
-                    structural.Unclassified.Add("units." + name);
+                    structural.Classes.Add(ChangeClassEnum.Restructure);
                     result.Add(structural);
                     continue;
                 }
@@ -185,7 +189,9 @@ namespace Garrison.Core.Organizations
                     ChangeClassification changed = New(item, unitId);
                     changed.Detail = "changes unit " + name;
                     changed.Subject = "Unit/" + name.ToLowerInvariant();
-                    changed.Unclassified.AddRange(other.Select(f => "units." + name + "." + f));
+                    List<string> structural = other.Where(f => _UnitStructure.Contains(f)).ToList();
+                    if (structural.Count > 0) changed.Classes.Add(ChangeClassEnum.Restructure);
+                    changed.Unclassified.AddRange(other.Where(f => !_UnitStructure.Contains(f)).Select(f => "units." + name + "." + f));
                     result.Add(changed);
                 }
             }
@@ -206,8 +212,25 @@ namespace Garrison.Core.Organizations
             string Peers(DraftUnitView unit) => String.Join("|", (unit.Spec.Peers ?? new List<string>()).Select(p => p.Trim().ToLowerInvariant()).OrderBy(p => p, StringComparer.Ordinal));
             if (Peers(was) != Peers(now)) fields.Add("peers");
             string Budgets(DraftUnitView unit) => String.Join("|", (unit.Spec.Budgets ?? new List<OrgUnitBudgetSpec>()).OrderBy(b => b.Period, StringComparer.OrdinalIgnoreCase).Select(b => (b.Period ?? String.Empty).ToLowerInvariant() + ":" + b.AmountUsd.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            if (Budgets(was) != Budgets(now)) fields.Add("budgets");
+            if (Budgets(was) != Budgets(now)) fields.Add(Lowered(was, now) ? "budgetsLowered" : "budgets");
             return fields;
+        }
+
+        private static bool Lowered(DraftUnitView was, DraftUnitView now)
+        {
+            List<OrgUnitBudgetSpec> before = was.Spec.Budgets ?? new List<OrgUnitBudgetSpec>();
+            List<OrgUnitBudgetSpec> after = now.Spec.Budgets ?? new List<OrgUnitBudgetSpec>();
+            foreach (OrgUnitBudgetSpec budget in after)
+            {
+                OrgUnitBudgetSpec? old = before.FirstOrDefault(b => String.Equals(b.Period, budget.Period, StringComparison.OrdinalIgnoreCase));
+                if (old == null || budget.AmountUsd > old.AmountUsd) return false;
+            }
+            return true;
+        }
+
+        private static bool IsCredentialField(string field)
+        {
+            return field.IndexOf("secret", StringComparison.OrdinalIgnoreCase) >= 0 || field.IndexOf("credential", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private static bool Same(string? a, string? b)

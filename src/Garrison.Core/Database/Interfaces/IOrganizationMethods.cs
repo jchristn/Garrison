@@ -15,7 +15,7 @@ namespace Garrison.Core.Database.Interfaces
     public interface IOrganizationMethods
     {
         /// <summary>
-        /// Insert an organization (its units are written separately).
+        /// Insert an organization with its credential grants (its units are written separately).
         /// </summary>
         /// <param name="obj">Organization.</param>
         /// <param name="token">Cancellation token.</param>
@@ -24,7 +24,9 @@ namespace Garrison.Core.Database.Interfaces
         Task<Organization> CreateAsync(Organization obj, CancellationToken token = default);
 
         /// <summary>
-        /// Update an organization's name, description, mission, status, root unit, and live revision.
+        /// Update an organization's name, description, mission, status, root unit, and live revision, and replace its
+        /// credential grants when <see cref="Organization.CredentialGrants"/> is not null (null leaves them as they are).
+        /// Every read fills the grants in.
         /// </summary>
         /// <param name="obj">Organization.</param>
         /// <param name="token">Cancellation token.</param>

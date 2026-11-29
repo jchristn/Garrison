@@ -1,0 +1,68 @@
+# The software-steward-org organization on the scripted fake harness. It needs no model and no credentials. Apply it together
+# with org.yaml.
+#
+# The CEO's tick lists the change rules it works under, files a board brief with its plan and the hires it will propose
+# once the board fills in the mandate's placeholders, and completes the tick. Hiring needs a draft identifier between
+# calls, which a fixed script cannot carry, so the examples suite drives a hire over MCP with the CEO's run token.
+#
+# The autonomy-script profile is the same document as in the other autonomy examples.
+apiVersion: garrison/v1
+kind: HarnessProfile
+metadata:
+  name: autonomy-script
+  description: The fake harness, calling the Garrison MCP tools named in deployment parameters step1 to step4 in order
+spec:
+  harnessType: Generic
+  executable: garrison-fake-harness
+  promptDelivery: Stdin
+  mcpConfigFormat: ClaudeJson
+  mcpConfigFileName: mcp.json
+  outputParser: ClaudeStreamJson
+  resultSource: ParserFinalEvent
+  defaultTimeoutSeconds: 300
+  files:
+    - baseDirectory: Config
+      pathTemplate: mcp.json
+      contentTemplate: "{{> builtin/claude-code-mcp-config}}"
+      isSecret: true
+      condition: "{{resources.hasMcpServers}}"
+      mode: "600"
+  arguments:
+    - template: --format
+    - template: claude
+    - template: --mcp-config
+      condition: "{{resources.hasMcpServers}}"
+    - template: $GARRISON_CONFIG_DIR/mcp.json
+      condition: "{{resources.hasMcpServers}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step1}}"
+    - template: "{{deployment.parameters.step1}}"
+      condition: "{{deployment.parameters.step1}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step2}}"
+    - template: "{{deployment.parameters.step2}}"
+      condition: "{{deployment.parameters.step2}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step3}}"
+    - template: "{{deployment.parameters.step3}}"
+      condition: "{{deployment.parameters.step3}}"
+    - template: --mcp-invoke
+      condition: "{{deployment.parameters.step4}}"
+    - template: "{{deployment.parameters.step4}}"
+      condition: "{{deployment.parameters.step4}}"
+---
+apiVersion: garrison/v1
+kind: Deployment
+metadata:
+  name: stw-ceo
+spec:
+  agent: stw-ceo
+  harnessProfile: autonomy-script
+  managementAccess: OrgSubtree
+  timeoutSeconds: 120
+  prompts:
+    System: stw-ceo-system
+  parameters:
+    step1: 'garrison,garrison_list_change_rules,{}'
+    step2: 'garrison,garrison_file_report,{"title": "Plan for the existing software", "kind": "Brief", "audience": "Board", "health": "Degraded", "body": "I read the mandate. The repository, deploy target, and acceptance criteria are still placeholders, so I have not hired anyone yet. Once the board fills them in, I will propose four units under steward: deploy (one worker that deploys the current main branch), test (one worker that runs the test suite and the acceptance checks), fix (one worker that turns failing checks into pull requests), and release (one worker that updates the changelog and docs), with peer lines test to fix and fix to deploy.", "metrics": [{"name": "spend_percent_of_budget", "value": 1, "unit": "percent"}], "decisions": [{"text": "Wait for the repository, deploy target, and acceptance criteria before hiring."}, {"text": "Propose deploy, test, fix, and release units of one worker each."}]}'
+    step3: 'garrison,garrison_keeper_complete_tick,{"outcome":"Acted","summary":"Listed the change rules and briefed the board on the plan. Waiting for the board to fill in the mandate before hiring."}'

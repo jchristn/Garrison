@@ -5620,3 +5620,54 @@ tips.views.studio.discardPending = "确认后永久删除此草稿，并取消�
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "该组织的 CEO 可以绑定到其雇用工作者的密钥。它从不读取这些值。",
+   "all": "将租户中的所有密钥（现在和以后的）授予该组织的 CEO。",
+   "names": "选择 CEO 可以交给其雇员的密钥。",
+   "summary": "该组织的 CEO 可以交给其雇用工作者的密钥。"
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "softwareSteward": "软件维护示例：一名自行组建团队来部署、测试和修复现有代码库的 CEO。它可以交出所有密钥 (*)。",
+   "softwareBuilder": "软件新建示例：一名根据您的需求构建新产品并自行组建团队的 CEO。它可以交出所有密钥 (*)。"
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "对执行者下方组织结构图的更改：新增、移除或移动的单元、对等线路、单元负责人、职衔以及下调的单元预算。",
+   "CredentialBinding": "在已有的工作者上绑定、更改或移除机密。仅限组织授予的机密。"
+  },
+  "managementAccess": {
+   "OrgSubtree": "对该智能体所领导单元之下各单元的执行权限：其运行可在那里提出更改。更改规则可立即应用常规更改，其余的等待人工决定。绝不涉及自身、其上级、预算上调或规则；机密仅限组织授予的。"
+  }
+ }
+});

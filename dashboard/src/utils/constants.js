@@ -265,7 +265,7 @@ export const ENUMS = {
   // Executive authority (AA8): what a deployment's run token may manage (OrgSubtree makes the agent leading a unit an
   // executive over the units below it), and the classes of change a person's change rule can pre-approve.
   managementAccess: ['None', 'Drafts', 'OrgSubtree'],
-  changeClass: ['PromptRetune', 'WakeTuning', 'MandateTextEdit', 'AddWorker', 'RemoveWorker', 'ModelChange', 'DeploymentWeight'],
+  changeClass: ['PromptRetune', 'WakeTuning', 'MandateTextEdit', 'AddWorker', 'RemoveWorker', 'ModelChange', 'DeploymentWeight', 'Restructure', 'CredentialBinding'],
   // Evaluation, shadow trials, and canary releases (AA9): eval set states and origins, case scorers, eval run status,
   // target, and input mode, shadow trial status, and canary release status.
   evalSetState: ['Draft', 'Approved'],
@@ -561,7 +561,9 @@ export const CHANGE_RULE_LIMIT_NAMES = {
   AddWorker: ['count'],
   RemoveWorker: ['count'],
   ModelChange: ['count'],
-  DeploymentWeight: ['count', 'weight']
+  DeploymentWeight: ['count', 'weight'],
+  Restructure: ['count'],
+  CredentialBinding: ['count']
 };
 
 /**

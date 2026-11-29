@@ -83,7 +83,7 @@ describe('navigation and enums', () => {
   });
 
   it('mirrors the server enums and explains every value', () => {
-    expect(ENUMS.changeClass).toEqual(['PromptRetune', 'WakeTuning', 'MandateTextEdit', 'AddWorker', 'RemoveWorker', 'ModelChange', 'DeploymentWeight']);
+    expect(ENUMS.changeClass).toEqual(['PromptRetune', 'WakeTuning', 'MandateTextEdit', 'AddWorker', 'RemoveWorker', 'ModelChange', 'DeploymentWeight', 'Restructure', 'CredentialBinding']);
     expect(ENUMS.managementAccess).toEqual(['None', 'Drafts', 'OrgSubtree']);
     expect(ENUMS.resourceType).toContain('ChangeRule');
     expect(ENUMS.notificationEvent).toContain('OrgProposalApplied');
@@ -191,6 +191,12 @@ describe('configuration', () => {
     const limits = fields.find((f) => f.name === 'limits');
     expect(limits.fields[0].options.map((o) => o.value)).toEqual(['WakeTuning']);
     expect(limits.fields[1].options({ class: 'DeploymentWeight' }).map((o) => o.value)).toEqual(['count', 'weight']);
+    expect(limits.fields[1].options({ class: 'Restructure' }).map((o) => o.value)).toEqual(['count']);
+    expect(limits.fields[1].options({ class: 'CredentialBinding' }).map((o) => o.value)).toEqual(['count']);
+    for (const cls of ['Restructure', 'CredentialBinding']) {
+      expect(i18n.exists(`enums.changeClass.${cls}`), cls).toBe(true);
+      expect(i18n.exists(`tips.enums.changeClass.${cls}`), cls).toBe(true);
+    }
     expect(limits.rowAdjust({ class: 'ModelChange', name: 'minIntervalSeconds' }, { class: 'WakeTuning', name: 'minIntervalSeconds' }).name).toBe('count');
     // A unit of another organization is refused.
     expect(changeRulesConfig.validate({ ...changeRuleToForm(changeRule(1)), unitId: 'oun_9999' }, t, ctx).unitId).toBe('Pick a unit of this organization.');

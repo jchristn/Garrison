@@ -5623,3 +5623,54 @@ tips.views.studio.discardPending = "Elimina definitivamente questa bozza dopo la
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "Segreti che il CEO di questa organizzazione può assegnare agli agenti che assume. Non ne legge mai i valori.",
+   "all": "Concedi al CEO di questa organizzazione tutti i segreti del tenant, ora e in futuro.",
+   "names": "Scegli i segreti che il CEO può affidare ai suoi assunti.",
+   "summary": "I segreti che il CEO di questa organizzazione può affidare agli agenti che assume."
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "softwareSteward": "L'esempio del custode del software: un CEO che assume la propria squadra per distribuire, collaudare e correggere una base di codice esistente. Può affidare ogni segreto (*).",
+   "softwareBuilder": "L'esempio del costruttore di software: un CEO che costruisce un nuovo prodotto dalla tua descrizione e assume la propria squadra. Può affidare ogni segreto (*)."
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "Modifiche all'organigramma sotto il dirigente: unità nuove, rimosse o spostate, linee tra pari, il capo di un'unità, i titoli e budget di unità ridotti.",
+   "CredentialBinding": "Associare, cambiare o rimuovere un segreto su un lavoratore già esistente. Solo segreti che l'organizzazione concede."
+  },
+  "managementAccess": {
+   "OrgSubtree": "Autorità dirigenziale sulle unità sotto quella guidata da questo agente: le sue esecuzioni possono proporre modifiche lì. Le regole di modifica applicano subito quelle di routine; il resto attende una persona. Mai sé stesso, nulla sopra, nessun aumento di budget né regole; segreti solo quando l'organizzazione li concede."
+  }
+ }
+});

@@ -516,7 +516,7 @@ User/developer credentials can configure their tenant through these tools. `Agen
 | `garrison_rotate_notification_endpoint_secret` | NotificationEndpoint.Update on the resolved ID | `endpoint`; returns the new `signingSecret` once |
 | `garrison_test_notification_endpoint` | NotificationEndpoint.Execute on the resolved ID | `endpoint`; returns the delivery |
 | `garrison_list_organizations` | Organization.Read | none; optional `search`, `skip`, `maxResults` (1 to 100, default 25) |
-| `garrison_get_organization` | Organization.Read | `organization` (name or ID); returns it with its working tree of units |
+| `garrison_get_organization` | Organization.Read | `organization` (name or ID); returns it with its working tree of units and its `credentialGrants` (secret names only) |
 | `garrison_create_organization` | Organization.Create, and Organization.Update with `units` | `name`; optional `description`, `mission`, `budgetFreezeMarginPercent` (0 to 100, default 10), and `units` (the working tree: each unit's `name`, `parentUnitId`, `leadAgentId`, `leadTitle`, `leadMandateId`, `appId`, `members`, `peerLines`, `budgets`; agents, mandates, apps, and units may be named). Nothing is live until published |
 | `garrison_update_organization` | Organization.Update | `organization`; optional `name`, `description`, `mission`, `budgetFreezeMarginPercent` (0 to 100; left out, it is kept), `status` (`Retired`, or `Active` to bring one back), and `units`, which replace the whole working tree |
 | `garrison_publish_org_revision` | Organization.Update | `organization`; optional `revisionId` (a draft to publish; without it the working tree is snapshotted and published in one step), `note` |

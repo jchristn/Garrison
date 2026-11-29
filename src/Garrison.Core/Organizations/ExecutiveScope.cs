@@ -2,6 +2,8 @@ namespace Garrison.Core.Organizations
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
+    using Garrison.Core.Models;
 
     /// <summary>
     /// What an executive may change (AA8.2, AA-022): the units strictly below the unit it leads, their leads and members,
@@ -123,6 +125,12 @@ namespace Garrison.Core.Organizations
         /// </summary>
         public Dictionary<string, HashSet<string>> LiveNames { get; } = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// The organization's credential grants: the secrets the board lets this executive bind to workers below it, by
+        /// name, or "*" for every secret in the tenant. Empty when there are none.
+        /// </summary>
+        public List<string> CredentialGrants { get; } = new List<string>();
+
         #endregion
 
         #region Constructors-and-Factories
@@ -145,6 +153,7 @@ namespace Garrison.Core.Organizations
             UnitName = tree.Unit(unitId)!.Name;
             AgentId = agentId ?? String.Empty;
             AgentName = AgentId;
+            CredentialGrants.AddRange(Organization.NormalizeGrants(tree.Organization.CredentialGrants));
         }
 
         #endregion
@@ -161,6 +170,18 @@ namespace Garrison.Core.Organizations
         {
             if (String.IsNullOrWhiteSpace(name)) return false;
             return LiveNames.TryGetValue(kind, out HashSet<string>? names) && names.Contains(name.Trim());
+        }
+
+        /// <summary>
+        /// Whether the organization's credential grants cover a secret (its name, case-insensitive, or "*").
+        /// </summary>
+        /// <param name="secretName">Secret name.</param>
+        /// <returns>True when granted.</returns>
+        public bool IsGranted(string? secretName)
+        {
+            if (String.IsNullOrWhiteSpace(secretName)) return false;
+            string name = secretName.Trim();
+            return CredentialGrants.Any(g => g == Organization.AllSecretsGrant || String.Equals(g, name, StringComparison.OrdinalIgnoreCase));
         }
 
         #endregion

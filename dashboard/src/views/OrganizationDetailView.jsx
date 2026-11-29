@@ -42,7 +42,7 @@ import { upsertProposal } from '../utils/changeRules';
 import { cascadeDenied } from '../utils/performance';
 import { isMissingEndpoint } from '../utils/errors';
 import { normalizeProblems, problemText, publishable, workingTreeProblems } from '../utils/orgCanvasSource';
-import { budgetOf, chartToUnits, diffIsEmpty, diffOrgUnits, orgDenied, orgErrorMessage, organizationFormErrors, organizationFormToBody, organizationToForm, spendOf, statusBody, treeOrder } from '../utils/organizations';
+import { budgetOf, chartToUnits, credentialGrantFields, credentialGrantsSummary, diffIsEmpty, diffOrgUnits, orgDenied, orgErrorMessage, organizationFormErrors, organizationFormToBody, organizationSaveFieldErrors, organizationToForm, spendOf, statusBody, treeOrder } from '../utils/organizations';
 import RowActions from '../components/RowActions';
 
 // The designer and the Chart canvas carry React Flow, so they load when first shown (the studio canvas does the same).
@@ -145,6 +145,8 @@ export default function OrganizationDetailView({ recordId }) {
   const [diff, setDiff] = useState(null);
   const [details, setDetails] = useState(null);
   const [detailsErrors, setDetailsErrors] = useState({});
+  // Secret names for the credential grants choice in Edit details, loaded when the dialog opens (names only).
+  const [secretNames, setSecretNames] = useState([]);
   const [detailsError, setDetailsError] = useState('');
   const [jsonOpen, setJsonOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -484,12 +486,17 @@ export default function OrganizationDetailView({ recordId }) {
     setBusy(true);
     setDetailsError('');
     try {
-      await apiClient.updateOrganization(tenantId, org.id, organizationFormToBody(details));
+      const saved = await apiClient.updateOrganization(tenantId, org.id, organizationFormToBody(details));
       addToast({ type: 'success', message: t('common.toasts.saved') });
+      // An unknown secret name saves with a SecretNotFound warning; say which names do not exist yet.
+      const missing = (saved?.warnings || []).filter((w) => w?.code === 'SecretNotFound');
+      if (missing.length) addToast({ type: 'warning', message: t('organizations.credentialGrants.notFound', { names: missing.map((w) => w.given || w.value || w.message).filter(Boolean).join(', ') }) });
       setDetails(null);
       loadOrg();
     } catch (e) {
-      setDetailsError(orgErrorMessage(t, e));
+      const fields = organizationSaveFieldErrors(t, e);
+      if (fields) setDetailsErrors(fields);
+      setDetailsError(fields ? '' : orgErrorMessage(t, e));
     } finally {
       if (!unmounted.current) setBusy(false);
     }
@@ -517,7 +524,8 @@ export default function OrganizationDetailView({ recordId }) {
       label: t('resources.organizations.fields.budgetFreezeMarginPercent'),
       hint: t('resources.organizations.hints.budgetFreezeMarginPercent', ORGANIZATION_LIMITS.budgetFreezeMargin),
       tip: t('tips.resources.organizations.budgetFreezeMarginPercent')
-    }
+    },
+    ...credentialGrantFields(t, secretNames, details)
   ];
   const cancelAllDenied = cascadeDenied(t, permissions);
   const outsideKeepers = published && liveUnits ? keepersLeftOutside(liveUnits, units, options.mandates) : [];
@@ -570,6 +578,12 @@ export default function OrganizationDetailView({ recordId }) {
               setDetails(organizationToForm(org));
               setDetailsErrors({});
               setDetailsError('');
+              if (apiClient.listSecrets) {
+                apiClient
+                  .listSecrets(tenantId, { pageNumber: 1, pageSize: 1000 })
+                  .then((r) => !unmounted.current && setSecretNames((r?.items || []).map((x) => x.name).filter(Boolean)))
+                  .catch(() => {});
+              }
             }, { denied: updateDenied })}
             {retired
               ? actionButton('reactivate', t('views.organizationDetail.reactivate'), t('tips.views.organizationDetail.reactivate'), () => setStatus('Active'), { denied: updateDenied })
@@ -614,6 +628,12 @@ export default function OrganizationDetailView({ recordId }) {
         </Detail>
         <Detail label={t('resources.organizations.fields.budgetFreezeMarginPercent')} tipText={t('tips.resources.organizations.budgetFreezeMarginPercent')} testId="org-freeze-margin">
           {t('views.organizationDetail.freezeMargin', { percent: org.budgetFreezeMarginPercent ?? ORGANIZATION_LIMITS.budgetFreezeMargin.default })}
+        </Detail>
+        <Detail label={t('organizations.credentialGrants.summaryLabel')} tipText={t('tips.organizations.credentialGrants.summary')} testId="org-credential-grants">
+          {(() => {
+            const g = credentialGrantsSummary(t, org);
+            return g.tone === 'warning' ? <span className="pill pill-warning">{g.text}</span> : <span className={g.tone === 'muted' ? 'text-muted' : 'org-text'}>{g.text}</span>;
+          })()}
         </Detail>
         <Detail label={t('resources.organizations.columns.createdUtc')} tipText={t('tips.resources.organizations.createdUtc')}>
           {when(org.createdUtc)}

@@ -11298,3 +11298,69 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "Identifiants accordés",
+   "hint": "Les secrets que le CEO de cette organisation peut confier aux agents qu'il recrute, par exemple une connexion à un modèle ou un jeton de dépôt. Le CEO choisit quel recruté reçoit quel identifiant ; il n'en voit jamais les valeurs. N'accordez que ce que le travail exige : un texte lu par le CEO, comme un ticket ou une page web, pourrait tenter de le pousser à confier un identifiant au mauvais agent.",
+   "allLabel": "Tous les secrets de ce locataire",
+   "allHint": "Le CEO peut confier n'importe quel secret, y compris ceux ajoutés plus tard. À réserver à une organisation à qui vous confiez tout le locataire.",
+   "namesLabel": "Secrets que le CEO peut confier",
+   "namesHint": "Uniquement ces secrets. Pour accorder un secret, vous devez pouvoir l'utiliser vous-même.",
+   "noSecrets": "Ce locataire n'a pas encore de secrets. Ajoutez-les sur la page Secrets, puis accordez-les ici.",
+   "summaryLabel": "Le CEO peut confier",
+   "all": "Tous les secrets",
+   "none": "Aucun",
+   "notFound": "Enregistré. Ces secrets accordés n'existent pas encore : {{names}}. Le CEO pourra les confier dès que quelqu'un les aura créés.",
+   "errors": {
+    "SecretUseDenied": "Vous ne pouvez accorder que les secrets que vous pouvez utiliser vous-même (Exécuter sur Secret). Demandez à une personne ayant le rôle de gestionnaire de secrets de les accorder."
+   }
+  }
+ },
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "softwareSteward": {
+     "name": "Gardien logiciel",
+     "body": "Un CEO qui reprend une base de code existante, recrute sa propre équipe, puis la déploie, la teste et la corrige jusqu'à ce qu'elle respecte vos critères d'acceptation."
+    },
+    "softwareBuilder": {
+     "name": "Bâtisseur logiciel",
+     "body": "Un CEO qui construit un nouveau produit à partir de votre cahier des charges dans un dépôt vide, recrute l'équipe nécessaire, puis applique la même boucle de tests et de corrections."
+    }
+   }
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "Restructuration",
+   "CredentialBinding": "Liaison d'identifiants"
+  }
+ }
+});

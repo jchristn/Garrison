@@ -1,0 +1,70 @@
+[
+  {
+    "organizationId": "software-steward-org",
+    "unitId": "steward",
+    "name": "CEO staffing",
+    "description": "The CEO may hire up to three workers, make up to three changes to the chart (new units, peer lines, leads), and rebind up to three granted secrets per proposal anywhere below steward.",
+    "classes": [
+      {
+        "class": "AddWorker"
+      },
+      {
+        "class": "Restructure"
+      },
+      {
+        "class": "CredentialBinding"
+      }
+    ],
+    "limits": [
+      {
+        "class": "AddWorker",
+        "name": "count",
+        "maximum": 3
+      },
+      {
+        "class": "Restructure",
+        "name": "count",
+        "maximum": 3
+      },
+      {
+        "class": "CredentialBinding",
+        "name": "count",
+        "maximum": 3
+      }
+    ]
+  },
+  {
+    "organizationId": "software-steward-org",
+    "unitId": "steward",
+    "name": "Worker tuning",
+    "description": "The CEO may retune the prompts, mandates, models, and wake intervals of the workers below steward.",
+    "classes": [
+      {
+        "class": "PromptRetune"
+      },
+      {
+        "class": "MandateTextEdit"
+      },
+      {
+        "class": "ModelChange"
+      },
+      {
+        "class": "WakeTuning"
+      }
+    ],
+    "limits": [
+      {
+        "class": "WakeTuning",
+        "name": "minIntervalSeconds",
+        "minimum": 120,
+        "maximum": 3600
+      },
+      {
+        "class": "WakeTuning",
+        "name": "maxIntervalSeconds",
+        "minimum": 900,
+        "maximum": 86400
+      }
+    ]
+  }
+]

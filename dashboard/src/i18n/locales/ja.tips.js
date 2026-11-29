@@ -5621,3 +5621,54 @@ tips.views.studio.discardPending = "確認後、この下書きを完全に削�
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "この組織の CEO が採用したワーカーに割り当てられるシークレットです。値を読むことはありません。",
+   "all": "テナントのすべてのシークレットを、今後追加されるものも含めてこの組織の CEO に付与します。",
+   "names": "CEO が採用者に渡せるシークレットを選びます。",
+   "summary": "この組織の CEO が採用したワーカーに渡せるシークレットです。"
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "softwareSteward": "ソフトウェア管理のサンプル: 自らチームを採用し、既存のコードベースをデプロイ、テスト、修正する CEO です。どのシークレットでも渡せます (*)。",
+   "softwareBuilder": "ソフトウェア開発のサンプル: 要件から新しいプロダクトを作り、自らチームを採用する CEO です。どのシークレットでも渡せます (*)。"
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "エグゼクティブの下にある組織図の変更: ユニットの追加、削除、移動、ピアライン、ユニットのリーダー、役職、ユニット予算の引き下げ。",
+   "CredentialBinding": "既存のワーカーへのシークレットの割り当て、変更、解除。組織が許可したシークレットのみです。"
+  },
+  "managementAccess": {
+   "OrgSubtree": "このエージェントが率いるユニットの下にあるユニットへのエグゼクティブ権限です。実行はそこへの変更を提案できます。定型的な変更は変更ルールですぐ適用され、それ以外は人の判断を待ちます。自分自身、上位のもの、予算の増額、ルールは対象外です。シークレットは組織が許可した場合のみ扱えます。"
+  }
+ }
+});

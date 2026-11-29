@@ -2735,6 +2735,10 @@ export interface Organization extends Json {
   rootUnitId?: string | null; currentRevisionId?: string | null; currentRevisionNumber: number; createdBy?: string | null;
   /** How far past a unit budget, in percent (0 to 100, default 10), the subtree may spend before the budget guard freezes the unit. 0 freezes at the cap. */
   budgetFreezeMarginPercent?: number;
+  /** Names of the secrets the organization's executives may bind to the workers below them, or ["*"] for every secret in the tenant. Saving a change needs Execute on each named secret; leaving it out of an update keeps the grants. */
+  credentialGrants?: string[];
+  /** Create and update responses only, for example SecretNotFound for a grant of a secret that does not exist yet. */
+  warnings?: FieldWarning[];
   units?: OrgUnit[] | null; createdUtc?: string; lastUpdateUtc?: string;
 }
 /** What a rollback does with mandate ticks in flight: Finish (default) lets them complete without moving any mandate off the restored revisions; Cancel cancels their runs first. */
@@ -2849,8 +2853,8 @@ export class Organizations extends Resource<Organization> {
 }
 
 /** Classes of executive change a change rule may pre-authorize. A change with no class always waits for a person. */
-export type ChangeClass = "PromptRetune" | "WakeTuning" | "MandateTextEdit" | "AddWorker" | "RemoveWorker" | "ModelChange" | "DeploymentWeight";
-export const CHANGE_CLASSES: readonly ChangeClass[] = ["PromptRetune", "WakeTuning", "MandateTextEdit", "AddWorker", "RemoveWorker", "ModelChange", "DeploymentWeight"] as const;
+export type ChangeClass = "PromptRetune" | "WakeTuning" | "MandateTextEdit" | "AddWorker" | "RemoveWorker" | "ModelChange" | "DeploymentWeight" | "Restructure" | "CredentialBinding";
+export const CHANGE_CLASSES: readonly ChangeClass[] = ["PromptRetune", "WakeTuning", "MandateTextEdit", "AddWorker", "RemoveWorker", "ModelChange", "DeploymentWeight", "Restructure", "CredentialBinding"] as const;
 /** One class a change rule pre-authorizes. */
 export interface ChangeRuleClass { class: ChangeClass; }
 /**

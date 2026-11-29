@@ -93,10 +93,17 @@ type Organization struct {
 	CreatedBy             *string `json:"createdBy,omitempty"`
 	// BudgetFreezeMarginPercent is how far past a unit budget, in percent (0 to 100, default 10), the subtree may spend
 	// before the budget guard freezes the unit; 0 freezes at the cap. nil leaves the server default or current value.
-	BudgetFreezeMarginPercent *int      `json:"budgetFreezeMarginPercent,omitempty"`
-	Units                     []OrgUnit `json:"units,omitempty"`
-	CreatedUTC                string    `json:"createdUtc,omitempty"`
-	LastUpdateUTC             string    `json:"lastUpdateUtc,omitempty"`
+	BudgetFreezeMarginPercent *int `json:"budgetFreezeMarginPercent,omitempty"`
+	// CredentialGrants names the secrets the organization's executives may bind to the workers below them, or holds
+	// the single entry "*" for every secret in the tenant. Saving a change needs Execute on each named secret. nil
+	// leaves the grants as they are on update; a pointer to an empty slice removes them. Reads always set it.
+	CredentialGrants *[]string `json:"credentialGrants,omitempty"`
+	// Warnings is set on create and update responses only, for example SecretNotFound for a grant of a secret that does
+	// not exist yet.
+	Warnings      []FieldWarning `json:"warnings,omitempty"`
+	Units         []OrgUnit      `json:"units,omitempty"`
+	CreatedUTC    string         `json:"createdUtc,omitempty"`
+	LastUpdateUTC string         `json:"lastUpdateUtc,omitempty"`
 }
 
 // OrgRevisionMandate is the mandate revision an organization revision pins.

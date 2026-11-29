@@ -10,13 +10,15 @@ import (
 // Change classes (ChangeRuleClass.Class, ChangeRuleLimit.Class, ChangeRuleMatchItem.Classes): the kinds of executive
 // change a change rule may pre-authorize. A change with no class always waits for a person.
 const (
-	ChangeClassPromptRetune     = "PromptRetune"
-	ChangeClassWakeTuning       = "WakeTuning"
-	ChangeClassMandateTextEdit  = "MandateTextEdit"
-	ChangeClassAddWorker        = "AddWorker"
-	ChangeClassRemoveWorker     = "RemoveWorker"
-	ChangeClassModelChange      = "ModelChange"
-	ChangeClassDeploymentWeight = "DeploymentWeight"
+	ChangeClassPromptRetune      = "PromptRetune"
+	ChangeClassWakeTuning        = "WakeTuning"
+	ChangeClassMandateTextEdit   = "MandateTextEdit"
+	ChangeClassAddWorker         = "AddWorker"
+	ChangeClassRemoveWorker      = "RemoveWorker"
+	ChangeClassModelChange       = "ModelChange"
+	ChangeClassDeploymentWeight  = "DeploymentWeight"
+	ChangeClassRestructure       = "Restructure"
+	ChangeClassCredentialBinding = "CredentialBinding"
 )
 
 // ResourceTypeChangeRule is the resource type name of change rules in permissions and the operation scope map.

@@ -182,7 +182,7 @@ namespace Garrison.Core.Manifests
                 try
                 {
                     await PlanAsync(tenantId, document, options, resolver, planned, token).ConfigureAwait(false);
-                    if (options.SecretUse != null && (planned.Result == ManifestApplyResultEnum.Created || planned.Result == ManifestApplyResultEnum.Updated))
+                    if (options.SecretUse != null && (planned.Result == ManifestApplyResultEnum.Created || planned.Result == ManifestApplyResultEnum.Updated) && !SameGrants(planned))
                     {
                         await options.SecretUse.RequireForModelAsync(tenantId, planned.Model, token).ConfigureAwait(false);
                     }
@@ -1733,6 +1733,12 @@ namespace Garrison.Core.Manifests
             organization.BudgetFreezeMarginPercent = spec.BudgetFreezeMarginPercent ?? 10;
 
             Organization? existing = await _Database.Organizations.ReadByNameAsync(tenantId, organization.Name, token).ConfigureAwait(false);
+            // Absent credentialGrants keeps what is stored; a list replaces it.
+            organization.CredentialGrants = spec.CredentialGrants != null
+                ? Organization.NormalizeGrants(spec.CredentialGrants)
+                : Organization.NormalizeGrants(existing?.CredentialGrants);
+            if (organization.CredentialGrants.Any(g => g.Length > 256))
+                throw new ValidationException("A secret name in credentialGrants has at most 256 characters.", new Dictionary<string, string> { { "spec.credentialGrants", "At most 256 characters per name." } }, new Dictionary<string, string> { { "spec.credentialGrants", "ManifestInvalid" } });
             List<OrgUnit> existingUnits = existing == null ? new List<OrgUnit>() : await _Database.Organizations.ListUnitsAsync(tenantId, existing.Id, token).ConfigureAwait(false);
             if (existing != null)
             {
@@ -1811,6 +1817,16 @@ namespace Garrison.Core.Manifests
             if (existing != null) existing.Units = existingUnits;
             planned.Previous = existing;
             resolver.Add("Organization", organization.Name, organization.Id);
+        }
+
+        private static bool SameGrants(Planned planned)
+        {
+            // An organization's credential grants need the secret permissions only when they change (the units and fields
+            // around them need none), so an executive's or a person's unit edit never trips over grants already in place.
+            if (planned.Model is not Organization organization) return false;
+            List<string> after = Organization.NormalizeGrants(organization.CredentialGrants);
+            List<string> before = planned.Previous is Organization prior ? Organization.NormalizeGrants(prior.CredentialGrants) : new List<string>();
+            return after.SequenceEqual(before, StringComparer.OrdinalIgnoreCase);
         }
 
         private static Dictionary<string, object?> UnitsOnly(Dictionary<string, object?> tree)
@@ -1959,6 +1975,8 @@ namespace Garrison.Core.Manifests
             if (organization.Description != null) tree["description"] = organization.Description;
             if (organization.Mission != null) tree["mission"] = organization.Mission;
             if (organization.BudgetFreezeMarginPercent != 10) tree["budgetFreezeMarginPercent"] = (long)organization.BudgetFreezeMarginPercent;
+            List<string> grants = Organization.NormalizeGrants(organization.CredentialGrants);
+            if (grants.Count > 0) tree["credentialGrants"] = grants.Select(g => (object?)g).ToList();
             Dictionary<string, string> unitNames = units.ToDictionary(u => u.Id, u => u.Name, StringComparer.Ordinal);
             List<object?> roots = new List<object?>();
             foreach (OrgUnit root in units.Where(u => String.IsNullOrEmpty(u.ParentUnitId) || !unitNames.ContainsKey(u.ParentUnitId)))
@@ -2589,6 +2607,7 @@ namespace Garrison.Core.Manifests
                 McpServer server => server.Warnings,
                 WorkspaceTemplate workspace => workspace.Warnings,
                 Mandate mandate => mandate.Warnings,
+                Organization organization => organization.Warnings,
                 _ => null
             };
             return warnings == null ? new List<FieldWarning>() : new List<FieldWarning>(warnings);

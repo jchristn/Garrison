@@ -25229,10 +25229,10 @@
                 "organizations"
               ]
             },
-            "description": "Creates an organization. It starts as Draft with no units; the first publish makes it Active.\n\n`POST /v1.0/api/tenants/{tenantId}/organizations`: Create an organization (name, description, mission). It starts as Draft with no units. Needs Create on `Organization`. Body: `Organization`. Success: 201 with `Organization`. Errors: 400 when the body fails validation, 401 without a valid token, 403 without the permission.",
+            "description": "Creates an organization. It starts as Draft with no units; the first publish makes it Active.\n\n`POST /v1.0/api/tenants/{tenantId}/organizations`: Create an organization (name, description, mission, and optional credentialGrants: secret names its executives may bind to workers below them, or [\"*\"] for all; each needs Execute on the secret, or 400 SecretUseDenied). It starts as Draft with no units. Needs Create on `Organization`. Body: `Organization`. Success: 201 with `Organization`. Errors: 400 when the body fails validation, 401 without a valid token, 403 without the permission.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"postman-org-{{suffix}}\",\n  \"description\": \"Organization created by Postman\",\n  \"mission\": \"Keep the Postman fixtures healthy.\"\n}",
+              "raw": "{\n  \"name\": \"postman-org-{{suffix}}\",\n  \"description\": \"Organization created by Postman\",\n  \"mission\": \"Keep the Postman fixtures healthy.\",\n  \"credentialGrants\": []\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -25250,6 +25250,104 @@
                   "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
                   "pm.test('a Draft organization', function () { pm.expect(json.id).to.match(/^org_/); pm.expect(json.status).to.eql('Draft'); pm.expect(json.currentRevisionNumber).to.eql(0); });",
                   "if (json.id) { pm.collectionVariables.set('orgId', json.id); pm.collectionVariables.set('orgName', json.name); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Grant a secret that does not exist yet",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/api/tenants/{{tenantId}}/organizations/{{orgId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "organizations",
+                "{{orgId}}"
+              ]
+            },
+            "description": "Grants the organization's executives a secret by name before the secret exists. The grant is kept, and the response warns SecretNotFound; an executive can bind the secret to workers below it once a person creates it. Leaving credentialGrants out of a later update keeps the grants.\n\n`PUT /v1.0/api/tenants/{tenantId}/organizations/{id}`: Update an organization's name, description, mission, freeze margin, or credential grants, or set status Retired (or Active again). Needs Update on `Organization`, and Execute on each newly granted secret (\"*\": on Secret across the tenant). Body: `Organization`. Success: 200 with `Organization`, with `warnings` when a grant names a secret that does not exist yet. Errors: 400 when the body fails validation (field code SecretUseDenied on credentialGrants without the secret permission), 401 without a valid token, 403 without the permission, 404 when the organization does not exist.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{orgName}}\",\n  \"description\": \"Organization created by Postman\",\n  \"mission\": \"Keep the Postman fixtures healthy.\",\n  \"credentialGrants\": [\"postman-later-secret-{{suffix}}\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = {}; try { json = pm.response.json(); } catch (e) { }",
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('the grant is kept with a SecretNotFound warning', function () { pm.expect(json.credentialGrants).to.eql(['postman-later-secret-' + pm.collectionVariables.get('suffix')]); pm.expect((json.warnings || []).map(function (w) { return w.code; })).to.include('SecretNotFound'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove the credential grants",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/api/tenants/{{tenantId}}/organizations/{{orgId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "organizations",
+                "{{orgId}}"
+              ]
+            },
+            "description": "An empty list removes every grant. Removing grants needs only Update on the organization.\n\n`PUT /v1.0/api/tenants/{tenantId}/organizations/{id}`: Update an organization's name, description, mission, freeze margin, or credential grants, or set status Retired (or Active again). Needs Update on `Organization`, and Execute on each newly granted secret (\"*\": on Secret across the tenant). Body: `Organization`. Success: 200 with `Organization`, with `warnings` when a grant names a secret that does not exist yet. Errors: 400 when the body fails validation (field code SecretUseDenied on credentialGrants without the secret permission), 401 without a valid token, 403 without the permission, 404 when the organization does not exist.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{orgName}}\",\n  \"description\": \"Organization created by Postman\",\n  \"mission\": \"Keep the Postman fixtures healthy.\",\n  \"credentialGrants\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = {}; try { json = pm.response.json(); } catch (e) { }",
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('no grants remain', function () { pm.expect(json.credentialGrants).to.eql([]); });"
                 ]
               }
             }
@@ -26339,7 +26437,7 @@
     },
     {
       "name": "Change rules",
-      "description": "Change rules (AA8): people pre-authorize narrow classes of executive change (PromptRetune, WakeTuning, MandateTextEdit, AddWorker, RemoveWorker, ModelChange, DeploymentWeight) for a unit's subtree, with optional limits. A deployment with managementAccess OrgSubtree of an agent that leads a unit is an executive; a draft it proposes applies at once when a rule covers every change, and otherwise waits for a person, who decides it under the organization's proposals. Hard limits come first and no rule lifts them. This folder uses the organization the Organizations folder builds; Cleanup deletes the organization.",
+      "description": "Change rules (AA8): people pre-authorize narrow classes of executive change (PromptRetune, WakeTuning, MandateTextEdit, AddWorker, RemoveWorker, ModelChange, DeploymentWeight, Restructure, CredentialBinding) for a unit's subtree, with optional limits. A deployment with managementAccess OrgSubtree of an agent that leads a unit is an executive; a draft it proposes applies at once when a rule covers every change, and otherwise waits for a person, who decides it under the organization's proposals. Hard limits come first and no rule lifts them. This folder uses the organization the Organizations folder builds; Cleanup deletes the organization.",
       "item": [
         {
           "name": "Create a change rule",

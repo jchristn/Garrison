@@ -36,12 +36,12 @@ k8s/tests/isolation-test.sh|IMAGE_TAG=v@V@
 k8s/tests/effect-safety/Dockerfile|garrison-worker:v@V@
 k8s/tests/effect-safety/run.py|garrison-server:v@V@
 scripts/check-executor-conformance.sh|garrison-worker:v@V@
-build-server.sh|for example v@V@
-build-worker.sh|for example v@V@
-build-dashboard.sh|for example v@V@
-build-server.bat|for example v@V@
-build-worker.bat|for example v@V@
-build-dashboard.bat|for example v@V@
+build-server.sh|Example: build-server.sh v@V@
+build-worker.sh|Example: build-worker.sh v@V@
+build-dashboard.sh|Example: build-dashboard.sh v@V@
+build-server.bat|Example: build-server.bat v@V@
+build-worker.bat|Example: build-worker.bat v@V@
+build-dashboard.bat|Example: build-dashboard.bat v@V@
 
 # Dashboard
 dashboard/package.json|^  "version": "@V@"
@@ -78,3 +78,5 @@ docs/DOCKER.md|garrison-(server|worker|dashboard):v@V@
 docs/KUBERNETES.md|garrison-\$i:v@V@
 CLAUDE.md|product version is `@V@`
 CLAUDE.md|image tags \(`v@V@`\)
+build-all.sh|Example: build-all.sh v@V@
+build-all.bat|Example: build-all.bat v@V@

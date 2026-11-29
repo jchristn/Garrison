@@ -194,6 +194,7 @@ namespace Garrison.Core.Database
                 "org_unit_members",
                 "org_unit_peer_lines",
                 "org_unit_budgets",
+                "org_credential_grants",
                 "org_revisions",
                 "org_revision_units",
                 "org_revision_members",

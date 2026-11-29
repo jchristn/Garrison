@@ -11251,3 +11251,69 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "認証情報の付与",
+   "hint": "この組織の CEO が採用したワーカーに渡せるシークレットです。たとえばモデルのログインやリポジトリのトークンです。どのワーカーにどの認証情報を渡すかは CEO が決めますが、値を見ることはありません。必要なものだけを付与してください。CEO が読むテキスト (課題や Web ページなど) が、誤ったワーカーに認証情報を渡すよう CEO を誘導しようとする可能性があります。",
+   "allLabel": "このテナントのすべてのシークレット",
+   "allHint": "CEO は後から追加されたものも含め、どのシークレットでも渡せます。テナント全体を任せられる組織にだけ使ってください。",
+   "namesLabel": "CEO が渡せるシークレット",
+   "namesHint": "これらのシークレットだけです。シークレットを付与するには、自分自身がそれを使える必要があります。",
+   "noSecrets": "このテナントにはまだシークレットがありません。シークレットのページで追加してから、ここで付与してください。",
+   "summaryLabel": "CEO が渡せるもの",
+   "all": "すべてのシークレット",
+   "none": "なし",
+   "notFound": "保存しました。付与したシークレットのうち、まだ存在しないものがあります: {{names}}。作成されると CEO が渡せるようになります。",
+   "errors": {
+    "SecretUseDenied": "付与できるのは自分が使えるシークレット (シークレットの実行権限) だけです。シークレット管理者ロールを持つ人に付与を依頼してください。"
+   }
+  }
+ },
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "softwareSteward": {
+     "name": "ソフトウェア管理",
+     "body": "既存のコードベースを引き継ぎ、自らチームを採用し、受け入れ基準を満たすまでデプロイ、テスト、修正を繰り返す CEO です。"
+    },
+    "softwareBuilder": {
+     "name": "ソフトウェア開発",
+     "body": "空のリポジトリで要件から新しいプロダクトを作り、必要なチームを採用して、同じテストと修正のループを回す CEO です。"
+    }
+   }
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "組織再編",
+   "CredentialBinding": "認証情報の割り当て"
+  }
+ }
+});

@@ -1,8 +1,8 @@
 # Autonomy examples
 
-Examples of agents with standing jobs. Every one runs on the scripted fake harness with no model and no credentials. The gerbil and the site-reliability organization also have a Claude Code variant for a real run.
+Examples of agents with standing jobs. Every one runs on the scripted fake harness with no model and no credentials. The gerbil, the site-reliability organization, the software steward, and the software builder also have a Claude Code variant for a real run.
 
-The gerbil, the site-reliability organization, and the seven organizations below them are also the templates on Organizations > New from template in the dashboard, which applies the same manifests. Every name in an organization template starts with its own prefix, so you can apply several of them into one tenant.
+The gerbil, the site-reliability organization, and the nine organizations below them are also the templates on Organizations > New from template in the dashboard, which applies the same manifests. Every name in an organization template starts with its own prefix, so you can apply several of them into one tenant.
 
 | Example | What it shows |
 |---|---|
@@ -15,7 +15,9 @@ The gerbil, the site-reliability organization, and the seven organizations below
 | [data-quality](data-quality/README.md) | A data platform lead over freshness, schema drift, and data quality keepers: a late load warned along a peer line and a renamed upstream column |
 | [content-marketing](content-marketing/README.md) | A marketing lead over editorial, SEO, and community keepers: drafts only, with a person approving anything published |
 | [finance-operations](finance-operations/README.md) | A finance operations lead over cloud spend, payables, and budget variance keepers: a cost spike, a likely duplicate invoice, and no keeper that can move money |
+| [software-steward](software-steward/README.md) | A CEO with no fixed workers that takes over existing software: it designs and hires its own organization, hands its hires the secrets the board granted (`credentialGrants`), and runs a deploy, test, fix, and redeploy loop until the board's acceptance criteria pass |
+| [software-builder](software-builder/README.md) | The same for new software: the CEO first stands the project up in an empty repository from the board's product brief, then runs the loop |
 
-`scripts/run-autonomy-example.sh` (and `.bat` on Windows) runs the gerbil end to end against a running server and worker and checks each step. The examples Touchstone suite (`examples-sqlite`, `examples-postgresql`) applies every example and plays it on the fake harness; case `organization-templates` applies the seven template organizations side by side in one tenant.
+`scripts/run-autonomy-example.sh` (and `.bat` on Windows) runs the gerbil end to end against a running server and worker and checks each step. The examples Touchstone suite (`examples-sqlite`, `examples-postgresql`) applies every example and plays it on the fake harness; case `organization-templates` applies the nine template organizations side by side in one tenant, and case `credential-grants` has the software steward's CEO hire a worker with a granted secret.
 
 The fake variants share one harness profile, `autonomy-script`: the fake harness, calling the Garrison MCP tools listed in a deployment's `step1` to `step4` parameters in order. That keeps every tick repeatable, at the cost of the keepers not really looking at anything. Swap in the Claude Code deployments to let them look.

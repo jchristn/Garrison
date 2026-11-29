@@ -11345,3 +11345,69 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "Zugangsdaten-Freigaben",
+   "hint": "Die Geheimnisse, die der CEO dieser Organisation an die von ihm eingestellten Mitarbeiter weitergeben darf, etwa ein Modell-Login oder ein Repository-Token. Der CEO entscheidet, wer welche Zugangsdaten erhält; die Werte sieht er nie. Geben Sie nur frei, was die Arbeit braucht: Text, den der CEO liest, etwa ein Ticket oder eine Webseite, könnte versuchen, ihn zur Weitergabe an den falschen Mitarbeiter zu bewegen.",
+   "allLabel": "Alle Geheimnisse dieses Mandanten",
+   "allHint": "Der CEO darf jedes Geheimnis weitergeben, auch später hinzugefügte. Nutzen Sie das für eine Organisation, der Sie den ganzen Mandanten anvertrauen.",
+   "namesLabel": "Geheimnisse, die der CEO weitergeben darf",
+   "namesHint": "Nur diese Geheimnisse. Um ein Geheimnis freizugeben, müssen Sie es selbst verwenden dürfen.",
+   "noSecrets": "Dieser Mandant hat noch keine Geheimnisse. Legen Sie sie auf der Seite Geheimnisse an und geben Sie sie hier frei.",
+   "summaryLabel": "CEO darf weitergeben",
+   "all": "Alle Geheimnisse",
+   "none": "Keine",
+   "notFound": "Gespeichert. Diese freigegebenen Geheimnisse gibt es noch nicht: {{names}}. Der CEO kann sie weitergeben, sobald jemand sie anlegt.",
+   "errors": {
+    "SecretUseDenied": "Sie können nur Geheimnisse freigeben, die Sie selbst verwenden dürfen (Ausführen auf Geheimnis). Bitten Sie jemanden mit der Rolle Geheimnisverwaltung um die Freigabe."
+   }
+  }
+ },
+ "components": {
+  "orgDesigner": {
+   "templates": {
+    "softwareSteward": {
+     "name": "Software-Betreuung",
+     "body": "Ein CEO, der eine bestehende Codebasis übernimmt, sein eigenes Team einstellt und sie bereitstellt, testet und repariert, bis sie Ihre Abnahmekriterien erfüllt."
+    },
+    "softwareBuilder": {
+     "name": "Software-Neubau",
+     "body": "Ein CEO, der nach Ihrer Vorgabe ein neues Produkt in einem leeren Repository baut, das nötige Team einstellt und dann dieselbe Test- und Reparaturschleife durchläuft."
+    }
+   }
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "Umstrukturierung",
+   "CredentialBinding": "Zugangsdatenbindung"
+  }
+ }
+});

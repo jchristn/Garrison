@@ -44,6 +44,7 @@ namespace Test.Shared.Suites
             List<TestCaseDescriptor> unit = new List<TestCaseDescriptor>();
             unit.Add(new TestCaseDescriptor("executives-unit", "subtree", "An executive's scope: units, agents, deployments, and mandates below it; its own records apart; templates and assets exclusive or shared", SubtreeAsync));
             unit.Add(new TestCaseDescriptor("executives-unit", "limits", "A valid draft passes; one refusal each for OutsideSubtree, SelfModification, ForbiddenKind, BudgetIncrease, and AuthorityChange", LimitsAsync));
+            unit.Add(new TestCaseDescriptor("executives-unit", "credential-grants", "A hire may bind a secret the organization grants (by name or \"*\") and is refused ForbiddenKind for any other; the grants are AuthorityChange to an executive; the executive's own deployment stays SelfModification", CredentialGrantsAsync));
             unit.Add(new TestCaseDescriptor("executives-unit", "classes", "Every change class from its fields, values for limits, and unclassified fields", ClassesAsync));
             unit.Add(new TestCaseDescriptor("executives-unit", "by-name", "Organization items are read by unit name: a reorder is no change and no refusal, a removed unit is one removal, and a budget raise in a reordered tree is still BudgetIncrease", ByNameAsync));
             unit.Add(new TestCaseDescriptor("executives-unit", "matching", "Rules cover changes in their unit subtree within value and count limits; expired, inactive, and unclassified never match", MatchingAsync));
@@ -56,7 +57,7 @@ namespace Test.Shared.Suites
                 cases.Add(new TestCaseDescriptor(id, "deployments", "managementAccess OrgSubtree needs an agent that leads one unit: NotAUnitLead, LeadsSeveralUnits, a lead passes, and a bundle that creates the unit passes (" + provider + ")", ct => DeploymentsAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "rules", "Change rules round-trip with classes and limits, validate, read by role, survive another migration, and refuse a run token on every mutation (" + provider + ")", ct => RulesAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "apply", "A covered draft applies at once with source Rule and an org revision; an uncovered one waits for a person; executive mandate revisions say Executive; rollback undoes both (" + provider + ")", ct => ApplyAsync(provider, ct)));
-                cases.Add(new TestCaseDescriptor(id, "prompt", "builtin/executive-system renders the unit, units below, hard limits, and rules into an executive's compile preview and nobody else's (" + provider + ")", ct => PromptAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "prompt", "builtin/executive-system renders the unit, units below, hard limits, credential grants, and rules into an executive's compile preview and nobody else's (" + provider + ")", ct => PromptAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "events", "proposal.changed on the organization channel, and a signed OrgProposalApplied notification when rules apply a proposal (" + provider + ")", ct => EventsAsync(provider, ct)));
                 suites.Add(new TestSuiteDescriptor(id, "Executives (" + provider + ")", cases));
             }
@@ -111,6 +112,42 @@ namespace Test.Shared.Suites
             return Task.CompletedTask;
         }
 
+        private static Task CredentialGrantsAsync(CancellationToken token)
+        {
+            ExecutiveDraftItem hire = Item("Deployment", "helper-d", Deployment("helper-d", "helper", "small", secret: "claude-credential"), null);
+            ExecutiveDraftItem placed = Item("Organization", "acme", Org(qaMembers: new[] { "tester", "helper" }), Org());
+            List<ExecutiveDraftItem> draft = new List<ExecutiveDraftItem> { Item("Agent", "helper", Agent("helper"), null), hire, placed };
+
+            ExecutiveScope none = Scope();
+            List<ExecutiveRefusal> ungranted = ExecutiveDraftValidator.Validate(new ExecutiveDraftContext(none, draft));
+            Assert.True(ungranted.Count == 1 && ungranted[0].Code == ExecutiveDraftValidator.ForbiddenKind && ungranted[0].Name == "helper-d" && ungranted[0].Message.Contains("claude-credential", StringComparison.Ordinal) && ungranted[0].Message.Contains("credentialGrants", StringComparison.Ordinal),
+                "Without grants a secret binding is refused and the message names the secret and the grants: " + Serializer.Serialize(ungranted));
+
+            ExecutiveScope named = Scope("claude-credential", "git-token");
+            List<ExecutiveRefusal> passes = ExecutiveDraftValidator.Validate(new ExecutiveDraftContext(named, draft));
+            Assert.True(passes.Count == 0, "A granted secret binds: " + Serializer.Serialize(passes));
+            List<ExecutiveCredentialUse> uses = ExecutiveDraftValidator.GrantedCredentialUses(new ExecutiveDraftContext(named, draft));
+            Assert.True(uses.Count == 1 && uses[0].Kind == "Deployment" && uses[0].Name == "helper-d" && uses[0].SecretName == "claude-credential", "The granted binding is listed for the audit: " + Serializer.Serialize(uses));
+            Expect(named, ExecutiveDraftValidator.ForbiddenKind, Item("Deployment", "tester-d", Deployment("tester-d", "tester", "small", secret: "prod-database"), Deployment("tester-d", "tester", "small")));
+            Expect(named, ExecutiveDraftValidator.ForbiddenKind, Item("Agent", "tester", Doc("apiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: tester\nspec:\n  description: Works.\n  remoteCredentialSecret: prod-database\n"), Agent("tester")));
+            Assert.True(ExecutiveDraftValidator.Validate(new ExecutiveDraftContext(named, new List<ExecutiveDraftItem> { Item("Deployment", "tester-d", Deployment("tester-d", "tester", "small"), Deployment("tester-d", "tester", "small", secret: "prod-database")) })).Count == 0,
+                "Removing a binding needs no grant");
+
+            ExecutiveScope all = Scope("*");
+            Assert.True(ExecutiveDraftValidator.Validate(new ExecutiveDraftContext(all, new List<ExecutiveDraftItem> { Item("Deployment", "tester-d", Deployment("tester-d", "tester", "small", secret: "prod-database"), Deployment("tester-d", "tester", "small")) })).Count == 0,
+                "\"*\" grants every secret");
+            Expect(all, ExecutiveDraftValidator.SelfModification, Item("Deployment", "lead-d", Deployment("lead-d", "lead", "small", secret: "claude-credential"), Deployment("lead-d", "lead", "small")));
+            Expect(all, ExecutiveDraftValidator.OutsideSubtree, Item("Deployment", "seller-d", Deployment("seller-d", "seller", "small", secret: "claude-credential"), Deployment("seller-d", "seller", "small")));
+            Expect(all, ExecutiveDraftValidator.ForbiddenKind, Item("Secret", "claude-credential", Doc("apiVersion: garrison/v1\nkind: Secret\nmetadata:\n  name: claude-credential\nspec:\n  type: ApiKey\n"), null));
+            Expect(named, ExecutiveDraftValidator.AuthorityChange, Item("Organization", "acme", Org(grants: new[] { "claude-credential", "git-token", "prod-database" }), Org(grants: new[] { "claude-credential", "git-token" })));
+            Expect(named, ExecutiveDraftValidator.AuthorityChange, Item("Organization", "acme", Org(grants: new string[0]), Org(grants: new[] { "claude-credential", "git-token" })));
+            Assert.True(ExecutiveDraftValidator.Validate(new ExecutiveDraftContext(named, new List<ExecutiveDraftItem> { Item("Organization", "acme", Org(qaMembers: new[] { "tester", "helper" }), Org(grants: new[] { "claude-credential", "git-token" })) })).Count == 0,
+                "An Organization item that leaves credentialGrants out keeps them and is not refused");
+            Assert.True(ExecutiveDraftValidator.Validate(new ExecutiveDraftContext(named, new List<ExecutiveDraftItem> { Item("Organization", "acme", Org(grants: new[] { "git-token", "claude-credential" }), Org(grants: new[] { "claude-credential", "git-token" })) })).Count == 0,
+                "The same grants in another order are no change");
+            return Task.CompletedTask;
+        }
+
         private static Task ClassesAsync(CancellationToken token)
         {
             ExecutiveScope scope = Scope();
@@ -137,7 +174,17 @@ namespace Test.Shared.Suites
             ChangeClassification other = Single(scope, Item("Deployment", "tester-d", Deployment("tester-d", "tester", "small", timeout: 900), Deployment("tester-d", "tester", "small")));
             Assert.True(other.Classes.Count == 0 && other.Unclassified.Contains("timeoutSeconds"), "A timeout has no class: " + Serializer.Serialize(other));
             ChangeClassification budget = Single(scope, Item("Organization", "acme", Org(qaBudget: 2), Org()));
-            Assert.True(budget.Unclassified.Any(f => f.EndsWith(".budgets", StringComparison.Ordinal)), "A budget cut waits for a person");
+            Assert.True(Only(budget, ChangeClassEnum.Restructure), "A budget cut is Restructure: " + Serializer.Serialize(budget));
+            ChangeClassification unitAdded = Single(scope, Item("Organization", "acme", Org(docsUnit: true), Org()));
+            Assert.True(Only(unitAdded, ChangeClassEnum.Restructure) && unitAdded.Subject == "Unit/docs", "A unit added below is Restructure: " + Serializer.Serialize(unitAdded));
+            ChangeClassification peer = Single(scope, Item("Organization", "acme", Org(docsUnit: true, qaPeers: new[] { "docs" }), Org(docsUnit: true)));
+            Assert.True(Only(peer, ChangeClassEnum.Restructure), "A peer line is Restructure: " + Serializer.Serialize(peer));
+            ChangeClassification rebound = Single(scope, Item("Deployment", "tester-d", Deployment("tester-d", "tester", "small", secret: "git-token"), Deployment("tester-d", "tester", "small", secret: "claude-credential")));
+            Assert.True(Only(rebound, ChangeClassEnum.CredentialBinding), "A secret rebound on an existing worker is CredentialBinding: " + Serializer.Serialize(rebound));
+            ChangeClassification bound = Single(scope, Item("Deployment", "tester-d", Deployment("tester-d", "tester", "small", secret: "git-token"), Deployment("tester-d", "tester", "small")));
+            Assert.True(Only(bound, ChangeClassEnum.CredentialBinding), "A secret bound on an existing worker is CredentialBinding");
+            ChangeClassification hired = Single(scope, Item("Deployment", "helper-d", Deployment("helper-d", "helper", "small", secret: "git-token"), null));
+            Assert.True(Only(hired, ChangeClassEnum.AddWorker), "A new worker's binding is part of AddWorker: " + Serializer.Serialize(hired));
             return Task.CompletedTask;
         }
 
@@ -150,7 +197,7 @@ namespace Test.Shared.Suites
             ExecutiveDraftItem removal = Item("Organization", "acme", Reordered(false, 5), Org());
             Assert.True(ExecutiveDraftValidator.Validate(new ExecutiveDraftContext(scope, new List<ExecutiveDraftItem> { removal })).Count == 0, "Removing qa below ops is inside the subtree");
             ChangeClassification removed = Single(scope, removal);
-            Assert.True(removed.Detail == "removes unit qa" && removed.Unclassified.Single() == "units.qa", "Removing qa is one removal: " + Serializer.Serialize(removed));
+            Assert.True(removed.Detail == "removes unit qa" && Only(removed, ChangeClassEnum.Restructure), "Removing qa is one Restructure: " + Serializer.Serialize(removed));
             Expect(scope, ExecutiveDraftValidator.BudgetIncrease, Item("Organization", "acme", Reordered(true, 10), Org()));
             return Task.CompletedTask;
         }
@@ -458,6 +505,12 @@ namespace Test.Shared.Suites
                 string text = Serializer.Serialize(preview);
                 Assert.True(text.Contains("You are an executive", StringComparison.Ordinal) && text.Contains(f.Root.Name, StringComparison.Ordinal) && text.Contains(f.Ops.Name, StringComparison.Ordinal) && text.Contains("Sales prompts", StringComparison.Ordinal) && text.Contains("BudgetIncrease", StringComparison.Ordinal), "The executive's compile preview carries its authority, units below, rules, and limits: " + (text.Length > 6000 ? text.Substring(0, 6000) : text));
                 Assert.True(preview.TemplateVersions.Any(v => v.TemplateName.Contains("executive-system", StringComparison.Ordinal)), "The fragment is reported among the template versions");
+                Assert.True(text.Contains("granted this organization no secrets", StringComparison.Ordinal), "Without grants the executive is told it has none");
+                Organization granted = Assert.NotNull(await host.Server.Context.Database.Organizations.ReadAsync(host.TenantId, f.Org.Id, token).ConfigureAwait(false), "The organization");
+                granted.CredentialGrants = new List<string> { "exp-model-key" };
+                await host.Server.Context.Database.Organizations.UpdateAsync(granted, token).ConfigureAwait(false);
+                string withGrants = Serializer.Serialize(await HttpTestHelpers.SendAsync<CompilePreviewResponse>(host.AdminClient, HttpMethod.Post, T(host) + "/deployments/" + exec.Id + "/compile-preview", new CompilePreviewRequest { Input = "Plan the quarter." }, 200, token).ConfigureAwait(false));
+                Assert.True(withGrants.Contains("exp-model-key", StringComparison.Ordinal) && withGrants.Contains("never see secret values", StringComparison.Ordinal), "The executive is told the granted names: " + (withGrants.Length > 6000 ? withGrants.Substring(0, 6000) : withGrants));
                 CompilePreviewResponse plain = await HttpTestHelpers.SendAsync<CompilePreviewResponse>(host.AdminClient, HttpMethod.Post, T(host) + "/deployments/" + worker.Id + "/compile-preview", new CompilePreviewRequest { Input = "Work." }, 200, token).ConfigureAwait(false);
                 Assert.True(!Serializer.Serialize(plain).Contains("You are an executive", StringComparison.Ordinal), "A worker gets no executive prompt");
             }
@@ -576,10 +629,10 @@ namespace Test.Shared.Suites
             return "none";
         }
 
-        private static ExecutiveScope Scope()
+        private static ExecutiveScope Scope(params string[] grants)
         {
             // root (ceo) > ops (lead, member worker) > qa (member tester); root > sales (seller). The executive is lead.
-            Organization organization = new Organization { Id = "org_acme", TenantId = "ten_x", Name = "acme" };
+            Organization organization = new Organization { Id = "org_acme", TenantId = "ten_x", Name = "acme", CredentialGrants = grants.ToList() };
             OrgUnit root = new OrgUnit { Id = "oun_root", OrganizationId = organization.Id, Name = "root", LeadAgentId = "agt_ceo" };
             OrgUnit ops = new OrgUnit { Id = "oun_ops", OrganizationId = organization.Id, ParentUnitId = root.Id, Name = "ops", LeadAgentId = "agt_lead" };
             ops.Members.Add(new OrgUnitMember { AgentId = "agt_worker" });
@@ -662,9 +715,10 @@ namespace Test.Shared.Suites
             return Doc("apiVersion: garrison/v1\nkind: PromptTemplate\nmetadata:\n  name: " + name + "\nspec:\n  kind: System\n  content: " + content + "\n");
         }
 
-        private static ManifestDocument Deployment(string name, string agent, string model, string? access = null, string? prompt = null, int? weight = null, int? timeout = null)
+        private static ManifestDocument Deployment(string name, string agent, string model, string? access = null, string? prompt = null, int? weight = null, int? timeout = null, string? secret = null)
         {
             StringBuilder yaml = new StringBuilder("apiVersion: garrison/v1\nkind: Deployment\nmetadata:\n  name: " + name + "\nspec:\n  agent: " + agent + "\n  harnessProfile: fake\n  model: " + model + "\n");
+            if (secret != null) yaml.Append("  resources:\n    secrets:\n      - alias: key\n        secret: " + secret + "\n");
             if (access != null) yaml.Append("  managementAccess: " + access + "\n");
             if (prompt != null) yaml.Append("  prompts:\n    System: " + prompt + "\n");
             if (weight.HasValue) yaml.Append("  weight: " + weight.Value + "\n");
@@ -677,12 +731,15 @@ namespace Test.Shared.Suites
             return Doc("apiVersion: garrison/v1\nkind: Mandate\nmetadata:\n  name: " + name + "\nspec:\n  agent: " + agent + "\n  deployment: " + deployment + "\n  revision:\n    objective: " + objective + "\n    wakeMode: Fixed\n    minIntervalSeconds: " + min + "\n    maxIntervalSeconds: " + max + "\n    budgetPerDayUsd: " + budgetPerDay.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n");
         }
 
-        private static ManifestDocument Org(string[]? qaMembers = null, string? opsTitle = null, string? salesTitle = null, int qaBudget = 5)
+        private static ManifestDocument Org(string[]? qaMembers = null, string? opsTitle = null, string? salesTitle = null, int qaBudget = 5, string[]? grants = null, bool docsUnit = false, string[]? qaPeers = null)
         {
-            StringBuilder yaml = new StringBuilder("apiVersion: garrison/v1\nkind: Organization\nmetadata:\n  name: acme\nspec:\n  mission: Ship.\n  units:\n");
+            StringBuilder yaml = new StringBuilder("apiVersion: garrison/v1\nkind: Organization\nmetadata:\n  name: acme\nspec:\n  mission: Ship.\n");
+            if (grants != null) yaml.Append(grants.Length == 0 ? "  credentialGrants: []\n" : "  credentialGrants:\n" + String.Concat(grants.Select(g => "    - \"" + g + "\"\n")));
+            yaml.Append("  units:\n");
             yaml.Append("    - name: root\n      lead: ceo\n      units:\n");
             yaml.Append("        - name: ops\n          lead: lead\n" + (opsTitle != null ? "          leadTitle: " + opsTitle + "\n" : String.Empty) + "          members:\n            - agent: worker\n          units:\n");
             yaml.Append("            - name: qa\n");
+            if (qaPeers != null && qaPeers.Length > 0) yaml.Append("              peers: [" + String.Join(", ", qaPeers) + "]\n");
             string[] members = qaMembers ?? new[] { "tester" };
             if (members.Length > 0)
             {
@@ -690,6 +747,7 @@ namespace Test.Shared.Suites
                 foreach (string member in members) yaml.Append("                - agent: " + member + "\n");
             }
             yaml.Append("              budgets:\n                - period: Day\n                  amountUsd: " + qaBudget + "\n");
+            if (docsUnit) yaml.Append("            - name: docs\n");
             yaml.Append("        - name: sales\n          lead: seller\n" + (salesTitle != null ? "          leadTitle: " + salesTitle + "\n" : String.Empty));
             return Doc(yaml.ToString());
         }

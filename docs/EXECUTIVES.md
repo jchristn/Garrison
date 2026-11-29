@@ -2,7 +2,7 @@
 
 An executive is an agent that leads a unit of an [organization](ORGANIZATIONS.md) and may propose changes to the part of the organization below it. It writes those changes as [studio drafts](STUDIO.md), the same drafts a person or the agent architect writes. What makes it an executive is a narrower grant on its deployment and a set of checks that run on every draft it touches.
 
-Executive authority points downward only. An agent that can change the system it runs in can also change its own goals, its own budget, or the rules that bound it, and once that happens nobody is steering. An executive can retune the agents below it, slow or speed their keepers, hire and release workers, and edit prompts its workers alone use. It can never touch itself, its own unit, anything above it, secrets, budgets going up, authority grants, or the rules that let it act without asking. No change rule lifts those limits, and no person's approval does either: a draft that breaks one cannot be applied at all.
+Executive authority points downward only. An agent that can change the system it runs in can also change its own goals, its own budget, or the rules that bound it, and once that happens nobody is steering. An executive can retune the agents below it, slow or speed their keepers, hire and release workers, and edit prompts its workers alone use. It can never touch itself, its own unit, anything above it, budgets going up, authority grants, or the rules that let it act without asking. It can hand a worker a credential only when the board granted the organization that secret (see [Credential grants](#credential-grants)), and it never sees a secret's value. No change rule lifts those limits, and no person's approval does either: a draft that breaks one cannot be applied at all.
 
 Inside those limits, every executive draft waits for a person by default, like any other draft. People can also write **change rules** that pre-authorize narrow classes of change in part of the tree, such as "keepers in ops may set their minimum wake interval anywhere from 2 to 60 minutes". A draft whose every change a rule covers applies as soon as the executive asks. Either way the apply is recorded as an organization revision, so one rollback undoes it.
 
@@ -51,7 +51,7 @@ Its own unit is not part of it. That includes the executive's agent, its deploym
 
 Templates and assets need a closer look, because one template can serve many deployments. Garrison counts who uses each one: agents through their tool and skill description templates and pinned assets, deployments through their prompt bindings. A template or asset used only inside the subtree is **exclusive** and the executive may edit it. One also used outside is **shared** and read-only to the executive, which gets `OutsideSubtree` with a hint to copy it under a new name and bind the copy. A brand new template or asset is always allowed. Built-in templates are never part of a subtree.
 
-A draft may hold these kinds: `Agent`, `Deployment`, `Mandate`, `PromptTemplate`, `AgentAsset`, and the executive's own `Organization`. In the Organization document only the units below the executive may differ from the live tree. The organization's description and mission belong to the board.
+A draft may hold these kinds: `Agent`, `Deployment`, `Mandate`, `PromptTemplate`, `AgentAsset`, and the executive's own `Organization`. In the Organization document only the units below the executive may differ from the live tree. The organization's description, mission, and credential grants belong to the board.
 
 New workers come in through the same draft that places them. A new agent must join a unit below the executive in the Organization item of the same draft; its deployment must deploy an agent below the executive, and a mandate must bind a deployment below it. A live agent from outside the subtree, or one in no unit at all, can never be moved in through an executive draft. Without that rule an executive could adopt any agent in the tenant by listing it as a member.
 
@@ -65,13 +65,41 @@ The limits, the change classes, and the diff a person reads all compare the Orga
 |---|---|
 | `SelfModification` | Touches the executive's own agent, a deployment or mandate of that agent, the mandate it holds as lead, or its own unit (including placing itself in a unit below), or deletes its own organization |
 | `OutsideSubtree` | Touches an agent, deployment, mandate, template, asset, or unit that is not below the executive; edits a shared template or asset; adds a live agent from outside the subtree to a unit; draws a new peer line to a unit outside the subtree; changes the organization's description or mission; creates an organization; or names another organization |
-| `ForbiddenKind` | Deletes any live record; holds a kind other than the six above; or changes a field whose path contains `secret` or `credential` on an agent, deployment, or asset |
+| `ForbiddenKind` | Deletes any live record; holds a kind other than the six above (so never a `Secret`); or adds or changes a secret or credential reference on an agent, deployment, or asset (a field whose path contains `secret` or `credential`, such as `resources.secrets` or `remoteCredentialSecret`) that names a secret the organization's credential grants do not cover. The message names the secret |
 | `BudgetIncrease` | Raises or removes `maxBudgetUsd` on an existing deployment, `budgetPerTickUsd`, `budgetPerDayUsd`, or `maxTokensPerTick` on an existing mandate, or any budget of an existing unit below |
-| `AuthorityChange` | Changes `managementAccess` on any deployment, including giving a new deployment anything but `None` |
+| `AuthorityChange` | Changes `managementAccess` on any deployment, including giving a new deployment anything but `None`; or changes the organization's `credentialGrants` |
 
 A budget may stay the same or go down. Removing one counts as raising it, since no budget means no cap. An executive retires a worker by removing it from its unit, which is a `RemoveWorker` change. The agent and its records stay, and a person deletes them if they should go.
 
 Every permission is still checked against the person who started the run. The draft's dry run happens with that person's permissions and secret access, so an executive started by someone who cannot edit deployments cannot propose a deployment change that passes validation. The hard limits sit on top of that ceiling and never widen it.
+
+## Credential grants
+
+Workers need credentials: a model key to think with, a repository token to push with, access to the systems they look after. An executive that designs its own organization has to be able to give its hires those credentials, or every hire needs a person to finish it. Credential grants are how the board allows that.
+
+`credentialGrants` on the organization lists the secrets its executives may bind to workers below them, by name:
+
+```yaml
+apiVersion: garrison/v1
+kind: Organization
+metadata:
+  name: software-steward-org
+spec:
+  credentialGrants: [claude-credential, stw-git-token]
+  units:
+    - name: steward
+      lead: stw-ceo
+```
+
+The single entry `"*"` grants every secret in the tenant, including ones created later. Absent or empty, nothing is granted, and every secret or credential reference in an executive's draft is refused `ForbiddenKind`, as it always was.
+
+- **Who sets it.** People only, on the organization: REST create and update, a manifest, or the dashboard. Saving a change needs Execute on each named secret, and `"*"` needs Execute on Secret across the tenant (`SecretManager`, `SecretUser`, or a tenant administrator), so nobody can grant a secret they could not use themselves. A name with no secret yet is kept, with a `SecretNotFound` warning, so the board can grant a secret before creating it. Removing grants needs only Update on the organization. In an update body or a manifest, leaving `credentialGrants` out keeps the grants as they are; an empty list removes them.
+- **What the executive may do with it.** Bind a granted secret by name on a worker below it: a deployment's `resources.secrets` (alias and secret) or an agent's `remoteCredentialSecret`. Its own agent and deployments stay `SelfModification`, workers outside its subtree stay `OutsideSubtree`, and changing the grants is `AuthorityChange`. It never creates, edits, or reads a secret.
+- **Who it acts as.** A granted binding applies whether a person approves the draft or a change rule applies it. The grant is the authority: it was saved by a person who could use the secret. Every other secret check still runs as the person who started the run. A new worker's bindings come with its `AddWorker` change; adding or changing a binding on an existing worker has no change class, so that always waits for a person.
+- **What the executive is told.** The `builtin/executive-system` fragment lists the granted names (or says every secret is granted), and `garrison_get_organization` returns them. Values never appear in a prompt, a tool result, or the audit log.
+- **The record.** Each applied binding writes an audit record naming the organization, the executive, the worker, and the secret.
+
+The risk is in plain words: a grant lets an agent decide which of its workers holds which of your keys. The workers then use those keys however their prompts say, and anything they read (an issue, a web page, a test log) can carry instructions that try to steer them. Grant a short list of names rather than `"*"` when you can, scope each credential to the work (a token for one repository, a cloud role for one project), keep budgets small until you trust the loop, and read the binding records in the audit log. The [software-steward](../examples/autonomous/software-steward/README.md) and [software-builder](../examples/autonomous/software-builder/README.md) examples are organizations built around this.
 
 ## Drafts and proposals
 
@@ -88,7 +116,7 @@ Seen from the organization, an executive's draft is a **proposal**. A run token 
 
 ## Change classes
 
-Change rules speak in classes, not fields. Garrison compares each draft item with live configuration and sorts every changed field into one of seven classes. A change can carry more than one class. A field that fits no class makes the whole change **unclassified**, and an unclassified change always waits for a person.
+Change rules speak in classes, not fields. Garrison compares each draft item with live configuration and sorts every changed field into one of nine classes. A change can carry more than one class. A field that fits no class makes the whole change **unclassified**, and an unclassified change always waits for a person.
 
 | Class | What maps to it |
 |---|---|
@@ -99,10 +127,12 @@ Change rules speak in classes, not fields. Garrison compares each draft item wit
 | `RemoveWorker` | An agent removed from a unit below |
 | `ModelChange` | A deployment's `model`, `fallbackModel`, `effort`, or `inferenceEndpoint` |
 | `DeploymentWeight` | A deployment's `weight` |
+| `Restructure` | In the Organization item, below the executive: a unit added, removed, or moved to another parent; peer lines added or removed; a unit's `lead`, `leadTitle`, `leadMandate`, or `description`; members' titles or mandates; a unit budget lowered |
+| `CredentialBinding` | A secret or credential reference added, changed, or removed on an existing agent or deployment below, such as `resources.secrets`. Every secret it names must be in the organization's `credentialGrants`. A new worker's bindings are part of `AddWorker` |
 
-Everything else is unclassified. That covers, among others, a deployment's harness, trust level, egress rules, approval settings, executor, `maxBudgetUsd` (going down), and `maxTurns`; an agent's delegation settings and exposure; a mandate's budgets (going down) and escalation target; and in the Organization item, a new or removed unit, a moved unit, a changed lead, titles, the lead's mandate, apps, peer lines, and budgets. Anything that loosens isolation or reach is deliberately left for a person.
+Everything else is unclassified. That covers, among others, a deployment's harness, trust level, egress rules, approval settings, executor, `maxBudgetUsd` (going down), and `maxTurns`; an agent's delegation settings and exposure; a mandate's budgets (going down) and escalation target; and in the Organization item, a unit's app. Anything that loosens isolation or reach is deliberately left for a person. A budget going up is never a class: it is a hard limit.
 
-For the Organization item each unit is looked at separately: every agent who joins is one `AddWorker` change, every agent who leaves is one `RemoveWorker` change, and other edits to the unit are one unclassified change.
+For the Organization item each unit is looked at separately: every agent who joins is one `AddWorker` change, every agent who leaves is one `RemoveWorker` change, and other edits to the unit are one `Restructure` change (or unclassified, for an app). A unit added or removed is one `Restructure` change too, so a rule's `Restructure` `count` counts units, not fields.
 
 ## Change rules
 
@@ -277,7 +307,7 @@ The notification event `OrgProposalApplied` fires when change rules applied a pr
 
 ## The executive prompt
 
-Every run of an executive gets `builtin/executive-system` appended to its system prompt, after the organization's `builtin/org-context`. It names the unit and organization, lists the units below with their leads and member counts, explains how to propose a change with the studio tools, spells out the hard limits with their codes, reminds the executive that the person who started the run bounds it, and lists the change rules in force with their classes, limits, expiry, and eval gate. Unit and rule names in it are marked as data.
+Every run of an executive gets `builtin/executive-system` appended to its system prompt, after the organization's `builtin/org-context`. It names the unit and organization, lists the units below with their leads and member counts, explains how to propose a change with the studio tools, spells out the hard limits with their codes, reminds the executive that the person who started the run bounds it, lists the secrets the board granted the organization (names only), and lists the change rules in force with their classes, limits, expiry, and eval gate. Unit, rule, and secret names in it are marked as data.
 
 A tenant `Fragment` template named `executive-system` replaces it for the tenant, and a deployment binding for the `ExecutiveSystem` role replaces it for one deployment. `POST .../deployments/{id}/compile-preview` on an executive deployment shows the fragment as a real run would get it. See [PROMPTS.md](PROMPTS.md).
 
@@ -291,6 +321,7 @@ A tenant `Fragment` template named `executive-system` replaces it for the tenant
 | Decide a proposal | Update on `Approval`, and Create on `Manifest` to allow | Editor and TenantAdmin; AgentOperator can deny |
 | Roll back an organization, undoing executive applies | Update on `Organization` | AgentDeveloper, Editor, TenantAdmin |
 | Give a deployment `managementAccess: OrgSubtree` | Create or Update on `Deployment` | AgentDeveloper, Editor, TenantAdmin |
+| Grant an organization secrets (`credentialGrants`) | Update on `Organization`, and Execute on each named secret (`"*"`: on Secret across the tenant) | TenantAdmin; Editor or AgentDeveloper together with SecretUser or SecretManager |
 
 AgentDeveloper may build organizations but not write the rules that let agents change them unattended. Granting autonomy is a separate decision, and the built-in roles keep it with Editor and TenantAdmin.
 
@@ -326,8 +357,8 @@ Some things are closed to executives on purpose, and stay closed whatever rules 
 - Anything at or above its own unit, the organization's description and mission, and other organizations.
 - Writing, changing, or deleting change rules. People decide how much an agent may do unattended.
 - Raising or removing any budget, and changing `managementAccess` anywhere.
-- Secrets and credential references, and deleting live records.
+- Creating, changing, or reading secrets; changing the organization's credential grants; binding a secret the board did not grant; and deleting live records.
 - Freezes, escalation answers, approvals, and mandate publishes outside the draft path. A run token is refused on the mandate publish route.
 - The playground. Executives cannot try draft agent revisions until evaluations exist to judge them (AA9).
 
-The archived reasoning is in decisions AA-022, AA-023, and AA-068 to AA-073 of `archive/AUTONOMOUS_AGENTS_PLAN.md`. The threat model is in [SECURITY.md](SECURITY.md#executive-authority).
+The archived reasoning is in decisions AA-022, AA-023, and AA-068 to AA-073 of `archive/AUTONOMOUS_AGENTS_PLAN.md`. Credential grants amend AA-022: an executive still cannot touch a secret or credential reference on its own, and may bind one to a worker below it only by the board's grant. The threat model is in [SECURITY.md](SECURITY.md#executive-authority).

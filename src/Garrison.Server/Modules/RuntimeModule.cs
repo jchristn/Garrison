@@ -298,6 +298,7 @@ namespace Garrison.Server.Modules
 
             // AA7: organizations and the chain of command every autonomy feature resolves managers, lines, and subtrees with.
             OrganizationService organizations = new OrganizationService(context.Database, context.Audit, _Mandates, chain);
+            organizations.SecretUseFactory = (ctx, tenantId) => context.Authorization.SecretUse(ctx, tenantId);
             _Escalations.Chain = chain;
             _Freezes.Chain = chain;
             OrgBudgetGuard orgBudgets = new OrgBudgetGuard(context.Database, chain, organizations, context.Logging);

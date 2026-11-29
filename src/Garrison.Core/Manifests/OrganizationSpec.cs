@@ -26,6 +26,14 @@ namespace Garrison.Core.Manifests
         public int? BudgetFreezeMarginPercent { get; set; } = null;
 
         /// <summary>
+        /// Secrets the organization's executives may bind to the workers below them: secret names, or the single entry "*"
+        /// for every secret in the tenant. Null (absent) leaves the stored grants as they are, so an executive's draft that
+        /// omits the field changes nothing; an empty list removes them. Applying a change needs Execute on each named secret
+        /// ("*" needs Execute on Secret across the tenant).
+        /// </summary>
+        public List<string>? CredentialGrants { get; set; } = null;
+
+        /// <summary>
         /// Whether to publish the tree after writing it. Default true.
         /// </summary>
         public bool? Publish { get; set; } = null;

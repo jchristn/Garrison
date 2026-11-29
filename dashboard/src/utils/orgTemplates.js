@@ -12,7 +12,9 @@ import {
   PRODUCT_DEVELOPMENT_MANIFEST,
   RELEASE_ENGINEERING_MANIFEST,
   SECURITY_OPERATIONS_MANIFEST,
-  SITE_RELIABILITY_MANIFEST
+  SITE_RELIABILITY_MANIFEST,
+  SOFTWARE_BUILDER_MANIFEST,
+  SOFTWARE_STEWARD_MANIFEST
 } from './orgTemplateManifests';
 
 /**
@@ -49,7 +51,9 @@ export const ORG_TEMPLATES = [
   { id: 'releaseEngineering', manifest: RELEASE_ENGINEERING_MANIFEST, organization: 'release-engineering-org' },
   { id: 'dataQuality', manifest: DATA_QUALITY_MANIFEST, organization: 'data-quality-org' },
   { id: 'contentMarketing', manifest: CONTENT_MARKETING_MANIFEST, organization: 'content-marketing-org' },
-  { id: 'financeOperations', manifest: FINANCE_OPERATIONS_MANIFEST, organization: 'finance-operations-org' }
+  { id: 'financeOperations', manifest: FINANCE_OPERATIONS_MANIFEST, organization: 'finance-operations-org' },
+  { id: 'softwareSteward', manifest: SOFTWARE_STEWARD_MANIFEST, organization: 'software-steward-org' },
+  { id: 'softwareBuilder', manifest: SOFTWARE_BUILDER_MANIFEST, organization: 'software-builder-org' }
 ];
 
 /** One template by ID, or null. */

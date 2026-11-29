@@ -5621,3 +5621,54 @@ tips.views.studio.discardPending = "確認後永久刪除呢個草稿，並取�
   }
  }
 });
+
+// Credential grants: the secrets an organization's CEO may hand to its hires, and the software steward and builder
+// templates (examples/autonomous/software-steward, software-builder).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "organizations": {
+  "credentialGrants": {
+   "title": "呢個組織嘅 CEO 可以綁定俾佢請返嚟嘅工作者嘅密鑰。佢從來唔會讀啲值。",
+   "all": "將租戶入面所有密鑰（而家同以後嘅）授予呢個組織嘅 CEO。",
+   "names": "揀 CEO 可以交俾佢請返嚟嘅人嘅密鑰。",
+   "summary": "呢個組織嘅 CEO 可以交俾佢請返嚟嘅工作者嘅密鑰。"
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "softwareSteward": "軟件維護範例：一個自己組隊去部署、測試同修正現有程式碼庫嘅 CEO。佢可以交出所有密鑰 (*)。",
+   "softwareBuilder": "軟件新建範例：一個根據你嘅要求起新產品同自己組隊嘅 CEO。佢可以交出所有密鑰 (*)。"
+  }
+ }
+});
+
+// The Restructure and CredentialBinding change classes: the chart below an executive, and granted secrets rebound on
+// existing workers.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "enums": {
+  "changeClass": {
+   "Restructure": "對執行者下面組織圖嘅更改：新增、移除或者搬位嘅單元、同級線路、單元負責人、職銜同埋調低咗嘅單元預算。",
+   "CredentialBinding": "喺已經存在嘅工作者度綁定、更改或者移除機密。只限組織授予嘅機密。"
+  },
+  "managementAccess": {
+   "OrgSubtree": "對呢個代理所帶領單元下面各單元嘅執行權限：佢嘅執行可以喺嗰度提出更改。更改規則可以即刻套用例行更改，其餘嘅等人決定。絕對唔涉及自己、上面嘅嘢、加預算或者規則；機密只限組織授予嘅。"
+  }
+ }
+});

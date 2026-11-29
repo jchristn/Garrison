@@ -57,6 +57,7 @@ namespace Test.Shared.Suites
                 cases.Add(new TestCaseDescriptor(id, "awareness", "A member run sees its chart and whoami, a non-member run is refused, org-context carries the manager, and capabilities carry the unit (" + provider + ")", ct => AwarenessAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "routes", "REST organizations, units, chart, revisions, publish, rollback, spend, scopes, role grants, and cross-tenant 404 (" + provider + ")", ct => RoutesAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "manifests", "kind Organization with nested units applies and publishes, applies again Unchanged, exports and re-applies after a delete; a studio draft built with unit graph operations applies after approval (" + provider + ")", ct => ManifestsAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "credential-grants", "credentialGrants need Execute on each named secret (\"*\" on Secret across the tenant): SecretUseDenied without it, a SecretNotFound warning for a name with no secret, null leaves them alone on update, and they round-trip through manifest export and apply (" + provider + ")", ct => CredentialGrantsAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "manifest-drift", "A manifest dry run that removes a unit shows one removal and a reorder is Unchanged; re-applying a manifest after an approved executive change fails with OrganizationDrift naming the line it would drop, until forced (" + provider + ")", ct => ManifestDriftAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "channel", "An organization subscriber receives spend.updated, org.changed, and report.filed; without Organization.Read the channel is refused (" + provider + ")", ct => ChannelAsync(provider, ct)));
                 suites.Add(new TestSuiteDescriptor(id, "Organizations (" + provider + ")", cases));
@@ -461,6 +462,84 @@ namespace Test.Shared.Suites
                     Assert.Equal(403, (await HttpTestHelpers.SendAsync(viewer, HttpMethod.Post, b, new Organization { Name = "viewer-org" }, token).ConfigureAwait(false)).StatusCode, "A Viewer cannot create");
                     Assert.Equal(201, (await HttpTestHelpers.SendAsync(developer, HttpMethod.Post, b, new Organization { Name = "dev-org" }, token).ConfigureAwait(false)).StatusCode, "An AgentDeveloper creates");
                 }
+            }
+        }
+
+        private static async Task CredentialGrantsAsync(DatabaseTypeEnum provider, CancellationToken token)
+        {
+            await using (TestServerHost host = await TestServerHost.StartAsync(provider, null, token).ConfigureAwait(false))
+            {
+                string orgs = T(host) + "/organizations";
+                await HttpTestHelpers.SendAsync<Secret>(host.AdminClient, HttpMethod.Post, T(host) + "/secrets", new SecretRequest { Name = "grant-key", Kind = SecretKindEnum.AnthropicApiKey, Value = "sk-ant-grant" }, 201, token).ConfigureAwait(false);
+                await GrantUserAsync(host, "grants-editor@example.com", token, BuiltInRoles.Editor).ConfigureAwait(false);
+                await GrantUserAsync(host, "grants-secrets@example.com", token, BuiltInRoles.Editor, BuiltInRoles.SecretUser).ConfigureAwait(false);
+                using (HttpClient editor = await host.UserClientAsync("grants-editor@example.com", "password123", host.TenantId, token).ConfigureAwait(false))
+                using (HttpClient secrets = await host.UserClientAsync("grants-secrets@example.com", "password123", host.TenantId, token).ConfigureAwait(false))
+                {
+                    // Without Execute on the secret, naming it (or "*") is SecretUseDenied on credentialGrants.
+                    foreach (string grant in new[] { "grant-key", "*" })
+                    {
+                        TestResponse denied = await HttpTestHelpers.SendAsync(editor, HttpMethod.Post, orgs, new Organization { Name = "cg-denied", CredentialGrants = new List<string> { grant } }, token).ConfigureAwait(false);
+                        Assert.True(denied.StatusCode == 400 && denied.Body.Contains("SecretUseDenied", StringComparison.Ordinal) && denied.Body.Contains("credentialGrants", StringComparison.Ordinal), "An editor cannot grant " + grant + ": " + denied.Body);
+                    }
+
+                    // With it the grants save, normalized; a name with no secret yet is kept with a warning.
+                    TestResponse response = await HttpTestHelpers.SendAsync(secrets, HttpMethod.Post, orgs, new Organization { Name = "cg-org", CredentialGrants = new List<string> { " grant-key ", "later-key", "grant-key" } }, token).ConfigureAwait(false);
+                    Assert.Equal(201, response.StatusCode, "A SecretUser may grant: " + response.Body);
+                    Organization created = Assert.NotNull(Serializer.Deserialize<Organization>(response.Body), "Created organization");
+                    Assert.True(created.CredentialGrants != null && created.CredentialGrants.SequenceEqual(new[] { "grant-key", "later-key" }), "Grants are trimmed, deduplicated, and sorted: " + response.Body);
+                    Assert.True(response.Body.Contains("\"warnings\"", StringComparison.Ordinal) && response.Body.Contains(SecretUseChecker.GrantNotFoundCode, StringComparison.Ordinal) && response.Body.Contains("later-key", StringComparison.Ordinal), "A missing secret is a SecretNotFound warning: " + response.Body);
+                    Organization read = await HttpTestHelpers.SendAsync<Organization>(editor, HttpMethod.Get, orgs + "/" + created.Id, null, 200, token).ConfigureAwait(false);
+                    Assert.True(read.CredentialGrants!.SequenceEqual(new[] { "grant-key", "later-key" }), "Reads return the grants: " + Serializer.Serialize(read));
+
+                    // An update without credentialGrants leaves them alone, so a person without the secret can still edit the rest.
+                    Organization renamed = await HttpTestHelpers.SendAsync<Organization>(editor, HttpMethod.Put, orgs + "/" + created.Id, new Organization { Name = "cg-org", Description = "Edited." }, 200, token).ConfigureAwait(false);
+                    Assert.True(renamed.Description == "Edited." && renamed.CredentialGrants!.SequenceEqual(new[] { "grant-key", "later-key" }), "Null keeps the grants: " + Serializer.Serialize(renamed));
+                    TestResponse widen = await HttpTestHelpers.SendAsync(editor, HttpMethod.Put, orgs + "/" + created.Id, new Organization { Name = "cg-org", CredentialGrants = new List<string> { "*" } }, token).ConfigureAwait(false);
+                    Assert.True(widen.StatusCode == 400 && widen.Body.Contains("SecretUseDenied", StringComparison.Ordinal), "An editor cannot widen them: " + widen.Body);
+                    Organization all = await HttpTestHelpers.SendAsync<Organization>(secrets, HttpMethod.Put, orgs + "/" + created.Id, new Organization { Name = "cg-org", CredentialGrants = new List<string> { "grant-key", "*" } }, 200, token).ConfigureAwait(false);
+                    Assert.True(all.CredentialGrants!.SequenceEqual(new[] { "*" }), "\"*\" stands alone: " + Serializer.Serialize(all.CredentialGrants));
+                    Organization cleared = await HttpTestHelpers.SendAsync<Organization>(editor, HttpMethod.Put, orgs + "/" + created.Id, new Organization { Name = "cg-org", CredentialGrants = new List<string>() }, 200, token).ConfigureAwait(false);
+                    Assert.True(cleared.CredentialGrants!.Count == 0, "Anyone who may update the organization may remove grants");
+                }
+
+                // Manifests: the grants apply, export, and come back after a delete.
+                foreach (string name in new[] { "cg-ceo" }) await AgentAsync(host, name, token).ConfigureAwait(false);
+                Garrison.Core.Manifests.ManifestService manifests = host.Server.Context.Get<Garrison.Core.Manifests.ManifestService>();
+                Garrison.Core.Manifests.ManifestApplyOptions options = new Garrison.Core.Manifests.ManifestApplyOptions { PrincipalName = "admin", PrincipalType = PrincipalTypeEnum.Administrator, SecretUse = host.Server.Context.Authorization.SecretUse(Admin(host), host.TenantId) };
+                string yaml = "apiVersion: garrison/v1\nkind: Organization\nmetadata:\n  name: cg-manifest\nspec:\n  credentialGrants: [grant-key]\n  units:\n    - name: root\n      lead: cg-ceo\n";
+                ManifestApply applied = await manifests.ApplyAsync(host.TenantId, yaml, options, token).ConfigureAwait(false);
+                Assert.True(applied.FailedCount == 0 && applied.CreatedCount == 1, "The organization applies with its grants: " + Serializer.Serialize(applied.Items));
+                ManifestApply again = await manifests.ApplyAsync(host.TenantId, yaml, options, token).ConfigureAwait(false);
+                Assert.True(again.UnchangedCount == 1, "Re-applying changes nothing: " + Serializer.Serialize(again.Items));
+                ManifestApply kept = await manifests.ApplyAsync(host.TenantId, yaml.Replace("  credentialGrants: [grant-key]\n", String.Empty, StringComparison.Ordinal), options, token).ConfigureAwait(false);
+                Organization manifested = Assert.NotNull(await host.Server.Context.Database.Organizations.ReadByNameAsync(host.TenantId, "cg-manifest", token).ConfigureAwait(false), "Applied");
+                Assert.True(kept.UnchangedCount == 1 && manifested.CredentialGrants!.SequenceEqual(new[] { "grant-key" }), "A document without credentialGrants keeps them: " + Serializer.Serialize(kept.Items));
+                ManifestApply missing = await manifests.ApplyAsync(host.TenantId, yaml.Replace("[grant-key]", "[grant-key, not-yet]", StringComparison.Ordinal), options, token).ConfigureAwait(false);
+                Assert.True(missing.FailedCount == 0 && missing.Items.Single().Warnings.Any(w => w.Code == SecretUseChecker.GrantNotFoundCode), "A manifest grant of a missing secret warns: " + Serializer.Serialize(missing.Items));
+                Garrison.Core.Manifests.ManifestApplyOptions refusing = new Garrison.Core.Manifests.ManifestApplyOptions { PrincipalName = "nobody", PrincipalType = PrincipalTypeEnum.User, SecretUse = new SecretUseChecker(host.Server.Context.Database, (id, ct) => Task.FromResult(false)) };
+                ManifestApply refused = await manifests.ApplyAsync(host.TenantId, yaml.Replace("[grant-key]", "[\"*\"]", StringComparison.Ordinal), refusing, token).ConfigureAwait(false);
+                Assert.True(refused.FailedCount == 1 && refused.Items.Single().ErrorCode == SecretUseChecker.DeniedCode && refused.Items.Single().ErrorField == "credentialGrants", "A manifest grant without permission fails: " + Serializer.Serialize(refused.Items));
+
+                Garrison.Core.Manifests.ManifestExportOptions export = new Garrison.Core.Manifests.ManifestExportOptions();
+                export.Resources.Add(new Garrison.Core.Manifests.ManifestResourceReference { Kind = "Organization", Name = "cg-manifest" });
+                Garrison.Core.Manifests.ManifestExportResult exported = await manifests.ExportAsync(host.TenantId, export, token).ConfigureAwait(false);
+                Assert.True(exported.Yaml.Contains("credentialGrants", StringComparison.Ordinal) && exported.Yaml.Contains("not-yet", StringComparison.Ordinal), "The export carries the grants: " + exported.Yaml);
+                Organization stored = Assert.NotNull(await host.Server.Context.Database.Organizations.ReadByNameAsync(host.TenantId, "cg-manifest", token).ConfigureAwait(false), "Stored");
+                await host.Server.Context.Get<OrganizationService>().DeleteAsync(Admin(host), stored, token).ConfigureAwait(false);
+                ManifestApply restored = await manifests.ApplyAsync(host.TenantId, exported.Yaml, options, token).ConfigureAwait(false);
+                Organization back = Assert.NotNull(await host.Server.Context.Database.Organizations.ReadByNameAsync(host.TenantId, "cg-manifest", token).ConfigureAwait(false), "Re-created from the export");
+                Assert.True(restored.FailedCount == 0 && back.CredentialGrants!.SequenceEqual(new[] { "grant-key", "not-yet" }), "The grants round-trip: " + Serializer.Serialize(back));
+            }
+        }
+
+        private static async Task GrantUserAsync(TestServerHost host, string email, CancellationToken token, params string[] roles)
+        {
+            await HttpTestHelpers.SendAsync<User>(host.AdminClient, HttpMethod.Post, T(host) + "/users", new UserRequest { Email = email, Password = "password123" }, 201, token).ConfigureAwait(false);
+            User user = Assert.NotNull((await host.Server.Context.Database.Users.EnumerateAsync(host.TenantId, new EnumerationQuery { MaxResults = 1000 }, token).ConfigureAwait(false)).Objects.FirstOrDefault(u => u.Email == email), email);
+            foreach (string role in roles)
+            {
+                await HttpTestHelpers.SendAsync<UserRoleAssignment>(host.AdminClient, HttpMethod.Post, T(host) + "/user-role-assignments", new AssignmentRequest { UserId = user.Id, RoleName = role }, 201, token).ConfigureAwait(false);
             }
         }
 

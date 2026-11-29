@@ -483,6 +483,12 @@ namespace Garrison.Core.Database.Ado
             v66.BuildVersion66();
             migrations.Add(new SchemaMigration(66, "Message wait reason", v66._Statements, v66._Columns));
 
+            // Credential grants: the secrets the board lets an organization's executives bind to the workers below them,
+            // as an ordered child table of the organization ("*" for every secret in the tenant).
+            SchemaBuilder v67 = new SchemaBuilder(catalog, dialect);
+            v67.BuildVersion67();
+            migrations.Add(new SchemaMigration(67, "Organization credential grants", v67._Statements, v67._Columns));
+
             return migrations;
         }
 
@@ -552,6 +558,18 @@ namespace Garrison.Core.Database.Ado
         {
             SqlDialect d = _Dialect;
             Column("organizations", "budgetfreezemarginpercent", d.TypeInt);
+        }
+
+        private void BuildVersion67()
+        {
+            SqlDialect d = _Dialect;
+            Table("org_credential_grants",
+                "id " + d.TypeId + " NOT NULL PRIMARY KEY",
+                "tenantid " + d.TypeId + " NOT NULL",
+                "organizationid " + d.TypeId + " NOT NULL",
+                "position " + d.TypeInt + " NOT NULL",
+                "secretname VARCHAR(256) NOT NULL");
+            Index("org_credential_grants", "org", false, "tenantid", "organizationid", "position");
         }
 
         private void BuildVersion66()

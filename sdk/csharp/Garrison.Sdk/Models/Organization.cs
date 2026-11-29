@@ -119,6 +119,20 @@ namespace Garrison.Sdk.Models
         }
 
         /// <summary>
+        /// Credential grants: names of the secrets the organization's executives may bind to the workers below them, or the
+        /// single entry "*" for every secret in the tenant. Board-owned; saving a change needs Execute on each named secret
+        /// ("*" needs Execute on Secret across the tenant). Reads return a list (empty when there are none); in a create or
+        /// update request, null leaves the grants as they are.
+        /// </summary>
+        public List<string>? CredentialGrants { get; set; } = null;
+
+        /// <summary>
+        /// Warnings from the create or update request that returned this record (responses only), for example a credential
+        /// grant that names a secret that does not exist yet (code SecretNotFound). Null otherwise.
+        /// </summary>
+        public List<FieldWarning>? Warnings { get; set; } = null;
+
+        /// <summary>
         /// Name of the person or credential that created it.
         /// </summary>
         public string? CreatedBy { get; set; } = null;
