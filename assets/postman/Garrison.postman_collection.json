@@ -25333,7 +25333,7 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "var json = {}; try { json = pm.response.json(); } catch (e) { }",
-                  "pm.test('not valid, OneRoot error', () => { pm.expect(json.valid).to.eql(false); const p = json.problems.find(x => x.code === 'OneRoot'); pm.expect(p.severity).to.eql('Error'); pm.expect(p.message).to.be.a('string').and.not.empty; });"
+                  "pm.test('not valid, NoRootUnit error', () => { pm.expect(json.valid).to.eql(false); const p = json.problems.find(x => x.code === 'NoRootUnit'); pm.expect(p.severity).to.eql('Error'); pm.expect(p.message).to.be.a('string').and.not.empty; });"
                 ]
               }
             }
