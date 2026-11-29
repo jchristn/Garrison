@@ -139,6 +139,19 @@ The designer, operator, restricted viewer, and careless user journeys ran in the
 
 ## Triage (LP6.4)
 
+On 2026-11-28 the user decided to fix all 75 findings (4 High, 24 Medium, 47 Low) before release, and left the six findings that are product questions to the coordinator's judgment. Nothing is deferred or declined. The answers to the six:
+
+| Finding | Decision | Why |
+|---|---|---|
+| UXP2-019 | With no saved choice, the dashboard follows the browser's `prefers-color-scheme`. A choice the person makes still wins. | The person already told the browser what they want; light is only right when they have not. |
+| UXP2-108 | New keeper stays available on a position that has one, labelled Add another keeper, with the existing keepers listed above it. | An agent may hold several mandates, so hiding the action would remove a real capability; the label stops it reading as a duplicate. |
+| UXP2-115 | A unit needs attention when one of its runs failed or timed out in the last hour, as well as for open escalations and spent budgets. | The board is where an operator looks first; a timeout that just happened is exactly what they need to see. |
+| UXP2-116 | The Reply node keeps its own status, and the trail summary and the node both say when work it started failed further along. | The reply did succeed; hiding that would be wrong, but so is letting it read as the outcome of the request. |
+| UXP2-124 | A tour remembers its step for the person, and the next visit offers to resume it or start over. | Closing a tab by accident should not cost the walk; offering, not forcing, keeps a deliberate close respected. |
+| UXP2-K06 | Test whether minikube's network plugin blocks traffic outside an allowlist, and make `KUBERNETES.md` say what was observed. | The doc and the worker disagree, and only a test settles which one is right. |
+
+The fixes are grouped by area, each recorded with before and after evidence in a `ux-pass-2-fixes-<area>.md` file next to this one.
+
 ## Instance left running
 
 The stack is **still running** on purpose. Later LP6 journeys and the LP6.3 capture run use it.

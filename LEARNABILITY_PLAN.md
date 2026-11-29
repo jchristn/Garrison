@@ -78,7 +78,7 @@ The conflicts recorded in `AUTONOMOUS_AGENTS_PLAN.md` section 1.4 still hold. On
 | LP3 | Organization designer | LP0 | Done | 12 / 12 |
 | LP4 | Guided learning: diagrams, Learn page, tours | LP4.1 to LP4.4 none; LP4.5 onward LP2, LP3 | Done | 11 / 11 |
 | LP5 | UX pass 1: design review of the whole dashboard | LP1 to LP4 | Done | 5 / 5 |
-| LP6 | UX pass 2: simulated users on a fresh instance | LP5 | In progress | 3 / 5 |
+| LP6 | UX pass 2: simulated users on a fresh instance | LP5 | In progress | 4 / 5 |
 | LP7 | Release integration | LP6 | In progress | 1 / 5 |
 | LP8 | App appearance | LP0 (before LP6) | Done | 6 / 6 |
 
@@ -483,7 +483,7 @@ This pass follows `~/Code/Agents/requirements/SIMULATED_USER_TESTING.md` in full
 
   Accept: a coverage matrix of journey by persona, each covered or with a stated reason.
 - [x] LP6.3 Whole-dashboard look and sense recheck. Rerun `capture.mjs` on the fresh instance and review every route again after the LP5 fixes, because a fix in one place often moves a problem to another.  Accept: findings `UXP2-nnn` appended with evidence.  | claude 2026-11-28 c29b122c seed 15/15, capture 3,999 shots of 6,648 cells (rest skipped with reasons, none failed), 18 findings UXP2-201 to 218 with eight partial UXP1 regressions in docs/testing/ux-pass-2-recheck.md
-- [ ] LP6.4 Triage with the user. Present a ranked summary and record a decision for every finding.  Accept: every finding has a decision.
+- [x] LP6.4 Triage with the user. Present a ranked summary and record a decision for every finding.  Accept: every finding has a decision.  | claude 2026-11-28 the user chose to fix all 75 and left the six product questions (019, 108, 115, 116, 124, K06) to the coordinator; decisions recorded in UX_PASS_2.md
 - [ ] LP6.5 Fix and verify the approved findings by rerunning their steps on a fresh instance, then tear the instance down (or record what was left running and why).  Accept: the Definition of Done in `SIMULATED_USER_TESTING.md` holds.
 
 ### Phase LP7: Release integration
