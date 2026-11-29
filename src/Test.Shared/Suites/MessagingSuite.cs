@@ -24,7 +24,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Mailboxes and wake-on-message (AUTONOMOUS_AGENTS_PLAN.md phase AA6): the model and inbox-delivery framing, storage
+    /// Mailboxes and wake-on-message (archive/AUTONOMOUS_AGENTS_PLAN.md phase AA6): the model and inbox-delivery framing, storage
     /// with claims and tenant isolation, the line policy matrix, loop guards with a scripted ping-pong, coalescing into one
     /// keeper tick, urgent wakes with and without a keeper, escalations delivered as urgent mail, expiry with a moved clock,
     /// the MCP tools with replay, the REST routes, the agent-inbox channel, and the multi-replica guarantees.

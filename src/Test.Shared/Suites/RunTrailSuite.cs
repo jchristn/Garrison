@@ -23,7 +23,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// The activity trail (LEARNABILITY_PLAN.md phase LP1) and the organization validation dry run (LP3.7a): the JSON shape
+    /// The activity trail (archive/LEARNABILITY_PLAN.md phase LP1) and the organization validation dry run (LP3.7a): the JSON shape
     /// fixed by the dashboard fixture, the batched data-layer reads with tenant isolation, the trail of a plain invoke, a
     /// fan-out with a retry, a message chain, a message loop at the hop cap, an answered escalation, a keeper tick origin,
     /// an approval, effects on and off, the node cap, redaction, cross-tenant 404, the run-token 403, the management MCP

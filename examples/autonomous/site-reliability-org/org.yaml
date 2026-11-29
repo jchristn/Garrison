@@ -1,4 +1,4 @@
-# The site-reliability organization (AA12.2, walkthrough 11.2 in AUTONOMOUS_AGENTS_PLAN.md).
+# The site-reliability organization (AA12.2, walkthrough 11.2 in archive/AUTONOMOUS_AGENTS_PLAN.md).
 #
 # A reliability lead (the CEO) leads three keepers, one each for uptime, latency, and dependencies, and a memory
 # curator that tidies the lead unit's shared memory. The latency and dependency units have a peer line, so the latency

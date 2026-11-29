@@ -1,6 +1,6 @@
 # Autonomy story trials (AA12.7)
 
-These are the four short trials from Part I of `AUTONOMOUS_AGENTS_PLAN.md` ("How we'll know it works"), run on a real harness. AA-076 replaced the month-long keeper trial with short runs, so each trial lasts minutes to an hour. Round 1 found the bugs; round 2 fixed them and reran each trial until it passed twice in a row on one model.
+These are the four short trials from Part I of `archive/AUTONOMOUS_AGENTS_PLAN.md` ("How we'll know it works"), run on a real harness. AA-076 replaced the month-long keeper trial with short runs, so each trial lasts minutes to an hour. Round 1 found the bugs; round 2 fixed them and reran each trial until it passed twice in a row on one model.
 
 ## Round 2 (2026-11-27)
 

@@ -2,7 +2,7 @@
 
 Garrison is two things built on one model. The runtime is a control plane for headless agent harnesses: it accepts requests to run an agent over REST, MCP, or A2A, turns each request into a fully resolved command line, and hands that to a worker that pulls it. The studio (Garrison Agent Studio) sits on top of the runtime and uses it to build, test, deploy, and serve agentic apps: drafts, the agent architect, the playground, promotion, and an end-user app gateway. Nothing in the studio bypasses the runtime. The architect is an agent, playground runs are runs, and an app's conversation is a series of runs with its entry agent. Autonomy, new in 0.3.0, follows the same rule: keepers, organizations, executives, and evaluations start ordinary runs and decide when to start them ([Autonomy on top of the runtime](#autonomy-on-top-of-the-runtime)).
 
-This page describes the parts, how a run moves through them, and the decisions that shape the design. `archive/GARRISON_PLAN.md` and `archive/AGENT_DESIGN_DEPLOY_PLAN.md` have the full decision logs, and `AUTONOMOUS_AGENTS_PLAN.md` has the 0.3.0 decisions.
+This page describes the parts, how a run moves through them, and the decisions that shape the design. `archive/GARRISON_PLAN.md` and `archive/AGENT_DESIGN_DEPLOY_PLAN.md` have the full decision logs, and `archive/AUTONOMOUS_AGENTS_PLAN.md` has the 0.3.0 decisions.
 
 ## The parts
 
@@ -126,7 +126,7 @@ The studio adds no second execution path. It adds configuration that is reviewed
 
 ## Autonomy on top of the runtime
 
-Version 0.3.0 lets agents start work on their own, and it does so the same way the studio did: without a second execution path. A keeper tick is a run of kind `Keeper`, a message that wakes an agent with no keeper is a run of kind `Message`, and every eval case and shadow copy is a run of kind `Eval` or `Shadow`. Leases, fencing, quotas, transcripts, and telemetry apply to all of them unchanged. What 0.3.0 adds sits around that path: a scheduler that decides when to start a run, mailboxes and reports that carry text between runs, an org resolver that says who stands where, and two reviewed paths for change, one for executives and one for evaluation. `AUTONOMOUS_AGENTS_PLAN.md` holds the decisions (AA-nnn) behind each piece.
+Version 0.3.0 lets agents start work on their own, and it does so the same way the studio did: without a second execution path. A keeper tick is a run of kind `Keeper`, a message that wakes an agent with no keeper is a run of kind `Message`, and every eval case and shadow copy is a run of kind `Eval` or `Shadow`. Leases, fencing, quotas, transcripts, and telemetry apply to all of them unchanged. What 0.3.0 adds sits around that path: a scheduler that decides when to start a run, mailboxes and reports that carry text between runs, an org resolver that says who stands where, and two reviewed paths for change, one for executives and one for evaluation. `archive/AUTONOMOUS_AGENTS_PLAN.md` holds the decisions (AA-nnn) behind each piece.
 
 ```text
    people: board members, operators                  runs: a run token calling Garrison's MCP server

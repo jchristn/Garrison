@@ -270,7 +270,7 @@ Most feature phases touch the same layers, and each phase below lists a task per
 | AA10 | The board | AA7 (AA10.4 needs AA8 and AA9) | Done | 12 / 12 |
 | AA11 | Performance signals and org-scale brakes | AA7, AA9 | Done | 10 / 10 |
 | AA12 | Reference examples, trials, and validation | AA1 to AA11 | Done | 8 / 8 |
-| AA13 | Release (last) | every other phase, `LEARNABILITY_PLAN.md` | In progress | 11 / 17 |
+| AA13 | Release (last) | every other phase, `LEARNABILITY_PLAN.md` | In progress | 12 / 17 |
 
 Total tasks: 192.
 
@@ -964,7 +964,7 @@ Touches: repository-wide documentation, website, Postman, SDKs, CI, images.
 - [~] AA13.13 `CHANGELOG.md` `[0.3.0]` section complete and written for people.  Accept: reviewed. | claude 2026-11-27 reader pass in e671da10 (grouped by phase, merged the duplicate schema entries, split two mixed entries, moved the autonomy examples to Added; every original entry kept); the Mux migration entry names the published images that carry the bug (6ee89f9d). Waiting on the user's review
 - [x] AA13.14 Build images with `./build-all.sh` for the approved version.  Accept: images build locally for amd64 and arm64. | claude 2026-11-27 built from 6af4840a with the same Dockerfiles on Docker Build Cloud, one platform per build and loaded locally, not pushed (`./build-all.sh` pushes and moves `latest`, which is AA13.15): `jchristn77/garrison-{server,worker,dashboard}:v0.3.0` are linux/arm64 and `:v0.3.0-amd64` are linux/amd64. The server image reports 0.3.0 and refuses insecure defaults
 - [ ] AA13.15 Publish images and merge (after AA13.17): push images and merge `feature/autonomous-agents` to `main` only after the user's explicit go-ahead and the operator's own test of the gerbil example and the site-reliability org on the release images.  Accept: user approval recorded; images tagged `v0.3.0` (or the approved version); merge commit recorded.
-- [ ] AA13.16 Archive: move this plan to `archive/AUTONOMOUS_AGENTS_PLAN.md`, update `CLAUDE.md` pointers.  Accept: links resolve.
+- [x] AA13.16 Archive: move this plan to `archive/AUTONOMOUS_AGENTS_PLAN.md`, update `CLAUDE.md` pointers.  Accept: links resolve. | claude 2026-11-28 moved to archive/ with archive/LEARNABILITY_PLAN.md at the user's request, ahead of AA13.15; CLAUDE.md, READMEs, docs, examples, and code comments point at archive/
 - [ ] AA13.17 `LEARNABILITY_PLAN.md` complete: the activity trail, the organization designer, the Learn page and tours, and both UX passes, with every LP task `[x]` or `[-]`.  Accept: that plan's Progress Dashboard shows every phase done.  | claude 2026-11-27 added with the learnability plan (LP0.1)
 
 ---

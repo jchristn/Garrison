@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// UX pass capture (LEARNABILITY_PLAN.md LP5.1): screenshot the whole dashboard across viewports, themes, and locales.
+// UX pass capture (archive/LEARNABILITY_PLAN.md LP5.1): screenshot the whole dashboard across viewports, themes, and locales.
 //
 // It extends tableWidths.mjs. It signs in to a running server through a running dashboard dev server and, for every
 // combination of locale, theme, and viewport, captures:

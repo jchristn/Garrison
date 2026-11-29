@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// UX pass seed (LEARNABILITY_PLAN.md LP5.1): stand up a fresh Garrison server and worker from the current source and
+// UX pass seed (archive/LEARNABILITY_PLAN.md LP5.1): stand up a fresh Garrison server and worker from the current source and
 // fill them, through the public REST API only, with enough data that every dashboard route has something to show.
 //
 // What it does, in order:

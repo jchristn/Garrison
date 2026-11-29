@@ -1,6 +1,6 @@
 // The board of an organization (AA10): helpers for BoardView that need no React, so tests can call them directly.
 
-/** Limits of the board forms, matching the server (AUTONOMOUS_AGENTS_PLAN.md AA10 contract). */
+/** Limits of the board forms, matching the server (archive/AUTONOMOUS_AGENTS_PLAN.md AA10 contract). */
 export const BOARD_LIMITS = {
   /** Direction text: 1 to 4000 characters. */
   directionMax: 4000,

@@ -1,4 +1,4 @@
-# The gerbil (AA12.1, walkthrough 11.1 in AUTONOMOUS_AGENTS_PLAN.md): one keeper with one standing job.
+# The gerbil (AA12.1, walkthrough 11.1 in archive/AUTONOMOUS_AGENTS_PLAN.md): one keeper with one standing job.
 #
 # gerbil-keeper watches a status page and a heartbeat file. It checks every 15 minutes, backs off to 4 hours while
 # everything stays healthy, never restarts anything, and asks the on-call role what to do when the page is down on two

@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-Guidance for agents working in this repository. The completed build plans are archived: `archive/GARRISON_PLAN.md` (the original plan and decision log, D- entries) and `archive/AGENT_DESIGN_DEPLOY_PLAN.md` (the 0.2.0 Agent Studio plan, AD entries). Read them for the reasoning behind a design and cite their IDs, but they are no longer annotated; record changes in `CHANGELOG.md`.
+Guidance for agents working in this repository. The build plans are archived: `archive/GARRISON_PLAN.md` (the original plan and decision log, D- entries), `archive/AGENT_DESIGN_DEPLOY_PLAN.md` (the 0.2.0 Agent Studio plan, AD entries), `archive/AUTONOMOUS_AGENTS_PLAN.md` (the 0.3.0 autonomous agents release, `AA<phase>.<n>` tasks and `AA-<nnn>` decisions), and `archive/LEARNABILITY_PLAN.md` (its activity trail, organization designer, Learn page, and UX passes, `LP<phase>.<n>` and `LP-<nnn>`). Read them for the reasoning behind a design and cite their IDs; record changes in `CHANGELOG.md`.
 
-The active plan is `AUTONOMOUS_AGENTS_PLAN.md` (the 0.3.0 autonomous agents release, tasks `AA<phase>.<n>` and decisions `AA-<nnn>`). Work happens on `feature/autonomous-agents`, never directly on `main`. Annotate each task's checkbox as it lands, following section 1.1 of that plan. `LEARNABILITY_PLAN.md` (tasks `LP<phase>.<n>`, decisions `LP-<nnn>`) is part of the same release: the activity trail, the organization designer, the Learn page and tours, and two UX passes. AA13.15 waits for it (AA13.17).
+The 0.3.0 plans were archived on 2026-11-28 with their release tasks still open: the user's reviews (changelog, website), the full test matrix and CI (AA13.11), the release test and merge to `main` (AA13.15), and LP7. Work stays on `feature/autonomous-agents` until that merge, never directly on `main`, and those open tasks are still annotated in the archived files as they land.
 
 ## What Garrison is
 

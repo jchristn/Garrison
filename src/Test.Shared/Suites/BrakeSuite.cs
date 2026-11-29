@@ -27,7 +27,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Brakes (AUTONOMOUS_AGENTS_PLAN.md phase AA3): freezes on agents, deployments, mandates, and apps refuse new runs and
+    /// Brakes (archive/AUTONOMOUS_AGENTS_PLAN.md phase AA3): freezes on agents, deployments, mandates, and apps refuse new runs and
     /// skip keeper wakes; cancelActiveRuns cancels the runs in scope; the autonomy kill switch stops keeper ticks and leaves
     /// ordinary invocations working; a keeper with a tiny daily budget stops, escalates, and resumes after the window; the
     /// per-tick budget lowers the harness budget and refuses an exhausted tick; a freeze applied on one replica is honored by

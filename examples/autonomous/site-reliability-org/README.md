@@ -2,7 +2,7 @@
 
 A small organization of keepers that look after a public site. The reliability lead is the CEO and an executive: it reads its keepers' reports, briefs the board, and proposes changes to the units below it. Three keepers each watch one thing, and a curator keeps the lead unit's shared memory tidy. Peer lines let a keeper hand a problem to the one whose job it is, change rules say which proposals apply without a person, and an approved eval set guards hiring.
 
-This is walkthrough 11.2 of `AUTONOMOUS_AGENTS_PLAN.md`. The guides behind it are [organizations](../../../docs/ORGANIZATIONS.md), [executives](../../../docs/EXECUTIVES.md), [messaging](../../../docs/MESSAGING.md), [reports](../../../docs/REPORTS.md), [escalations](../../../docs/ESCALATIONS.md), [evals](../../../docs/EVALS.md), and [agent memory](../../../docs/AGENT_MEMORY.md).
+This is walkthrough 11.2 of `archive/AUTONOMOUS_AGENTS_PLAN.md`. The guides behind it are [organizations](../../../docs/ORGANIZATIONS.md), [executives](../../../docs/EXECUTIVES.md), [messaging](../../../docs/MESSAGING.md), [reports](../../../docs/REPORTS.md), [escalations](../../../docs/ESCALATIONS.md), [evals](../../../docs/EVALS.md), and [agent memory](../../../docs/AGENT_MEMORY.md).
 
 ## The chart
 

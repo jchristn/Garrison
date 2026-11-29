@@ -2,7 +2,7 @@
 
 One keeper with one standing job. `gerbil-keeper` watches a status page and a heartbeat file. It checks every 15 minutes and backs off to every 4 hours while everything stays healthy. It never restarts anything. When the page is down on two checks in a row, it asks the on-call role what to do. It keeps what it saw in agent memory, so each tick starts from what the last one found.
 
-This is walkthrough 11.1 of `AUTONOMOUS_AGENTS_PLAN.md`, and the [keepers](../../../docs/KEEPERS.md) guide explains every field used here.
+This is walkthrough 11.1 of `archive/AUTONOMOUS_AGENTS_PLAN.md`, and the [keepers](../../../docs/KEEPERS.md) guide explains every field used here.
 
 | File | What it holds |
 |---|---|

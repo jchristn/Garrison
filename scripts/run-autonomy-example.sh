@@ -3,7 +3,7 @@
 #  run-autonomy-example.sh - run the gerbil keeper example (examples/autonomous/gerbil) end to end against a running
 #  Garrison server and worker (AA12.3).
 #
-#  With the fake variant (the default) it plays walkthrough 11.1 of AUTONOMOUS_AGENTS_PLAN.md one tick at a time:
+#  With the fake variant (the default) it plays walkthrough 11.1 of archive/AUTONOMOUS_AGENTS_PLAN.md one tick at a time:
 #    1. healthy     the tick remembers what it saw and completes Quiet; the interval doubles
 #    2. down        the first 503 completes Attention; the interval snaps back to the minimum
 #    3. still-down  the second 503 raises a non-blocking escalation to the on-call role and completes Escalated

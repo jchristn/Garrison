@@ -1,6 +1,6 @@
 # UX pass 2: whole-dashboard look and sense recheck (LP6.3)
 
-LP6.3 in `LEARNABILITY_PLAN.md`. The whole dashboard was captured again on the fresh Compose instance from LP6.1 and every route was reviewed twice: does it look good, and does it make sense? The point of the pass is to see whether the 68 UX pass 1 fixes held, and whether a fix in one place moved a problem somewhere else. Nothing was fixed (LP-012). Findings that LP6.1 already recorded (UXP2-001 to 019 in [ux-pass-2-findings-compose.md](ux-pass-2-findings-compose.md), UXP2-K01 to K09 in [ux-pass-2-minikube.md](ux-pass-2-minikube.md)) are not filed again; where this pass saw them, it says so.
+LP6.3 in `archive/LEARNABILITY_PLAN.md`. The whole dashboard was captured again on the fresh Compose instance from LP6.1 and every route was reviewed twice: does it look good, and does it make sense? The point of the pass is to see whether the 68 UX pass 1 fixes held, and whether a fix in one place moved a problem somewhere else. Nothing was fixed (LP-012). Findings that LP6.1 already recorded (UXP2-001 to 019 in [ux-pass-2-findings-compose.md](ux-pass-2-findings-compose.md), UXP2-K01 to K09 in [ux-pass-2-minikube.md](ux-pass-2-minikube.md)) are not filed again; where this pass saw them, it says so.
 
 ## Capture environment
 

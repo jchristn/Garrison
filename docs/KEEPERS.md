@@ -217,4 +217,4 @@ What a keeper sends at the end of a tick:
 - Manifests: [MANIFESTS.md](MANIFESTS.md#mandate)
 - Prompts: [PROMPTS.md](PROMPTS.md#keepers)
 - Settings: [CONFIGURATION.md](CONFIGURATION.md) (`Autonomy.*`)
-- Design decisions: AA-031 to AA-037 in `AUTONOMOUS_AGENTS_PLAN.md`
+- Design decisions: AA-031 to AA-037 in `archive/AUTONOMOUS_AGENTS_PLAN.md`

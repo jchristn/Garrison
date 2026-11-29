@@ -1,6 +1,6 @@
 # UX pass 1 fixes: learning, tours, first run, and wording
 
-Task LP5.5 in `LEARNABILITY_PLAN.md`, for the findings in `ux-pass-1-sense.md` and `ux-pass-1-visual.md` that cover the Learn page, the tours, the setup wizard and first run, and wording across the dashboard. The user approved fixing every finding and adding a seventh tour (LP4.11). After images are in `ux-pass-1/`, captured from the seeded instance (vite 18955, server 18950) at 1366x768 unless the name says otherwise.
+Task LP5.5 in `archive/LEARNABILITY_PLAN.md`, for the findings in `ux-pass-1-sense.md` and `ux-pass-1-visual.md` that cover the Learn page, the tours, the setup wizard and first run, and wording across the dashboard. The user approved fixing every finding and adding a seventh tour (LP4.11). After images are in `ux-pass-1/`, captured from the seeded instance (vite 18955, server 18950) at 1366x768 unless the name says otherwise.
 
 ## Terms
 

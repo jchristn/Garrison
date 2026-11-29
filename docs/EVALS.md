@@ -483,4 +483,4 @@ Some limits hold whoever asks:
 - A draft eval set version never gates a promotion, and a recent-input eval run never satisfies any gate.
 - An approved eval set version never changes and is never deleted.
 
-The reasoning is in decisions AA-013, AA-024, AA-027, and AA-074 of `AUTONOMOUS_AGENTS_PLAN.md`. The threat model is in [SECURITY.md](SECURITY.md#evaluations-and-shadow-runs).
+The reasoning is in decisions AA-013, AA-024, AA-027, and AA-074 of `archive/AUTONOMOUS_AGENTS_PLAN.md`. The threat model is in [SECURITY.md](SECURITY.md#evaluations-and-shadow-runs).

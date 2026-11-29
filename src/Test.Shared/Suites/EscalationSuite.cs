@@ -28,7 +28,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Escalations (AUTONOMOUS_AGENTS_PLAN.md phase AA2): validation bounds, the REST routes with answer permission and
+    /// Escalations (archive/AUTONOMOUS_AGENTS_PLAN.md phase AA2): validation bounds, the REST routes with answer permission and
     /// tenant isolation, routing to users, roles, and agents, the timeout actions with an injected clock, a keeper woken
     /// once by an answer that arrives in its next tick's input, a Blocking escalation that suspends a run and resumes it on
     /// another worker, the MCP tools with run visibility and replay, the escalations WebSocket channel, and the signed

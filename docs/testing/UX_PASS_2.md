@@ -1,6 +1,6 @@
 # UX pass 2
 
-Simulated users on a fresh instance, phase LP6 in `LEARNABILITY_PLAN.md`. The pass follows `~/Code/Agents/requirements/SIMULATED_USER_TESTING.md`: stand the product up from the docs as written, use it as a particular person would, record what goes wrong with evidence, and change nothing. This file holds the Docker Compose half of LP6.1 and the first-time evaluator journey from LP6.2. The minikube half is in [ux-pass-2-minikube.md](ux-pass-2-minikube.md). Findings are numbered `UXP2-nnn` and listed in [ux-pass-2-findings-compose.md](ux-pass-2-findings-compose.md).
+Simulated users on a fresh instance, phase LP6 in `archive/LEARNABILITY_PLAN.md`. The pass follows `~/Code/Agents/requirements/SIMULATED_USER_TESTING.md`: stand the product up from the docs as written, use it as a particular person would, record what goes wrong with evidence, and change nothing. This file holds the Docker Compose half of LP6.1 and the first-time evaluator journey from LP6.2. The minikube half is in [ux-pass-2-minikube.md](ux-pass-2-minikube.md). Findings are numbered `UXP2-nnn` and listed in [ux-pass-2-findings-compose.md](ux-pass-2-findings-compose.md).
 
 ## Environment
 

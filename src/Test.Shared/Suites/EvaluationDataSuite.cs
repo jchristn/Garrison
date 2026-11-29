@@ -20,7 +20,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Evaluation data contract (AUTONOMOUS_AGENTS_PLAN.md AA9.1 and AA9.2): enums, model clamps, identifiers, settings,
+    /// Evaluation data contract (archive/AUTONOMOUS_AGENTS_PLAN.md AA9.1 and AA9.2): enums, model clamps, identifiers, settings,
     /// schema version 54 on both providers, eval sets with tags, cases with checks and files, approved sets that do not
     /// change (an edit opens the next version as a Draft), eval runs with compare-and-set status and atomic counters, case
     /// results with check results, shadow trials, canary releases with steps, the run columns, and tenant isolation.

@@ -1,4 +1,4 @@
-// Organization canvas sources (LP3.1, LEARNABILITY_PLAN.md section 6.4). OrgCanvas draws one organization and sends
+// Organization canvas sources (LP3.1, archive/LEARNABILITY_PLAN.md section 6.4). OrgCanvas draws one organization and sends
 // every change through a source, so the same canvas edits a studio draft and a published organization's working tree.
 // Plain functions (no JSX, no React Flow) so Node-based tests can import them.
 //

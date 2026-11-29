@@ -330,4 +330,4 @@ Some things are closed to executives on purpose, and stay closed whatever rules 
 - Freezes, escalation answers, approvals, and mandate publishes outside the draft path. A run token is refused on the mandate publish route.
 - The playground. Executives cannot try draft agent revisions until evaluations exist to judge them (AA9).
 
-The archived reasoning is in decisions AA-022, AA-023, and AA-068 to AA-073 of `AUTONOMOUS_AGENTS_PLAN.md`. The threat model is in [SECURITY.md](SECURITY.md#executive-authority).
+The archived reasoning is in decisions AA-022, AA-023, and AA-068 to AA-073 of `archive/AUTONOMOUS_AGENTS_PLAN.md`. The threat model is in [SECURITY.md](SECURITY.md#executive-authority).

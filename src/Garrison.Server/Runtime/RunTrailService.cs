@@ -16,7 +16,7 @@ namespace Garrison.Server.Runtime
     using Garrison.Server.Services;
 
     /// <summary>
-    /// Builds the activity trail of a run (LEARNABILITY_PLAN.md section 6.2): it walks back from the run to where the work
+    /// Builds the activity trail of a run (archive/LEARNABILITY_PLAN.md section 6.2): it walks back from the run to where the work
     /// started (LP-003), then forward breadth first through child runs, fan-out groups, retries, messages and the runs they
     /// woke, reports, escalations, approvals, and effect journal entries, reading each level in batches by identifier set.
     /// Records are deduplicated, the walk stops at the caps in <see cref="RunTrailSettings"/> (LP-001), steps the caller

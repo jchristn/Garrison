@@ -24,7 +24,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// The board (AUTONOMOUS_AGENTS_PLAN.md phase AA10): the aggregate board route, the board's direction to the top agent
+    /// The board (archive/AUTONOMOUS_AGENTS_PLAN.md phase AA10): the aggregate board route, the board's direction to the top agent
     /// and how its next tick frames it, briefs requested in the tick input and the BoardBrief notification, board
     /// conversations with the top agent, and permissions (BoardMember scoped to one organization, cross-tenant 404).
     /// </summary>

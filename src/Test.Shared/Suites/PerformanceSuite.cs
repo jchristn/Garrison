@@ -24,7 +24,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Performance signals (AUTONOMOUS_AGENTS_PLAN.md AA11.1 to AA11.3, AA11.10): rollups per agent and unit subtree over a
+    /// Performance signals (archive/AUTONOMOUS_AGENTS_PLAN.md AA11.1 to AA11.3, AA11.10): rollups per agent and unit subtree over a
     /// window against seeded runs, the subordinate performance tool for unit leads (their subtree only), scheduled checks
     /// (EvalSet triggers) whose results appear in performance, and agents refused on EvalSet triggers and check results.
     /// </summary>

@@ -351,7 +351,7 @@ The website at [usegarrison.ai](https://usegarrison.ai) tells the same story wit
 
 Autonomy is the newest and least proven part of an alpha product. Try a keeper on the fake harness first, then give it a real harness with a small spend cap, and keep the kill switch in reach while you learn how it behaves.
 
-See [the scope matrix](docs/REMAINING_PLAN_MATRIX.md) for completed and deferred work, [the active plan](AUTONOMOUS_AGENTS_PLAN.md) for each 0.3.0 task, [the latest acceptance report](docs/testing/D063_VALIDATION.md) for the bounded local recovery, continuation, and cache evidence, and [CHANGELOG.md](CHANGELOG.md) for what changed in this release. Larger capacity acceptance is deferred; those results do not establish a universal throughput or latency guarantee.
+See [the scope matrix](docs/REMAINING_PLAN_MATRIX.md) for completed and deferred work, [the 0.3.0 plan](archive/AUTONOMOUS_AGENTS_PLAN.md) for each 0.3.0 task, [the latest acceptance report](docs/testing/D063_VALIDATION.md) for the bounded local recovery, continuation, and cache evidence, and [CHANGELOG.md](CHANGELOG.md) for what changed in this release. Larger capacity acceptance is deferred; those results do not establish a universal throughput or latency guarantee.
 
 ## AOT support
 

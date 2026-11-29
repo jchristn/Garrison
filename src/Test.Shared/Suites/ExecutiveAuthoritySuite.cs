@@ -25,7 +25,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Executive authority and pre-authorized change (AUTONOMOUS_AGENTS_PLAN.md phase AA8): the subtree an executive may
+    /// Executive authority and pre-authorized change (archive/AUTONOMOUS_AGENTS_PLAN.md phase AA8): the subtree an executive may
     /// change, the hard limits on its drafts, change classes and rule matching, OrgSubtree deployment validation, change
     /// rule routes that only people may write, rule-applied drafts recorded as org revisions that rollback undoes, the
     /// executive system prompt, the proposal channel event, and the OrgProposalApplied notification.

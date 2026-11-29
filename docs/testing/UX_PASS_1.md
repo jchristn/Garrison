@@ -1,6 +1,6 @@
 # UX pass 1
 
-Design review of the whole dashboard, task LP5 in `LEARNABILITY_PLAN.md`. This file holds the environment the screenshots came from and the reviewers' findings (`UXP1-nnn`).
+Design review of the whole dashboard, task LP5 in `archive/LEARNABILITY_PLAN.md`. This file holds the environment the screenshots came from and the reviewers' findings (`UXP1-nnn`).
 
 ## Environment
 

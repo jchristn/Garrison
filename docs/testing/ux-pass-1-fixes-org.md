@@ -1,6 +1,6 @@
 # UX pass 1 fixes: organizations, the org designer, the board, and keepers
 
-Task LP5.5 in `LEARNABILITY_PLAN.md`. One row per finding from `ux-pass-1-visual.md` and `ux-pass-1-sense.md`. After images are in `ux-pass-1/`. The large organizations (15, 50, and 200 units) were stubbed with Playwright `page.route` over the seeded site reliability organization.
+Task LP5.5 in `archive/LEARNABILITY_PLAN.md`. One row per finding from `ux-pass-1-visual.md` and `ux-pass-1-sense.md`. After images are in `ux-pass-1/`. The large organizations (15, 50, and 200 units) were stubbed with Playwright `page.route` over the seeded site reliability organization.
 
 | ID | What changed | Commit | After image | Status |
 |---|---|---|---|---|

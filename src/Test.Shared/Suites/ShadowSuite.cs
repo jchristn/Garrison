@@ -24,7 +24,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Shadow trials (AUTONOMOUS_AGENTS_PLAN.md AA9.7, AA9.12, AA-027, R7): sampling and linking, the default comparer,
+    /// Shadow trials (archive/AUTONOMOUS_AGENTS_PLAN.md AA9.7, AA9.12, AA-027, R7): sampling and linking, the default comparer,
     /// the shadow tool policy, a shadow run refused on every effect (effectful tool, message, memory write, report,
     /// escalation, file write-back) while its permission prompt is denied, an end-to-end trial on the fake harness whose
     /// source run is unaffected while three candidates agree, diverge, and fail, the end-time sweep, and the routes.

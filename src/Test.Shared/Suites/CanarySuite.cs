@@ -23,7 +23,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Canary releases (AUTONOMOUS_AGENTS_PLAN.md AA9.8, AA9.12): the weight scale and step rules, a failing candidate
+    /// Canary releases (archive/AUTONOMOUS_AGENTS_PLAN.md AA9.8, AA9.12): the weight scale and step rules, a failing candidate
     /// rolled back at step one with its weights restored and CanaryRolledBack notified, a healthy candidate advanced to
     /// 100 percent and promoted, the eval gate, abort, and the routes and MCP tools.
     /// </summary>

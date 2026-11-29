@@ -28,7 +28,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// The evaluation engine (AUTONOMOUS_AGENTS_PLAN.md AA9.3 to AA9.6, AA9.11 to AA9.14): scorers and the judge's
+    /// The evaluation engine (archive/AUTONOMOUS_AGENTS_PLAN.md AA9.3 to AA9.6, AA9.11 to AA9.14): scorers and the judge's
     /// template, case and run scoring, authorship separation, hidden case redaction, the eval runner on the fake harness
     /// (ten cases, judge checks, recent inputs, budget, cancel), the eval-run WebSocket channel, the eval routes and MCP
     /// tools, and promotion gates.

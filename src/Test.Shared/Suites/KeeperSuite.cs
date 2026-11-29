@@ -25,7 +25,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Keepers (AUTONOMOUS_AGENTS_PLAN.md phase AA1): interval math and model clamps, mandate CRUD with validation, RBAC,
+    /// Keepers (archive/AUTONOMOUS_AGENTS_PLAN.md phase AA1): interval math and model clamps, mandate CRUD with validation, RBAC,
     /// reference guards, and tenant isolation, scripted keeper ticks through the fake harness (reported outcome, first
     /// report wins, backoff, recent summaries in the next input, the keeper system fragment, Unreported runs),
     /// single-flight with Skipped ticks and recovery of an interrupted claim, exactly-once ticks across three replicas, and

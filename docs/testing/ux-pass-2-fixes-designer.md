@@ -1,6 +1,6 @@
 # UX pass 2 fixes: the organization designer and canvas
 
-Task LP6.5 in `LEARNABILITY_PLAN.md`. One row per finding from `ux-pass-2-findings-journeys.md` and `ux-pass-2-recheck.md` in the designer area. Each fix was checked on a server built from source into a folder of its own (`scratchpad/seed-designer`; a first run used a shared `--out` folder whose server build another agent overwrote, so every check was run again on the rebuilt server) by `dashboard/tests/audit/seed.mjs` (REST 19400, MCP 19401, worker 19410, dashboard dev server 19405, steps `sre`, `invokes`, and `chain`), in the `default` tenant's `site-reliability-org` and `support-desk-org`, at 1366x768 unless the row says otherwise. After images are in `ux-pass-2/`.
+Task LP6.5 in `archive/LEARNABILITY_PLAN.md`. One row per finding from `ux-pass-2-findings-journeys.md` and `ux-pass-2-recheck.md` in the designer area. Each fix was checked on a server built from source into a folder of its own (`scratchpad/seed-designer`; a first run used a shared `--out` folder whose server build another agent overwrote, so every check was run again on the rebuilt server) by `dashboard/tests/audit/seed.mjs` (REST 19400, MCP 19401, worker 19410, dashboard dev server 19405, steps `sre`, `invokes`, and `chain`), in the `default` tenant's `site-reliability-org` and `support-desk-org`, at 1366x768 unless the row says otherwise. After images are in `ux-pass-2/`.
 
 | ID | What changed | Commit | After image | Status |
 |---|---|---|---|---|

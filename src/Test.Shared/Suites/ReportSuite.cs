@@ -27,7 +27,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Reports (AUTONOMOUS_AGENTS_PLAN.md phase AA5): model bounds, insert-only storage with children and metric series,
+    /// Reports (archive/AUTONOMOUS_AGENTS_PLAN.md phase AA5): model bounds, insert-only storage with children and metric series,
     /// the visibility matrix (author, app entry agent as manager, peers, people), the MCP tools with replay, the
     /// report-digest in a manager keeper's tick input, the REST routes, the signed ReportUnhealthy notification, and the
     /// reports WebSocket channel.

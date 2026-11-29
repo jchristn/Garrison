@@ -2,7 +2,7 @@
 
 ## 0.3.0 autonomous agents
 
-Updated 2026-11-26. The 0.3.0 release is tracked task by task in [AUTONOMOUS_AGENTS_PLAN.md](../AUTONOMOUS_AGENTS_PLAN.md), which is the source of truth for its scope; this matrix only records where it stands and which older deferred items it settles. Every feature phase, AA0 to AA11, is done. What remains is validation and release: the reference examples, story trials on a real harness, simulated users, and the security and accessibility addenda (AA12), then the documentation, website, Postman, SDK, test, image, and merge tasks of AA13. The k3s multi-replica validation and the 72-hour soak were removed from the plan (AA-029), and the month-long keeper trial was dropped in favor of short trials (AA-076).
+Updated 2026-11-26. The 0.3.0 release is tracked task by task in [archive/AUTONOMOUS_AGENTS_PLAN.md](../archive/AUTONOMOUS_AGENTS_PLAN.md), which is the source of truth for its scope; this matrix only records where it stands and which older deferred items it settles. Every feature phase, AA0 to AA11, is done. What remains is validation and release: the reference examples, story trials on a real harness, simulated users, and the security and accessibility addenda (AA12), then the documentation, website, Postman, SDK, test, image, and merge tasks of AA13. The k3s multi-replica validation and the 72-hour soak were removed from the plan (AA-029), and the month-long keeper trial was dropped in favor of short trials (AA-076).
 
 | Phase | Capability | Scope |
 |---|---|---|
@@ -20,7 +20,7 @@ Updated 2026-11-26. The 0.3.0 release is tracked task by task in [AUTONOMOUS_AGE
 | AA11 | Performance signals and org-scale brakes | Complete |
 | AA12 | Examples, trials, benchmarks, simulated users, security and accessibility addenda | In progress |
 | AA13 | Release | In progress |
-| LP0 to LP7 | Learnability ([LEARNABILITY_PLAN.md](../LEARNABILITY_PLAN.md)): activity trail, organization designer, Learn page and tours, two UX passes | In progress |
+| LP0 to LP7 | Learnability ([archive/LEARNABILITY_PLAN.md](../archive/LEARNABILITY_PLAN.md)): activity trail, organization designer, Learn page and tours, two UX passes | In progress |
 
 Three items below change status because of AA9. Canary releases cover traffic splitting by deployment weight with error-rate and eval-score thresholds (P12.24) and automated step promotion with rollback (P12.45). Shadow trials compare a candidate's outputs with its source's on real inputs, which covers part of P12.23; a general view comparing any two runs stays deferred.
 

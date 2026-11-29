@@ -24,7 +24,7 @@ namespace Test.Shared.Suites
     using Touchstone.Core;
 
     /// <summary>
-    /// Organizations (AUTONOMOUS_AGENTS_PLAN.md phase AA7): storage and tenant isolation, tree validation rules, revisions
+    /// Organizations (archive/AUTONOMOUS_AGENTS_PLAN.md phase AA7): storage and tenant isolation, tree validation rules, revisions
     /// with publish and rollback of the tree and pinned mandates, the chain of command in messaging, reports, memory, and
     /// escalations, subtree budgets, organization freezes, member awareness tools, the REST routes, and the organization
     /// channel.
