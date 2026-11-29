@@ -32,6 +32,7 @@ export default function TrailSequence({ trail, selectedId, onSelect, onOpen }) {
   const uid = useId().replace(/[^A-Za-z0-9_-]/g, '');
   const markerId = `trail-arrow-${uid}`;
   const hatchId = `trail-hatch-${uid}`;
+  const clipBase = `trail-clip-${uid}`;
   const scrollRef = useRef(null);
   const [available, setAvailable] = useState(0);
   const [overflow, setOverflow] = useState({ end: false, bottom: false });
@@ -220,7 +221,7 @@ export default function TrailSequence({ trail, selectedId, onSelect, onOpen }) {
             </g>
           ))}
 
-          {layout.nodes.map((node) => {
+          {layout.nodes.map((node, index) => {
             const tone = stateTone(node.state);
             const redacted = node.kind === 'Redacted';
             const active = node.id === activeId;
@@ -236,7 +237,7 @@ export default function TrailSequence({ trail, selectedId, onSelect, onOpen }) {
                 data-testid="trail-step"
                 role="button"
                 tabIndex={active ? 0 : -1}
-                aria-label={stepAriaLabel(t, node, lng)}
+                aria-label={stepAriaLabel(t, node, lng, { whoShown: false })}
                 aria-current={node.isFocus ? 'true' : undefined}
                 onClick={() => {
                   onSelect?.(node.id);
@@ -251,15 +252,23 @@ export default function TrailSequence({ trail, selectedId, onSelect, onOpen }) {
                   <rect x={node.x - 4} y={node.y - 4} width={node.width + 8} height={node.height + 8} rx="9" className={`trail-step-ring ${active ? 'is-selected-ring' : 'is-focus-ring'}`} data-testid="trail-step-ring" />
                 )}
                 <rect x={node.x} y={node.y} width={node.width} height={node.height} rx="6" className="trail-step-box" fill={redacted ? `url(#${hatchId})` : undefined} />
-                <text x={textX} y={node.y + 16} textAnchor={anchor} className="trail-step-title">
-                  {stepTitle(t, node).length > titleChars && <title>{stepTitle(t, node)}</title>}
-                  {short(stepTitle(t, node), titleChars)}
+                {/*
+                  Each line holds its whole text and the box clips what does not fit, so the step's name (which holds
+                  the whole text) contains what the box shows (WCAG 2.5.3, Label in Name); a "..." cut would not. A
+                  cut line shows in full as a tooltip. The trailing space keeps the two lines apart as words.
+                */}
+                <clipPath id={`${clipBase}-${index}`}>
+                  <rect x={node.x + 4} y={node.y} width={Math.max(0, node.width - 8)} height={node.height} />
+                </clipPath>
+                <text x={textX} y={node.y + 16} textAnchor={anchor} className="trail-step-title" clipPath={`url(#${clipBase}-${index})`} {...tip(stepTitle(t, node).length > titleChars ? stepTitle(t, node) : '')}>
+                  {stepTitle(t, node)}
+                  {!redacted && ' '}
                 </text>
                 {!redacted && (
                   <>
                     <ToneIcon tone={tone} x={iconX} y={node.y + 23} />
-                    <text x={detailX} y={node.y + 33} textAnchor={anchor} className="trail-step-detail">
-                      {short(stepDetail(t, node, lng), detailChars)}
+                    <text x={detailX} y={node.y + 33} textAnchor={anchor} className="trail-step-detail" clipPath={`url(#${clipBase}-${index})`} {...tip(stepDetail(t, node, lng).length > detailChars ? stepDetail(t, node, lng) : '')}>
+                      {stepDetail(t, node, lng)}
                     </text>
                   </>
                 )}

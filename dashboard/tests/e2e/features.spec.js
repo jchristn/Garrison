@@ -27,19 +27,22 @@ test('runs table shows telemetry columns with defaults and the column picker', a
   await login(page);
   await page.goto('/dashboard/runs');
   const headers = page.locator('.data-table thead th');
-  await expect(headers.filter({ hasText: 'TTFT' })).toHaveCount(1);
   await expect(headers.filter({ hasText: 'Duration' })).toHaveCount(1);
-  // Input tokens is in the column picker, hidden by default so the runs table fits at 1366 px.
+  // TTFT and Input tokens are in the column picker, hidden by default so the runs table, with Run kind and
+  // Caller (UXP1-V011), fits at 1366 px.
+  await expect(headers.filter({ hasText: 'TTFT' })).toHaveCount(0);
   await expect(headers.filter({ hasText: 'Input tokens' })).toHaveCount(0);
   await expect(headers.filter({ hasText: 'Streaming' })).toHaveCount(0);
-  await expect(page.locator('.data-table tbody tr').first()).toContainText('1.21 s');
 
   await page.getByTestId('column-picker').click();
+  await page.locator('.column-picker-item').filter({ hasText: /^\s*TTFT\s*$/ }).locator('input').check();
   for (const label of ['Streaming', 'Queue time', 'Tokens/s', 'Tool calls', 'Cached tokens', 'Reasoning tokens']) {
     await page.locator('.column-picker-item', { hasText: label }).locator('input').check();
   }
   await page.keyboard.press('Escape');
   await expect(headers.filter({ hasText: 'Streaming' })).toHaveCount(1);
+  await expect(headers.filter({ hasText: 'TTFT' })).toHaveCount(1);
+  await expect(page.locator('.data-table tbody tr').first()).toContainText('1.21 s');
   // run_0003 has no measurable streaming time, so it shows the translated placeholder.
   const row3 = page.locator('.data-table tbody tr', { hasText: 'run_0003' });
   await expect(row3).toContainText('n/a');
@@ -78,7 +81,7 @@ test('explainers can be dismissed and reopened, and the choice persists', async 
   await expect(page.getByTestId('explainer-agents')).toBeVisible();
   for (const [path, topic] of [
     ['/dashboard/agents?tab=deployments', 'deployments'],
-    ['/dashboard/configuration', 'harnessProfiles'],
+    ['/dashboard/connections', 'harnessProfiles'],
     ['/dashboard/configuration?tab=prompt-templates', 'promptTemplates'],
     ['/dashboard/configuration?tab=secrets', 'secrets'],
     ['/dashboard/configuration?tab=mcp-servers', 'mcpServers'],
@@ -243,6 +246,8 @@ test('home, request history, run detail, and tables export their data', async ({
   expect(requests.body.toString('utf8').split('\r\n')[0]).toContain('bucket_start_utc');
 
   await page.goto('/dashboard/runs/run_0001');
+  // The phase chart sits in the folded telemetry panel (UXP1-V010).
+  await page.getByTestId('run-telemetry-toggle').click();
   const phases = await exportAs(page, 'export-run-phases', 'csv');
   expect(phases.name).toBe('garrison_run-phases_run_0001_agent-echo-agent.csv');
   expect(phases.body.toString('utf8').split('\r\n')[0]).toBe('phase,duration_ms,share');
@@ -256,8 +261,8 @@ test('home, request history, run detail, and tables export their data', async ({
   const table = await exportAs(page, 'export-table-runs', 'csv');
   expect(table.name).toBe('garrison_runs_page-1.csv');
   const header = table.body.toString('utf8').split('\r\n')[0];
-  expect(header).toContain('Run,Agent,Status');
-  expect(header).toContain('TTFT');
+  // The export holds the visible columns; TTFT is in the column picker (UXP1-V011).
+  expect(header).toContain('Run,Agent,Run kind,Caller,Status,Duration');
   expect(table.body.toString('utf8').split('\r\n')[1]).toMatch(/^run_0001,echo-agent,/);
 });
 

@@ -8,7 +8,7 @@ import i18n from '../i18n';
 import TableFrame from '../components/TableFrame';
 import RowActions from '../components/RowActions';
 import { ErrorBanner } from '../components/States';
-import { columnWidthClass } from '../components/DataTable';
+import DataTable, { columnWidthClass } from '../components/DataTable';
 import { TooltipLayer } from '../components/Tooltip';
 import { ToastProvider } from '../context/ToastContext';
 
@@ -49,6 +49,25 @@ afterEach(() => {
 });
 
 describe('table states', () => {
+  it('lets the keyboard reach a table that scrolls sideways, and only then', () => {
+    const items = [{ id: 'a', name: 'alpha', createdUtc: '', description: 'd' }];
+    mount(<DataTable columns={COLUMNS.slice(0, 3)} items={items} testId="fits" />);
+    expect(q('.table-scroll').classList.contains('is-overflowing')).toBe(false);
+    expect(q('.table-scroll').hasAttribute('tabindex')).toBe(false);
+    unmount();
+    const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1200);
+    const frame = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
+    try {
+      mount(<DataTable columns={COLUMNS.slice(0, 3)} items={items} testId="wide" />);
+      expect(q('.table-scroll').classList.contains('is-overflowing')).toBe(true);
+      expect(q('.table-scroll').getAttribute('tabindex')).toBe('0');
+      unmount();
+    } finally {
+      wide.mockRestore();
+      frame.mockRestore();
+    }
+  });
+
   it('shows a load error in place of the rows, with no record count or empty message', () => {
     mount(<TableFrame tableId="states-error" columns={COLUMNS} items={[]} totalRecords={0} pageNumber={1} pageSize={25} onPageChange={() => {}} error={<div className="error-banner">Boom</div>} emptyMessage="No records match the current filters." />);
     expect(q('[data-testid="table-error"]').textContent).toContain('Boom');

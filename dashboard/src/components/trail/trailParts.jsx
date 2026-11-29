@@ -70,11 +70,19 @@ export function stepDetail(t, node, lng) {
   return parts.join(' · ');
 }
 
-/** The words a screen reader hears for a step (kind, agent, state, focus). */
-export function stepAriaLabel(t, node, lng) {
+/**
+ * The words a screen reader hears for a step (kind, agent, state, focus), in the order the step shows them so the name
+ * contains the visible label (WCAG 2.5.3, Label in Name). A graph card shows the agent between its title and its state
+ * line; a sequence box does not show the agent (`whoShown` false), so there the agent follows the two shown lines and
+ * is left out when the title already names it.
+ */
+export function stepAriaLabel(t, node, lng, { whoShown = true } = {}) {
+  const title = stepTitle(t, node);
+  const detail = stepDetail(t, node, lng);
   const who = node.agentName || node.callerName || '';
-  const parts = [stepTitle(t, node), who, stepDetail(t, node, lng), node.isFocus ? t('trail.focusRun') : ''].filter(Boolean);
-  return parts.join(', ');
+  const focus = node.isFocus ? t('trail.focusRun') : '';
+  const parts = whoShown ? [title, who, detail, focus] : [title, detail, who && !title.includes(who) ? who : '', focus];
+  return parts.filter(Boolean).join(', ');
 }
 
 /** The name of a lane: the agent, or "Caller" for the caller lane. */

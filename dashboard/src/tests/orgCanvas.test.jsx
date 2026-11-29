@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import i18n from '../i18n';
 import OrgUnitPanel from '../components/studio/canvas/OrgUnitPanel';
 import { operationBody } from '../utils/studioCanvas';
-import { COLLAPSE_ABOVE_UNITS, ORG_LAYOUT, absoluteX, ancestorsOf, defaultCollapsed, descendantCount, shownMembers, UNIT_OPERATIONS, canvasOrganizations, defaultOrganization, layoutOrg, orgSummary, orgToFlow, parsePeerId, peerId, unitAgentChoices, unitHeaderHeight, unitLabel } from '../utils/orgCanvas';
+import { COLLAPSE_ABOVE_UNITS, ORG_LAYOUT, absoluteX, ancestorsOf, defaultCollapsed, descendantCount, focusWhenReady, shownMembers, UNIT_OPERATIONS, canvasOrganizations, defaultOrganization, layoutOrg, orgSummary, orgToFlow, parsePeerId, peerId, unitAgentChoices, unitHeaderHeight, unitLabel } from '../utils/orgCanvas';
 import { graphOf, orgCanvasState } from '../../tests/e2e/canvasMocks.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -125,6 +125,40 @@ describe('organization graph', () => {
   it('explains each new field code', () => {
     for (const code of ['OneRoot', 'UnitNameTaken', 'UnitNotFound', 'UnitHasChildren', 'NoSuchPeerLine', 'OrganizationDeleted', 'PeerNotFound']) expect(t(`common.fieldCodes.${code}`), code).not.toBe(`common.fieldCodes.${code}`);
     for (const op of UNIT_OPERATIONS) expect(t(`components.studio.canvas.operations.${op}`), op).not.toBe(`components.studio.canvas.operations.${op}`);
+  });
+
+  it('focuses a new unit once it can take focus, tries again on later frames, and gives up', () => {
+    const frames = [];
+    const raf = (fn) => frames.push(fn);
+    const caf = vi.fn();
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    // Not drawn yet, then drawn but refusing focus (React Flow hides a node until it is measured), then focusable.
+    let step = 0;
+    const done = vi.fn();
+    focusWhenReady(() => (step === 0 ? null : step === 1 ? { focus: () => {}, ownerDocument: document } : button), done, { raf, caf });
+    expect(done).not.toHaveBeenCalled();
+    step = 1;
+    frames.shift()();
+    expect(done).not.toHaveBeenCalled();
+    step = 2;
+    frames.shift()();
+    expect(done).toHaveBeenCalledWith(true);
+    expect(document.activeElement).toBe(button);
+    expect(frames).toHaveLength(0);
+
+    const never = vi.fn();
+    focusWhenReady(() => null, never, { frames: 3, raf, caf });
+    while (frames.length) frames.shift()();
+    expect(never).toHaveBeenCalledWith(false);
+
+    const stopped = vi.fn();
+    const stop = focusWhenReady(() => null, stopped, { raf, caf });
+    stop();
+    expect(caf).toHaveBeenCalled();
+    frames.length = 0;
+    expect(stopped).not.toHaveBeenCalled();
+    button.remove();
   });
 });
 

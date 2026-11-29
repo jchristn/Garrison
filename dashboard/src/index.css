@@ -514,6 +514,7 @@ button[aria-disabled="true"]:hover { filter: none; }
 @media (max-width: 560px) { .auto-refresh-label { display: none; } }
 
 .table-scroll { overflow-x: auto; }
+.table-scroll:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .data-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
 .data-table th {
   text-align: start;

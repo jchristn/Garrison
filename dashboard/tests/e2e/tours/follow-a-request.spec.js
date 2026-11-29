@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { installMocks } from '../mocks.js';
+import { installMocks, run } from '../mocks.js';
 import { expectFinished, login, refuseDialogs, walkTour } from './tourHelpers.js';
 
 test.beforeEach(async ({ page }) => {
@@ -19,6 +19,17 @@ test.beforeEach(async ({ page }) => {
   await page.route(/\/v1\.0\/api\/tenants\/[^/]+\/runs\/([^/]+)\/trail(\?.*)?$/, (route) => {
     const id = /\/runs\/([^/]+)\/trail/.exec(new URL(route.request().url()).pathname)[1];
     return route.fulfill({ status: 200, contentType: 'application/json', body: fixture.split('"run_b2"').join(JSON.stringify(id)) });
+  });
+  // The tour opens the newest run that is a hop of a longer request (UXP1-S010), so the newest run here was woken by a
+  // message from another run; without one the tour offers the example instead.
+  await page.route(/\/v1\.0\/api\/tenants\/[^/]+\/runs(\?.*)?$/, (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const url = new URL(route.request().url());
+    const pageSize = Number(url.searchParams.get('pageSize') || 25);
+    const objects = [];
+    for (let i = 1; i <= Math.min(6, pageSize); i++) objects.push(run(i));
+    objects[0] = { ...objects[0], kind: 'Message', depth: 1, parentRunId: 'run_0002', rootRunId: 'run_0002' };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pageNumber: 1, pageSize, totalCount: 6, totalPages: 1, objects }) });
   });
 });
 

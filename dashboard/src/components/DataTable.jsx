@@ -110,7 +110,8 @@ export default function DataTable({
 
   return (
     <>
-    <div ref={scrollRef} className={edge ? `table-scroll ${edge}` : 'table-scroll'} aria-busy={loading || undefined}>
+    {/* A table wider than its frame scrolls sideways, so the frame takes keyboard focus and arrow keys scroll it. */}
+    <div ref={scrollRef} className={edge ? `table-scroll ${edge}` : 'table-scroll'} tabIndex={edge ? 0 : undefined} aria-busy={loading || undefined}>
       <table className={compact ? 'data-table compact' : 'data-table'} data-testid={testId}>
         <thead>
           <tr>

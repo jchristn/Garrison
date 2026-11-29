@@ -77,7 +77,7 @@ test('the setup wizard credential step shows the guide', async ({ page }) => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ objects: [], totalRecords: 0, skip: 0, maxResults: 1, endOfResults: true }) })
   );
   await login(page);
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByTestId('secret-guide')).toHaveAttribute('data-kind', 'AnthropicApiKey');
   await page.locator('#wiz-secret-kind').selectOption('ClaudeCodeOAuthToken');
   await expect(page.getByTestId('secret-guide')).toContainText('claude setup-token');

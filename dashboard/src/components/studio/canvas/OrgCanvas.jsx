@@ -6,7 +6,7 @@ import ConfirmModal from '../../ConfirmModal';
 import { PlusIcon } from '../../Icons';
 import { tip } from '../../Tooltip';
 import { readStored, writeStored } from '../../../utils/studio';
-import { absoluteX, ancestorsOf, defaultCollapsed, descendantCount, layoutOrg, orgSummary, parsePeerId, peerId, unitHeaderHeight, unitLabel } from '../../../utils/orgCanvas';
+import { absoluteX, ancestorsOf, defaultCollapsed, descendantCount, focusWhenReady, layoutOrg, orgSummary, parsePeerId, peerId, unitHeaderHeight, unitLabel } from '../../../utils/orgCanvas';
 import { ORG_HISTORY_LIMIT, draftOrgSource, inverseSteps } from '../../../utils/orgCanvasSource';
 import CanvasUnitNode from './CanvasUnitNode';
 import OrgUnitPanel from './OrgUnitPanel';
@@ -357,16 +357,18 @@ export default function OrgCanvas({ draft, graph, source = null, scopeId = '', b
   }, [rfNodes.length, shownKey, organization, fitTree]);
   const nested = flow.units.some((u) => u.children.length > 0);
 
-  // Focus a unit the person just added, so the keyboard flow continues from it.
+  // Focus a unit the person just added, so the keyboard flow continues from it. React Flow shows a new node only once
+  // it has measured it, so the focus is tried again on the next frames until it takes.
   useEffect(() => {
     const id = focusNext.current;
-    if (!id) return;
+    if (!id) return undefined;
     const quoted = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : String(id).replace(/["\\]/g, '\\$&');
-    const el = wrapperRef.current?.querySelector(`.react-flow__node[data-id="${quoted}"]`);
-    if (el) {
-      focusNext.current = null;
-      el.focus();
-    }
+    return focusWhenReady(
+      () => wrapperRef.current?.querySelector(`.react-flow__node[data-id="${quoted}"]`),
+      () => {
+        if (focusNext.current === id) focusNext.current = null;
+      }
+    );
   });
 
   const showUnit = (name) => {

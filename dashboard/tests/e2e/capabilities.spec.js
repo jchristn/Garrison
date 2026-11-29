@@ -125,8 +125,8 @@ test('keeps Edit and Delete of derived entries disabled and explains why', async
   await row(page, 'libreoffice').locator('td').nth(1).click();
   const modal = page.locator('.modal');
   await expect(modal.getByTestId('capability-detail')).toHaveAttribute('data-origin', 'Derived');
-  await expect(modal.getByTestId('capability-locked')).toContainText("Change the profile's tool probes instead.");
-  await expect(modal.getByTestId('capability-warning')).toContainText('Workers probe libreoffice as soffice --version, which another harness profile defined first.');
+  await expect(modal.getByTestId('capability-locked')).toContainText("Change the connection's tool probes instead.");
+  await expect(modal.getByTestId('capability-warning')).toContainText('Workers probe libreoffice as soffice --version, which another connection defined first.');
   await expect(modal.getByTestId('capability-hints')).toHaveAttribute('data-status', 'Unknown');
   await expect(modal.locator('[data-item="medianDurationMs"] .detail-item-value')).toHaveText('Unknown');
   await expect(modal.locator('[data-item="meanCostUsd"] .detail-item-value')).toHaveText('Unknown');
@@ -262,7 +262,9 @@ test('edits tool probes on a tenant harness profile', async ({ page }) => {
   await page.goto('/dashboard/configuration?tab=harness-profiles');
   await page.locator('.data-table tbody tr', { hasText: 'profile-2' }).locator('td').nth(1).click();
   const modal = page.locator('.modal');
-  await expect(modal.locator('[data-field="toolProbes"], label[for="harnessProfiles-toolProbes"]').first()).toBeVisible();
+  // The connection editor keeps tool probes under Advanced launch settings.
+  await modal.locator('.connection-advanced > summary').click();
+  await expect(modal.getByRole('button', { name: 'Add tool probe' })).toBeVisible();
   await modal.getByRole('button', { name: 'Add tool probe' }).click();
   const probe = modal.locator('.object-list').filter({ has: page.locator('#ol-0-executable') }).locator('.object-list-row').first();
   await probe.locator('#ol-0-name').fill('pandoc');
