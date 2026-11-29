@@ -148,6 +148,20 @@ describe('TrailSequence', () => {
     expect(hidden.querySelector('.trail-step-detail')).toBeNull();
   });
 
+  it('names each step with the words its box shows, in order, so the name contains the visible label (WCAG 2.5.3)', () => {
+    mount(<TrailSequence trail={fixture} />);
+    const words = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const steps = [...document.querySelectorAll('g.trail-step')];
+    expect(steps.length).toBeGreaterThan(0);
+    for (const g of steps) {
+      expect(g.querySelector('title'), g.getAttribute('data-step-id')).toBeNull();
+      expect(words(g.getAttribute('aria-label')), g.getAttribute('data-step-id')).toContain(words(g.textContent));
+    }
+    const caller = fixture.nodes.find((n) => n.kind === 'Caller' && n.callerName);
+    const name = step(caller.id).getAttribute('aria-label');
+    expect(name.split(caller.callerName)).toHaveLength(2);
+  });
+
   it('moves between steps with the arrow keys and opens one with Enter', () => {
     const onSelect = vi.fn();
     const onOpen = vi.fn();
