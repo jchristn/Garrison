@@ -75,12 +75,12 @@ The conflicts recorded in `AUTONOMOUS_AGENTS_PLAN.md` section 1.4 still hold. On
 | LP0 | Plan wiring | none | Done | 2 / 2 |
 | LP1 | Activity trail: server | LP0 | Done | 14 / 14 |
 | LP2 | Activity trail: dashboard | LP1.5 (API shape) | In progress (LP2.10 spec not run) | 9 / 10 |
-| LP3 | Organization designer | LP0 | In progress | 1 / 12 |
+| LP3 | Organization designer | LP0 | In progress | 6 / 12 |
 | LP4 | Guided learning: diagrams, Learn page, tours | LP4.1 to LP4.4 none; LP4.5 onward LP2, LP3 | In progress | 10 / 11 |
-| LP5 | UX pass 1: design review of the whole dashboard | LP1 to LP4 | In progress | 0 / 5 |
+| LP5 | UX pass 1: design review of the whole dashboard | LP1 to LP4 | Done | 5 / 5 |
 | LP6 | UX pass 2: simulated users on a fresh instance | LP5 | Not started | 0 / 5 |
 | LP7 | Release integration | LP6 | Not started | 0 / 5 |
-| LP8 | App appearance | LP0 (before LP6) | Not started | 0 / 6 |
+| LP8 | App appearance | LP0 (before LP6) | In progress | 5 / 6 |
 
 Total tasks: 70.
 
@@ -441,13 +441,13 @@ Field names on the agentic app (REST, manifests, SDKs, the app page config), cam
 
 This pass covers every route, not only the new ones. It asks two questions of each one: does it look good, and does it make sense? Nothing is fixed during the review (LP-012).
 
-- [~] LP5.1 Capture. Stand up a seeded instance with the gerbil and site reliability examples, runs, a three-hop message chain, an escalation, a canary, and an eval. Extend `dashboard/tests/audit/tableWidths.mjs` into `dashboard/tests/audit/capture.mjs`, which screenshots every route, tab, detail page, and modal opened from a row action. It captures:
+- [x] LP5.1 Capture. Stand up a seeded instance with the gerbil and site reliability examples, runs, a three-hop message chain, an escalation, a canary, and an eval. Extend `dashboard/tests/audit/tableWidths.mjs` into `dashboard/tests/audit/capture.mjs`, which screenshots every route, tab, detail page, and modal opened from a row action. It captures:
   - 1366x768, 1280x800, 768x1024, and 390x844;
   - light and dark;
   - English and German, plus Japanese at 1366.
 
-  It also captures the loading, empty, and error states using mocked responses where the live instance cannot produce them. Record the environment (commit, image tags, ports) at the top of `docs/testing/UX_PASS_1.md`.  Accept: a coverage matrix of route by viewport by theme by locale, with every cell captured or a stated reason.  | claude 2026-11-27 tooling done: `dashboard/tests/audit/seed.mjs` and `capture.mjs`; first full capture at a7e7829d (3,994 cells captured, the rest skipped with reasons, none failed) and the environment header in `docs/testing/UX_PASS_1.md`. Final capture pending after LP4
-- [ ] LP5.2 Visual review against the visual parts of `DASHBOARD_STYLE_AND_USABILITY.md` (Look and Feel, Controls, Data Tables, Responsive, Accessibility, Error and Empty States), done by a reviewer who did not build LP1 to LP4. It checks:
+  It also captures the loading, empty, and error states using mocked responses where the live instance cannot produce them. Record the environment (commit, image tags, ports) at the top of `docs/testing/UX_PASS_1.md`.  Accept: a coverage matrix of route by viewport by theme by locale, with every cell captured or a stated reason.  | claude 2026-11-27 tooling done: `dashboard/tests/audit/seed.mjs` and `capture.mjs`; first full capture at a7e7829d (3,994 cells captured, the rest skipped with reasons, none failed) and the environment header in `docs/testing/UX_PASS_1.md`. recaptures of every fixed route during LP5.5 (the last, 577 shots at 1366, 1280, and 390 in en and de, light and dark, none failed, recorded in `UX_PASS_1.md`)
+- [x] LP5.2 Visual review against the visual parts of `DASHBOARD_STYLE_AND_USABILITY.md` (Look and Feel, Controls, Data Tables, Responsive, Accessibility, Error and Empty States), done by a reviewer who did not build LP1 to LP4. It checks:
   - spacing, alignment, and type scale;
   - visual hierarchy, and nested card clutter;
   - contrast in both themes;
@@ -457,17 +457,17 @@ This pass covers every route, not only the new ones. It asks two questions of ea
   - canvas and trail density at 15, 50, and 200 nodes;
   - focus rings.
 
-  Accept: findings `UXP1-nnn` with severity, route, viewport, theme, screenshot, and the expected and actual results.
-- [ ] LP5.3 Sense-making review by a second reviewer who reads only the dashboard and the docs. For each route:
+  Accept: findings `UXP1-nnn` with severity, route, viewport, theme, screenshot, and the expected and actual results.  | claude 2026-11-28 40 findings UXP1-V001 to V040 (5 High, 20 Medium, 15 Low) in `docs/testing/ux-pass-1-visual.md` with screenshots in `ux-pass-1/`
+- [x] LP5.3 Sense-making review by a second reviewer who reads only the dashboard and the docs. For each route:
   - Does it answer the three questions in "Product Standard"?
   - Are labels and terms the ones the docs and the Learn page use?
   - Is the next step obvious from each empty state?
   - Do links between related records exist both ways?
   - Do the tours and diagrams match what the pages actually do?
 
-  The reviewer also walks the six tours.  Accept: findings appended to `UX_PASS_1.md` in the same format.
-- [ ] LP5.4 Triage. Show the user a ranked summary, ask which findings to fix, and record each decision (fix, defer with reason, decline) in the report.  Accept: every finding has a decision from the user.
-- [ ] LP5.5 Fix and verify. Fix the approved findings in grouped commits, recapture the affected cells, and attach before and after screenshots to each finding.  Accept: every approved finding verified; lint, build, and targeted vitests pass.
+  The reviewer also walks the six tours.  Accept: findings appended to `UX_PASS_1.md` in the same format.  | claude 2026-11-28 28 findings UXP1-S001 to S028 (3 High, 15 Medium, 10 Low) in `docs/testing/ux-pass-1-sense.md`, linked from `UX_PASS_1.md`; six tours walked
+- [x] LP5.4 Triage. Show the user a ranked summary, ask which findings to fix, and record each decision (fix, defer with reason, decline) in the report.  Accept: every finding has a decision from the user.  | claude 2026-11-28 b76ba192: the user chose to fix all 68 and add a seventh tour (LP4.11); recorded in `UX_PASS_1.md`
+- [x] LP5.5 Fix and verify. Fix the approved findings in grouped commits, recapture the affected cells, and attach before and after screenshots to each finding.  Accept: every approved finding verified; lint, build, and targeted vitests pass.  | claude 2026-11-28 all 68 fixed with after images: records `ux-pass-1-fixes-{trail,org,tables,pages,learning}.md` (3fae8f91 to 08d2b544) and the server changes and leftovers in `UX_PASS_1.md` (2b97f843 run filters, board needsAttention, NoRootUnit; 3f37908f dashboard leftovers and phone tour steps; c44b27ae; 16475d4a S004 cross-links). Touchstone run-trail, board, organizations, db on both providers 119/119; SDK harnesses and check-api-docs pass; lint, build, targeted vitests pass; e2e written or updated, not run
 
 ### Phase LP6: UX pass 2, simulated users on a fresh instance
 
