@@ -2067,6 +2067,10 @@ tr.eval-result-failing td:first-child { box-shadow: inset 4px 0 0 var(--color-da
 .proposal-evidence { display: flex; flex-direction: column; gap: var(--spacing-xs); min-width: 0; }
 .proposal-evidence-list { margin: 0; }
 .proposal-evidence-list li { overflow-wrap: anywhere; }
+/* A link inside running text (an evidence row reads as a sentence: the eval set, its status, score, and date) is
+   underlined like Markdown links and .button-link, so it does not rely on color alone (WCAG 1.4.1, axe
+   link-in-text-block; the dark primary is too close to the body text). Standalone board links stay plain (UXP1-V033). */
+.proposal-evidence-list a { text-decoration: underline; text-underline-offset: 2px; }
 .board-spend-chart { gap: var(--spacing-md); }
 .board-spend-unit { font-weight: 600; margin-bottom: var(--spacing-xs); }
 .board-brief-body { display: flex; flex-direction: column; gap: var(--spacing-xs); min-width: 0; }

@@ -10,6 +10,7 @@
 import { test, expect } from '@playwright/test';
 import axe from 'axe-core';
 import { installMocks, installControlledStream, pushRunEvent, pushRunFrame, board, mockRun, orgProposal } from './mocks.js';
+import { findTour } from '../../src/config/tours.js';
 
 const json = (status, body) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -224,17 +225,30 @@ test('sends a message to the CEO, streams the reply, and continues the conversat
 
 test('the guided tour stops at Autonomy and the board (AA10.8)', async ({ page }) => {
   await login(page);
+  // Guided tour opens the tour list (LP4.5, LP4.7): First look has the Autonomy stop and Watch an organization starts
+  // at the board.
+  const card = page.getByTestId('tour-card');
   await page.locator('.sidebar-utility').nth(1).click();
-  const card = page.locator('.tour-card');
-  await expect(card).toBeVisible();
+  await page.getByTestId('tour-picker-start-first-look').click();
+  const steps = findTour('first-look').steps;
   const titles = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < steps.length; i++) {
+    await expect(card).toHaveAttribute('data-tour-step', steps[i].id, { timeout: 10000 });
     titles.push(await card.locator('h3').textContent());
-    await card.getByRole('button', { name: /^(Next|Done)$/ }).click();
+    if (i < steps.length - 1) await page.getByTestId('tour-next').click();
   }
-  expect(titles).toContain('Autonomy');
-  expect(titles).toContain('The board');
-  await expect(card).toBeHidden();
+  expect(titles).toContain('Agents that work on their own');
+  await page.getByTestId('tour-done').click();
+  await expect(card).toHaveCount(0);
+
+  await page.locator('.sidebar-utility').nth(1).click();
+  await page.getByTestId('tour-picker-start-watch-an-organization').click();
+  await expect(card).toHaveAttribute('data-tour-step', 'board', { timeout: 10000 });
+  await expect(card.locator('h3')).toHaveText('The board');
+  await expect(page).toHaveURL(/\/dashboard\/board\/org_\d+/);
+  await expect(page.getByTestId('board-chart')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
 });
 
 test('the setup wizard creates a first keeper on the fake harness deployment (AA10.8)', async ({ page }) => {
