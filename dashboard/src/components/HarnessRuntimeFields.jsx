@@ -22,9 +22,13 @@ export default function HarnessRuntimeFields({ profile, value, onChange, disable
   </div>;
 }
 
-/** Referencing forms link to the central editor instead of copying endpoint settings. */
-export function HarnessRuntimeSummary({ profile, showManage = true }) {
+/**
+ * Referencing forms link to the central editor instead of copying endpoint settings. With nothing chosen it says to
+ * configure a connection only when the list has nothing to choose (`hasChoices` false); otherwise it shows nothing.
+ */
+export function HarnessRuntimeSummary({ profile, showManage = true, hasChoices = false }) {
   const { t } = useTranslation();
+  if (!profile && hasChoices) return null;
   if (!profile) return showManage ? <Link target="_blank" rel="noopener noreferrer" to={pathFor('harnessProfiles')} {...tip(t('tips.runtime.configureFirst'))}>{t('runtime.configureFirst')}</Link> : <p className="field-hint">{t('runtime.configureFirst')}</p>;
   const runtime = profile.runtimeConfiguration || {};
   // UXP2-101: a built-in connection has no model or endpoint of its own; say what it runs with instead.

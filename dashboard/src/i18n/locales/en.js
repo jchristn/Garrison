@@ -11223,3 +11223,82 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
   }
  }
 });
+
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "messages": {
+  "wait": {
+   "badge": "Waiting: {{reason}}",
+   "labels": {
+    "KillSwitch": "Kill switch",
+    "WakeLimit": "Wake limit",
+    "KeeperInactive": "No active keeper",
+    "RecipientMissing": "Recipient missing",
+    "CallerNotPermitted": "Sender not permitted",
+    "Frozen": "Frozen",
+    "BudgetExhausted": "Budget used up",
+    "NoActiveDeployment": "No active deployment",
+    "AgentInactive": "Agent inactive",
+    "RunRefused": "Run refused",
+    "WakeFailed": "Wake failed"
+   },
+   "reasons": {
+    "KillSwitch": "It did not wake the recipient because the tenant's autonomy kill switch is on. Urgent mail waits like normal mail until the switch is turned off.",
+    "WakeLimit": "It did not wake the recipient because the recipient already had Messaging.UrgentWakesPerHour urgent wakes in the last hour. It waits for the next tick or garrison_read_inbox.",
+    "KeeperInactive": "It did not wake the recipient because none of its keepers is active. Resume a keeper, or the message waits for garrison_read_inbox.",
+    "RecipientMissing": "It did not wake the recipient because the recipient agent was not found.",
+    "CallerNotPermitted": "It did not wake the recipient because the person behind the send may not run that agent in this tenant.",
+    "Frozen": "It did not wake the recipient because its deployment or app is frozen. It waits until the freeze is lifted.",
+    "BudgetExhausted": "It did not wake the recipient because an organization unit budget caps that agent.",
+    "NoActiveDeployment": "It did not wake the recipient because the agent has no active deployment with a weight above zero. Add or activate one.",
+    "AgentInactive": "It did not wake the recipient because the recipient agent is inactive.",
+    "RunRefused": "It did not wake the recipient because the server refused the run that would have carried it. The detail below says why.",
+    "WakeFailed": "It did not wake the recipient because the wake failed with an error. The detail below says what went wrong."
+   },
+   "unknown": "It did not wake the recipient ({{reason}}).",
+   "recorded": "Recorded {{when}}.",
+   "normal": "Normal mail waits in the inbox until the recipient's next keeper tick or its next garrison_read_inbox call.",
+   "urgentNoReason": "Urgent mail wakes the recipient at once. No reason for a wait was recorded, so it is probably about to be delivered."
+  }
+ },
+ "trail": {
+  "drawer": {
+   "redactedNeeds": "To see it, you need {{operation}} on {{resource}}. An administrator can give it to you with a role."
+  }
+ },
+ "wizard": {
+  "keeper": {
+   "quietSummary": "Sample keeper tick on the fake harness: nothing to check, so nothing to do."
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "unreportedFix": "A model does that when the keeper's objective asks it to. The fake harness does not unless its script calls the tool: the setup wizard's sample keeper runs on a deployment whose mcpInvoke parameter makes that call, so its ticks report Quiet."
+  }
+ },
+ "resources": {
+  "messages": {
+   "columns": {
+    "reason": "Rejection or wait"
+   }
+  }
+ },
+ "common": {
+  "generic": {
+   "choose": "Choose one"
+  }
+ }
+});

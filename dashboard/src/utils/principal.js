@@ -22,6 +22,18 @@ export function roleKey(principal) {
   return 'roles.user';
 }
 
+/**
+ * The principal's role as shown in the top bar: a system or tenant administrator by that title, a signed-in user by the
+ * names of the roles they hold (token details roleNames, for example "Editor"), and otherwise the generic label.
+ */
+export function roleText(t, principal) {
+  // TenantMember is the base role every user of a tenant gets; it names the role only when it is the only one.
+  const all = Array.isArray(principal?.roleNames) ? principal.roleNames.filter(Boolean) : [];
+  const names = all.length > 1 ? all.filter((n) => n !== 'TenantMember') : all;
+  if (!principal?.isAdmin && !principal?.isTenantAdmin && principal?.principalType !== 'Credential' && principal?.principalType !== 'Run' && names.length) return names.join(', ');
+  return t(roleKey(principal));
+}
+
 /** Whether a principal may see a route with the given requirement. */
 export function allowed(requires, principal) {
   const caps = principalCaps(principal);

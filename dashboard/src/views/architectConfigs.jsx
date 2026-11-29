@@ -212,7 +212,7 @@ export const architectsConfig = {
     return [
       field(t, 'name', 'text', { required: true, placeholder: 'architect' }),
       field(t, 'harnessProfileId', 'select', { label: t('runtime.connection'), required: true, options: keep(profiles, d?.harnessProfileId), hint: t('runtime.pickConnection') }),
-      { name: 'runtimeSummary', type: 'custom', label: t('runtime.connection'), tip: t('runtime.pickConnection'), render: () => <HarnessRuntimeSummary profile={profile} /> },
+      { name: 'runtimeSummary', type: 'custom', label: t('runtime.connection'), tip: t('runtime.pickConnection'), render: () => <HarnessRuntimeSummary profile={profile} hasChoices={profiles.length > 0} /> },
       { name: 'architectOptions', type: 'custom', label: t('runtime.advancedArchitect'), tip: t('tips.studio.architect.promptId'), render: (data, { onChange, disabled, errors }) => <details className="connection-advanced" open={mode !== 'create'}><summary>{t('runtime.advancedArchitect')}</summary><FormFields fields={[
         field(t, 'description', 'textarea', { rows: 2 }),
         field(t, 'architectPromptTemplateId', 'select', { required: true, options: keep(prompts, data.architectPromptTemplateId), hint: architectPromptHint(t, '', mode === 'edit') }),

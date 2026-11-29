@@ -6,7 +6,7 @@ import PageHeader from '../components/PageHeader';
 import CopyableId from '../components/CopyableId';
 import JsonViewerModal from '../components/JsonViewerModal';
 import SendMessageModal from '../components/SendMessageModal';
-import { MessageRejectionBadge, MessageStatusBadge, MessageUrgencyBadge } from '../components/MessageBadges';
+import { MessageRejectionBadge, MessageStatusBadge, MessageUrgencyBadge, MessageWaitBadge, messageWaitText } from '../components/MessageBadges';
 import { EmptyNote, EmptyState, ErrorBanner, LoadingState } from '../components/States';
 import { CodeIcon } from '../components/Icons';
 import { tip } from '../components/Tooltip';
@@ -106,6 +106,20 @@ function ThreadMessage({ m, t, lng, picked, canReply, replyDenied, onReply }) {
         <div className="message-rejected-note" data-testid="thread-rejection">
           <MessageRejectionBadge reason={m.rejectionReason} t={t} />
           <span className="message-text">{m.rejectionDetail || t('views.messageThread.noDetail')}</span>
+        </div>
+      )}
+      {m.status === 'Queued' && m.waitReason && (
+        <div className="message-rejected-note" data-testid="thread-wait-reason">
+          <MessageWaitBadge message={m} t={t} />
+          <span className="message-text">
+            {messageWaitText(t, m.waitReason)} {m.waitReasonUtc && t('messages.wait.recorded', { when: formatRelativeTime(m.waitReasonUtc, lng) })}
+          </span>
+          {m.waitDetail && <span className="message-text text-muted">{m.waitDetail}</span>}
+        </div>
+      )}
+      {m.status === 'Queued' && !m.waitReason && (
+        <div className="message-rejected-note" data-testid="thread-wait-reason">
+          <span className="message-text text-muted">{t(m.urgency === 'Urgent' ? 'messages.wait.urgentNoReason' : 'messages.wait.normal')}</span>
         </div>
       )}
       {m.body ? (

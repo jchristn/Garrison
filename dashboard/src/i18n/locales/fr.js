@@ -11171,3 +11171,82 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
   }
  }
 });
+
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+ "messages": {
+  "wait": {
+   "badge": "En attente : {{reason}}",
+   "labels": {
+    "KillSwitch": "Arrêt d'urgence",
+    "WakeLimit": "Limite de réveils",
+    "KeeperInactive": "Aucun gardien actif",
+    "RecipientMissing": "Destinataire introuvable",
+    "CallerNotPermitted": "Expéditeur non autorisé",
+    "Frozen": "Gelé",
+    "BudgetExhausted": "Budget épuisé",
+    "NoActiveDeployment": "Aucun déploiement actif",
+    "AgentInactive": "Agent inactif",
+    "RunRefused": "Exécution refusée",
+    "WakeFailed": "Réveil en échec"
+   },
+   "reasons": {
+    "KillSwitch": "Il n'a pas réveillé le destinataire, car l'arrêt d'urgence de l'autonomie du locataire est activé. Le courrier urgent attend comme le courrier normal jusqu'à ce qu'il soit désactivé.",
+    "WakeLimit": "Il n'a pas réveillé le destinataire, car celui-ci a déjà eu Messaging.UrgentWakesPerHour réveils urgents au cours de la dernière heure. Il attend le prochain cycle ou garrison_read_inbox.",
+    "KeeperInactive": "Il n'a pas réveillé le destinataire, car aucun de ses gardiens n'est actif. Reprenez un gardien, sinon le message attend garrison_read_inbox.",
+    "RecipientMissing": "Il n'a pas réveillé le destinataire, car l'agent destinataire est introuvable.",
+    "CallerNotPermitted": "Il n'a pas réveillé le destinataire, car la personne à l'origine de l'envoi ne peut pas exécuter cet agent dans ce locataire.",
+    "Frozen": "Il n'a pas réveillé le destinataire, car son déploiement ou son application est gelé. Il attend la levée du gel.",
+    "BudgetExhausted": "Il n'a pas réveillé le destinataire, car le budget d'une unité de l'organisation plafonne cet agent.",
+    "NoActiveDeployment": "Il n'a pas réveillé le destinataire, car l'agent n'a aucun déploiement actif de poids supérieur à zéro. Créez-en un ou activez-en un.",
+    "AgentInactive": "Il n'a pas réveillé le destinataire, car l'agent destinataire est inactif.",
+    "RunRefused": "Il n'a pas réveillé le destinataire, car le serveur a refusé l'exécution qui l'aurait porté. Le détail ci-dessous en donne la raison.",
+    "WakeFailed": "Il n'a pas réveillé le destinataire, car le réveil a échoué avec une erreur. Le détail ci-dessous dit ce qui s'est passé."
+   },
+   "unknown": "Il n'a pas réveillé le destinataire ({{reason}}).",
+   "recorded": "Enregistré {{when}}.",
+   "normal": "Le courrier normal attend dans la boîte de réception jusqu'au prochain cycle du gardien du destinataire ou à son prochain appel de garrison_read_inbox.",
+   "urgentNoReason": "Le courrier urgent réveille le destinataire aussitôt. Aucune raison d'attente n'a été enregistrée : il va sans doute être remis."
+  }
+ },
+ "trail": {
+  "drawer": {
+   "redactedNeeds": "Pour la voir, il vous faut {{operation}} sur {{resource}}. Un administrateur peut vous le donner avec un rôle."
+  }
+ },
+ "wizard": {
+  "keeper": {
+   "quietSummary": "Cycle du gardien d'exemple sur le harnais factice : rien à vérifier, donc rien à faire."
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "unreportedFix": "Un modèle le fait quand l'objectif du gardien le demande. Le harnais factice ne le fait que si son script appelle l'outil : le gardien d'exemple de l'assistant de configuration tourne sur un déploiement dont le paramètre mcpInvoke fait cet appel, donc ses cycles signalent Calme."
+  }
+ },
+ "resources": {
+  "messages": {
+   "columns": {
+    "reason": "Refus ou attente"
+   }
+  }
+ },
+ "common": {
+  "generic": {
+   "choose": "Choisissez"
+  }
+ }
+});

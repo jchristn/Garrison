@@ -5577,3 +5577,24 @@ tips.views.studio.discardPending = "Elimina definitivamente questa bozza dopo la
   "tenantNamed": "Stai lavorando nel tenant {{name}} ({{tenant}}). Tutti i record e le esecuzioni che vedi gli appartengono."
  }
 });
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "resources": {
+  "messages": {
+   "reason": "Perché le protezioni anti-ciclo hanno rifiutato il messaggio, con il dettaglio; oppure, per un messaggio urgente in coda, perché non ha svegliato il destinatario. Vuoto altrimenti."
+  }
+ }
+});

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { GITHUB_URL } from '../utils/constants';
-import { roleKey } from '../utils/principal';
+import { roleText } from '../utils/principal';
 import LanguageSelector from './LanguageSelector';
 import CopyButton from './CopyButton';
 import { tip } from './Tooltip';
@@ -51,7 +51,7 @@ export default function Topbar({ onToggleSidebar, health, live }) {
               <code className="topbar-truncate" dir="auto">{principal.principalName}</code>
             </span>
           )}
-          <span className="topbar-chip role topbar-hide-mobile" {...tip(t('tips.topbar.role'))}>{t(roleKey(principal))}</span>
+          <span className="topbar-chip role topbar-hide-mobile" {...tip(t('tips.topbar.role'))}>{roleText(t, principal)}</span>
           <span className={`topbar-chip live-chip ${live ? 'on' : ''}`} {...tip(t(live ? 'tips.topbar.liveOn' : 'tips.topbar.liveOff'))}>
             <RefreshIcon size={12} />
             <span className="topbar-hide-narrow">{live ? t('topbar.live') : t('topbar.polling')}</span>

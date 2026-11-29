@@ -11218,3 +11218,82 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
   }
  }
 });
+
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "messages": {
+  "wait": {
+   "badge": "Wartet: {{reason}}",
+   "labels": {
+    "KillSwitch": "Not-Aus",
+    "WakeLimit": "Weck-Limit",
+    "KeeperInactive": "Kein aktiver Wächter",
+    "RecipientMissing": "Empfänger fehlt",
+    "CallerNotPermitted": "Absender nicht berechtigt",
+    "Frozen": "Eingefroren",
+    "BudgetExhausted": "Budget aufgebraucht",
+    "NoActiveDeployment": "Keine aktive Bereitstellung",
+    "AgentInactive": "Agent inaktiv",
+    "RunRefused": "Lauf abgelehnt",
+    "WakeFailed": "Wecken fehlgeschlagen"
+   },
+   "reasons": {
+    "KillSwitch": "Der Empfänger wurde nicht geweckt, weil der Autonomie-Not-Aus des Mandanten aktiv ist. Dringende Post wartet wie normale Post, bis er ausgeschaltet wird.",
+    "WakeLimit": "Der Empfänger wurde nicht geweckt, weil er in der letzten Stunde schon Messaging.UrgentWakesPerHour dringende Weckrufe hatte. Die Nachricht wartet auf den nächsten Zyklus oder garrison_read_inbox.",
+    "KeeperInactive": "Der Empfänger wurde nicht geweckt, weil keiner seiner Wächter aktiv ist. Setzen Sie einen Wächter fort, sonst wartet die Nachricht auf garrison_read_inbox.",
+    "RecipientMissing": "Der Empfänger wurde nicht geweckt, weil der empfangende Agent nicht gefunden wurde.",
+    "CallerNotPermitted": "Der Empfänger wurde nicht geweckt, weil die Person hinter dem Senden diesen Agenten in diesem Mandanten nicht ausführen darf.",
+    "Frozen": "Der Empfänger wurde nicht geweckt, weil seine Bereitstellung oder App eingefroren ist. Die Nachricht wartet, bis das Einfrieren aufgehoben ist.",
+    "BudgetExhausted": "Der Empfänger wurde nicht geweckt, weil ein Budget einer Organisationseinheit diesen Agenten begrenzt.",
+    "NoActiveDeployment": "Der Empfänger wurde nicht geweckt, weil der Agent keine aktive Bereitstellung mit einem Gewicht über null hat. Legen Sie eine an oder aktivieren Sie eine.",
+    "AgentInactive": "Der Empfänger wurde nicht geweckt, weil der empfangende Agent inaktiv ist.",
+    "RunRefused": "Der Empfänger wurde nicht geweckt, weil der Server den Lauf abgelehnt hat, der die Nachricht getragen hätte. Das Detail unten nennt den Grund.",
+    "WakeFailed": "Der Empfänger wurde nicht geweckt, weil das Wecken mit einem Fehler fehlschlug. Das Detail unten nennt den Fehler."
+   },
+   "unknown": "Der Empfänger wurde nicht geweckt ({{reason}}).",
+   "recorded": "Erfasst {{when}}.",
+   "normal": "Normale Post wartet im Posteingang bis zum nächsten Wächter-Zyklus des Empfängers oder seinem nächsten Aufruf von garrison_read_inbox.",
+   "urgentNoReason": "Dringende Post weckt den Empfänger sofort. Es wurde kein Grund für ein Warten erfasst, sie wird also wohl gleich zugestellt."
+  }
+ },
+ "trail": {
+  "drawer": {
+   "redactedNeeds": "Um ihn zu sehen, brauchen Sie {{operation}} auf {{resource}}. Ein Administrator kann Ihnen das mit einer Rolle geben."
+  }
+ },
+ "wizard": {
+  "keeper": {
+   "quietSummary": "Zyklus des Beispiel-Wächters auf dem Fake-Harness: nichts zu prüfen, also nichts zu tun."
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "unreportedFix": "Ein Modell tut das, wenn das Ziel des Wächters es verlangt. Der Fake-Harness tut es nur, wenn sein Skript das Werkzeug aufruft: Der Beispiel-Wächter des Einrichtungsassistenten läuft auf einer Bereitstellung, deren Parameter mcpInvoke diesen Aufruf macht, daher melden seine Zyklen Ruhig."
+  }
+ },
+ "resources": {
+  "messages": {
+   "columns": {
+    "reason": "Ablehnung oder Warten"
+   }
+  }
+ },
+ "common": {
+  "generic": {
+   "choose": "Bitte wählen"
+  }
+ }
+});

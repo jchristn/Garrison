@@ -8,7 +8,7 @@ import { ErrorBanner, LoadingState } from '../components/States';
 import { Badge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { APP_VERSION, DOCS_URL, GITHUB_URL, STUDIO_DOCS_URL, WEBSITE_URL } from '../utils/constants';
-import { roleKey } from '../utils/principal';
+import { roleText } from '../utils/principal';
 import { errorMessage } from '../utils/errors';
 import { formatDateTime } from '../i18n/formatters';
 import { enumLabel } from '../utils/enums';
@@ -142,7 +142,7 @@ export default function ServerInfoView() {
           <h2 className="section-title">{t('views.serverInfo.principal')}</h2>
           <Row label={t('views.serverInfo.principalName')} tip={t('tips.views.serverInfo.principalName')} value={principal?.principalName} />
           <Row label={t('views.serverInfo.principalType')} tip={t('tips.views.serverInfo.principalType')} value={principal?.principalType ? enumLabel(t, 'principalType', principal.principalType) : null} />
-          <Row label={t('views.serverInfo.role')} tip={t('tips.views.serverInfo.role')} value={t(roleKey(principal))} />
+          <Row label={t('views.serverInfo.role')} tip={t('tips.views.serverInfo.role')} value={roleText(t, principal)} />
           <Row label={t('views.serverInfo.tenant')} tip={t('tips.views.serverInfo.tenant')} value={principal?.tenantId ? <code>{principal.tenantId}</code> : null} copy={principal?.tenantId} />
           <Row label={t('views.serverInfo.expires')} tip={t('tips.views.serverInfo.expires')} value={principal?.expiresUtc ? formatDateTime(principal.expiresUtc, i18n.language) : null} />
         </section>

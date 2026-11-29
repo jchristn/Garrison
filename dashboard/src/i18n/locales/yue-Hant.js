@@ -11124,3 +11124,82 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
   }
  }
 });
+
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+ "messages": {
+  "wait": {
+   "badge": "等緊：{{reason}}",
+   "labels": {
+    "KillSwitch": "緊急停止掣",
+    "WakeLimit": "喚醒上限",
+    "KeeperInactive": "冇啟用緊嘅守護者",
+    "RecipientMissing": "搵唔到收件人",
+    "CallerNotPermitted": "寄件人冇權限",
+    "Frozen": "已凍結",
+    "BudgetExhausted": "預算用晒",
+    "NoActiveDeployment": "冇啟用緊嘅部署",
+    "AgentInactive": "代理程式未啟用",
+    "RunRefused": "執行被拒",
+    "WakeFailed": "喚醒失敗"
+   },
+   "reasons": {
+    "KillSwitch": "冇喚醒收件人，因為租戶嘅自主緊急停止掣開咗。熄咗之前，緊急郵件會同普通郵件一樣等。",
+    "WakeLimit": "冇喚醒收件人，因為佢喺過去一個鐘已經有 Messaging.UrgentWakesPerHour 次緊急喚醒。訊息會等下一次週期或者 garrison_read_inbox。",
+    "KeeperInactive": "冇喚醒收件人，因為佢嘅守護者冇一個係啟用緊。恢復一個守護者，唔係訊息就會等 garrison_read_inbox。",
+    "RecipientMissing": "冇喚醒收件人，因為搵唔到收件代理程式。",
+    "CallerNotPermitted": "冇喚醒收件人，因為發送訊息嘅人冇權喺呢個租戶執行嗰個代理程式。",
+    "Frozen": "冇喚醒收件人，因為佢嘅部署或者應用程式被凍結咗。訊息會等到解除凍結。",
+    "BudgetExhausted": "冇喚醒收件人，因為有個組織單位嘅預算限制咗嗰個代理程式。",
+    "NoActiveDeployment": "冇喚醒收件人，因為嗰個代理程式冇權重大過零嘅啟用中部署。請建立或者啟用一個。",
+    "AgentInactive": "冇喚醒收件人，因為收件代理程式未啟用。",
+    "RunRefused": "冇喚醒收件人，因為伺服器拒絕咗本來會帶住佢嘅執行。下面嘅詳情講咗原因。",
+    "WakeFailed": "冇喚醒收件人，因為喚醒出錯失敗咗。下面嘅詳情講咗出咗咩事。"
+   },
+   "unknown": "冇喚醒收件人（{{reason}}）。",
+   "recorded": "記錄於 {{when}}。",
+   "normal": "普通郵件會喺收件匣等，直到收件人嘅守護者下一次週期，或者佢下一次呼叫 garrison_read_inbox。",
+   "urgentNoReason": "緊急郵件會即刻喚醒收件人。冇記錄到等嘅原因，所以應該就快送到。"
+  }
+ },
+ "trail": {
+  "drawer": {
+   "redactedNeeds": "要睇到佢，你需要對 {{resource}} 嘅 {{operation}} 權限。管理員可以用角色俾你。"
+  }
+ },
+ "wizard": {
+  "keeper": {
+   "quietSummary": "假 harness 上範例守護者嘅週期：冇嘢要檢查，所以冇嘢要做。"
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "unreportedFix": "守護者嘅目標要求嘅時候，模型會咁做。假 harness 只會喺佢嘅指令碼呼叫嗰個工具時先會咁做：設定精靈嘅範例守護者行喺一個由 mcpInvoke 參數發出呢個呼叫嘅部署上，所以佢嘅週期會回報「平靜」。"
+  }
+ },
+ "resources": {
+  "messages": {
+   "columns": {
+    "reason": "拒絕或等緊"
+   }
+  }
+ },
+ "common": {
+  "generic": {
+   "choose": "請揀選"
+  }
+ }
+});

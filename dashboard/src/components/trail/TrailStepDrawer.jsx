@@ -21,7 +21,7 @@ import FreezeUnitButton from '../FreezeUnitButton';
 import useOrgUnitIndex from '../../hooks/useOrgUnitIndex';
 import { pathFor } from '../../config/navConfig';
 import { findIndexedUnit } from '../../utils/organizations';
-import { TrailState, entrySurfaceLabel, entrySurfaceTip, kindLabel, kindTip, stateTip, stepPath, stepTitle } from './trailParts';
+import { TrailState, entrySurfaceLabel, entrySurfaceTip, kindLabel, kindTip, redactedNeeds, stateTip, stepPath, stepTitle } from './trailParts';
 
 /**
  * Load the record behind a step from its existing detail route (LP-002: the trail itself carries no agent text).
@@ -244,6 +244,7 @@ export default function TrailStepDrawer({ trail, node, onClose }) {
       {redacted ? (
         <div className="trail-drawer-redacted" data-testid="trail-drawer-redacted">
           <p>{t('trail.drawer.redacted', { kind: kindLabel(t, node.redactedKind || 'Redacted') })}</p>
+          <p data-testid="trail-drawer-redacted-needs">{redactedNeeds(t, node.redactedKind)}</p>
           <dl className="trail-drawer-fields">
             <Field label={t('trail.drawer.fields.kind')} tipText={t('tips.trail.drawer.fields.kind')}>{kindLabel(t, node.redactedKind || 'Redacted')}</Field>
             <Field label={t('trail.drawer.fields.started')} tipText={t('tips.trail.drawer.fields.started')}>{when(node.startedUtc)}</Field>

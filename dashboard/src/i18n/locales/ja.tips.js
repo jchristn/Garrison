@@ -5575,3 +5575,24 @@ tips.views.studio.discardPending = "確認後、この下書きを完全に削�
   "tenantNamed": "テナント {{name}}（{{tenant}}）で作業しています。表示されるレコードと実行はすべてこのテナントのものです。"
  }
 });
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "resources": {
+  "messages": {
+   "reason": "ループガードがメッセージを拒否した理由とその詳細。キューにある緊急メッセージでは、受信者を起動しなかった理由。それ以外は空です。"
+  }
+ }
+});

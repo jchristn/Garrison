@@ -5574,3 +5574,24 @@ tips.views.studio.discardPending = "确认后永久删除此草稿，并取消�
   "tenantNamed": "你正在租户 {{name}}（{{tenant}}）中工作。你看到的所有记录和运行都属于它。"
  }
 });
+
+
+// LP6.5 (UX pass 2, remaining gaps): why a queued urgent message waits (UXP2-111), the permission that would show a
+// hidden trail step (UXP2-120), the sample keeper that reports Quiet on the fake harness (UXP2-013), and the placeholder of a
+// required list with nothing chosen.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "resources": {
+  "messages": {
+   "reason": "循环防护拒绝该消息的原因及详情；对于排队中的紧急消息，则是它没有唤醒收件人的原因。其他情况为空。"
+  }
+ }
+});
