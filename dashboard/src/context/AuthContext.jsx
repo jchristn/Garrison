@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import ApiClient from '../utils/api';
 import { STORAGE_KEYS, customServerAllowed, defaultServerUrl, resolveServerUrl } from '../utils/constants';
+import { initialTheme, saveTheme, watchSystemTheme } from '../utils/theme';
 
 const AuthContext = createContext(null);
 
@@ -17,11 +18,14 @@ export function AuthProvider({ children }) {
   const [serverUrl, setServerUrl] = useState('');
   const [token, setToken] = useState('');
   const [principal, setPrincipal] = useState(null);
-  const [theme, setTheme] = useState(() => localStorage.getItem(STORAGE_KEYS.theme) || 'light');
+  // UXP2-019: with no saved choice the theme follows the browser's prefers-color-scheme, also when it changes later.
+  const [theme, setTheme] = useState(initialTheme);
 
   useEffect(() => {
     document.body.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => watchSystemTheme(setTheme), []);
 
   useEffect(() => {
     const savedUrl = resolveServerUrl();
@@ -94,7 +98,7 @@ export function AuthProvider({ children }) {
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === 'light' ? 'dark' : 'light';
-      localStorage.setItem(STORAGE_KEYS.theme, next);
+      saveTheme(next);
       return next;
     });
   }, []);

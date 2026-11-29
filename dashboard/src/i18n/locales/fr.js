@@ -10708,3 +10708,88 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
   "emptyBody": "Une connexion indique à Garrison avec quel harness ou point de terminaison de modèle un agent s'exécute, avec son modèle, ses réglages et ses secrets. Ajoutez-en une, puis choisissez-la pour un architecte ou un déploiement."
  }
 });
+
+// LP6.5 (UX pass 2 fixes, learning and first run): the setup wizard welcome and its Secret step (UXP2-003, UXP2-009),
+// the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
+// keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
+// (UXP2-213).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+ "wizard": {
+  "steps": {
+   "secret": "Secret"
+  },
+  "welcomeIntro": "En quelques étapes, vous allez :",
+  "welcomeOwn": "Vos agents restent tels quels. En quelques étapes, vous allez :",
+  "welcomeSamples_one": "En plus de l'architecte d'agents, ce locataire a {{count}} agent d'exemple fourni avec l'installation, et aucun des vôtres pour l'instant. En quelques étapes, vous allez :",
+  "welcomeSamples_other": "En plus de l'architecte d'agents, ce locataire a {{count}} agents d'exemple fournis avec l'installation, et aucun des vôtres pour l'instant. En quelques étapes, vous allez :",
+  "secretBody": "Ajoutez la clé API avec laquelle vos vrais agents se connectent à leur fournisseur de modèles. Elle est enregistrée comme secret dans Configuration > Secrets. (Les clés d'accès de la section Accès sont autre chose : les scripts s'en servent pour se connecter à Garrison.) Vous pouvez ignorer cette étape et ajouter des secrets plus tard."
+ },
+ "tours": {
+  "resume": {
+   "title": "Reprendre la visite {{tour}} ?",
+   "body": "Vous l'avez quittée à l'étape {{step}} sur {{total}}.",
+   "continue": "Reprendre",
+   "restart": "Recommencer",
+   "dismiss": "Pas maintenant"
+  },
+  "runAnAgent": {
+   "steps": {
+    "trail": {
+     "body": "Parcours suit la requête à travers chaque agent jusqu'à la réponse. Le parcours de cette exécution est ouvert ci-dessous. La visite Suivre une requête présente ses vues."
+    }
+   }
+  }
+ },
+ "learn": {
+  "glossary": {
+   "credential": {
+    "term": "Clé d'accès",
+    "def": "Une paire clé d'accès et clé secrète avec laquelle un script, un SDK ou un service se connecte à Garrison. Elle appartient à un utilisateur et ne peut jamais faire plus que lui. Elle se trouve dans Accès > Clés d'accès."
+   },
+   "secret": {
+    "term": "Secret",
+    "def": "Une valeur avec laquelle un harness ou une intégration se connecte, comme une clé API Anthropic ou OpenAI, stockée chiffrée. Les déploiements et les connexions la lient par son nom. Elle se trouve dans Configuration > Secrets."
+   }
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "back": "Retour aux gardiens"
+  },
+  "organizationDetail": {
+   "back": "Retour aux organisations"
+  }
+ },
+ "components": {
+  "chart": {
+   "narrow": "Toutes les données de cette période se situent entre {{from}} et {{to}}, le graphique est donc dessiné en petit. Choisissez une période plus courte pour voir leur forme."
+  }
+ },
+ "tips": {
+  "tours": {
+   "resumeContinue": "Rouvrir la visite à l'étape {{step}}, là où vous l'avez quittée.",
+   "resumeRestart": "Recommencer la visite depuis sa première étape.",
+   "resumeDismiss": "Oublier où vous avez quitté cette visite. Vous pouvez la relancer depuis Apprendre ou Visite guidée."
+  },
+  "views": {
+   "keeperDetail": {
+    "back": "Revenir à la liste des gardiens."
+   },
+   "organizationDetail": {
+    "back": "Revenir à la liste des organisations."
+   }
+  },
+  "chart": {
+   "narrow": "Les données ne couvrent qu'une petite partie de la période : un graphique pleine hauteur n'en montrerait qu'une mince bande sur un bord. Une période plus courte les étale."
+  }
+ }
+});

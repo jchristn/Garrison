@@ -10662,3 +10662,88 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
   "emptyBody": "连接告诉 Garrison 用哪个 harness 或模型端点运行智能体，以及所用的模型、设置和密钥。先添加一个，再在架构师或部署中选择它。"
  }
 });
+
+// LP6.5 (UX pass 2 fixes, learning and first run): the setup wizard welcome and its Secret step (UXP2-003, UXP2-009),
+// the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
+// keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
+// (UXP2-213).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+ "wizard": {
+  "steps": {
+   "secret": "机密"
+  },
+  "welcomeIntro": "只需几步，你就可以：",
+  "welcomeOwn": "你现有的智能体保持不变。只需几步，你就可以：",
+  "welcomeSamples_one": "除了智能体架构师，此租户还有 {{count}} 个随安装创建的示例智能体，还没有你自己的智能体。只需几步，你就可以：",
+  "welcomeSamples_other": "除了智能体架构师，此租户还有 {{count}} 个随安装创建的示例智能体，还没有你自己的智能体。只需几步，你就可以：",
+  "secretBody": "添加真实智能体登录其模型提供商所用的 API 密钥。它会作为机密保存在 配置 > 机密 中。（访问控制 下的 访问密钥 是另一回事：脚本用它登录 Garrison。）你可以跳过此步，稍后再添加机密。"
+ },
+ "tours": {
+  "resume": {
+   "title": "继续“{{tour}}”教程？",
+   "body": "你上次停在第 {{step}} 步，共 {{total}} 步。",
+   "continue": "继续",
+   "restart": "从头开始",
+   "dismiss": "暂不"
+  },
+  "runAnAgent": {
+   "steps": {
+    "trail": {
+     "body": "轨迹会跟踪请求经过每个智能体，直到回复。此次运行的轨迹已在下方打开。跟踪一个请求教程会介绍它的各种视图。"
+    }
+   }
+  }
+ },
+ "learn": {
+  "glossary": {
+   "credential": {
+    "term": "访问密钥",
+    "def": "脚本、SDK 或服务登录 Garrison 所用的访问密钥和私密密钥对。它属于某个用户，权限从不超过该用户。位于 访问控制 > 访问密钥。"
+   },
+   "secret": {
+    "term": "机密",
+    "def": "Harness 或集成登录所用的值，例如 Anthropic 或 OpenAI API 密钥，加密保存。部署和连接按名称绑定它。位于 配置 > 机密。"
+   }
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "back": "返回守护者列表"
+  },
+  "organizationDetail": {
+   "back": "返回组织列表"
+  }
+ },
+ "components": {
+  "chart": {
+   "narrow": "此范围内的所有数据都在 {{from}} 到 {{to}} 之间，因此图表画得较小。选择更短的范围可以看清它的走势。"
+  }
+ },
+ "tips": {
+  "tours": {
+   "resumeContinue": "从你上次停下的第 {{step}} 步重新打开教程。",
+   "resumeRestart": "从第一步重新开始教程。",
+   "resumeDismiss": "忘记此教程停在哪里。你可以从 学习 或 引导教程 重新开始。"
+  },
+  "views": {
+   "keeperDetail": {
+    "back": "返回守护者列表。"
+   },
+   "organizationDetail": {
+    "back": "返回组织列表。"
+   }
+  },
+  "chart": {
+   "narrow": "数据只覆盖范围的一小部分，全高图表只会在边缘显示一条细线。更短的范围能把数据展开。"
+  }
+ }
+});

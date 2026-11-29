@@ -10661,3 +10661,88 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   "emptyBody": "接続は、エージェントをどのハーネスまたはモデルエンドポイントで実行するかを、モデル、設定、シークレットとともに Garrison に伝えます。接続を追加してから、アーキテクトまたはデプロイメントで選択します。"
  }
 });
+
+// LP6.5 (UX pass 2 fixes, learning and first run): the setup wizard welcome and its Secret step (UXP2-003, UXP2-009),
+// the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
+// keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
+// (UXP2-213).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "wizard": {
+  "steps": {
+   "secret": "シークレット"
+  },
+  "welcomeIntro": "いくつかの手順で次のことを行います。",
+  "welcomeOwn": "既存のエージェントはそのまま残ります。いくつかの手順で次のことを行います。",
+  "welcomeSamples_one": "このテナントには、エージェントアーキテクトのほかにインストール時に作成されたサンプルエージェントが {{count}} 件あり、自分で作ったエージェントはまだありません。いくつかの手順で次のことを行います。",
+  "welcomeSamples_other": "このテナントには、エージェントアーキテクトのほかにインストール時に作成されたサンプルエージェントが {{count}} 件あり、自分で作ったエージェントはまだありません。いくつかの手順で次のことを行います。",
+  "secretBody": "実際のエージェントがモデルプロバイダーにサインインするための API キーを追加します。シークレットとして 設定 > シークレット に保存されます。(アクセス の 認証キー は別物で、スクリプトが Garrison にサインインするためのものです。) この手順はスキップして、後からシークレットを追加することもできます。"
+ },
+ "tours": {
+  "resume": {
+   "title": "{{tour}} ツアーを続けますか?",
+   "body": "ステップ {{step}} / {{total}} で中断しました。",
+   "continue": "再開",
+   "restart": "最初から",
+   "dismiss": "今はしない"
+  },
+  "runAnAgent": {
+   "steps": {
+    "trail": {
+     "body": "トレイルは、リクエストがすべてのエージェントを通って返答に戻るまでを追います。この実行のトレイルを下に開いています。表示の切り替えはリクエストを追うツアーで説明しています。"
+    }
+   }
+  }
+ },
+ "learn": {
+  "glossary": {
+   "credential": {
+    "term": "認証キー",
+    "def": "スクリプト、SDK、サービスが Garrison にサインインするためのアクセスキーとシークレットキーの組。ユーザーに属し、そのユーザー以上のことはできません。アクセス > 認証キー にあります。"
+   },
+   "secret": {
+    "term": "シークレット",
+    "def": "ハーネスや連携がサインインに使う値 (Anthropic や OpenAI の API キーなど) で、暗号化して保存されます。デプロイメントと接続は名前で結び付けます。設定 > シークレット にあります。"
+   }
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "back": "キーパー一覧に戻る"
+  },
+  "organizationDetail": {
+   "back": "組織一覧に戻る"
+  }
+ },
+ "components": {
+  "chart": {
+   "narrow": "この期間のデータはすべて {{from}} から {{to}} の間にあるため、グラフを小さく描いています。形を見るには短い期間を選んでください。"
+  }
+ },
+ "tips": {
+  "tours": {
+   "resumeContinue": "中断したステップ {{step}} からツアーを再開します。",
+   "resumeRestart": "ツアーを最初のステップからやり直します。",
+   "resumeDismiss": "このツアーの中断位置を忘れます。学ぶ または ガイドツアー からもう一度始められます。"
+  },
+  "views": {
+   "keeperDetail": {
+    "back": "キーパー一覧に戻ります。"
+   },
+   "organizationDetail": {
+    "back": "組織一覧に戻ります。"
+   }
+  },
+  "chart": {
+   "narrow": "データが期間のごく一部にしかないため、全高のグラフでは端に細い帯しか見えません。短い期間にすると広がって見えます。"
+  }
+ }
+});

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import Modal from './Modal';
@@ -8,7 +8,7 @@ import { tip } from './Tooltip';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
-import { ARCHITECT_AGENT_NAME, SAMPLE_MANIFEST, STORAGE_KEYS } from '../utils/constants';
+import { ARCHITECT_AGENT_NAME, BUILT_IN_AGENT_NAMES, SAMPLE_MANIFEST, STORAGE_KEYS } from '../utils/constants';
 import SecretKindGuide from './SecretKindGuide';
 import { MULTILINE_SECRET_KINDS } from '../utils/secretGuides';
 import { architectBody, architectFormErrors, blankArchitectForm } from '../utils/architect';
@@ -18,7 +18,7 @@ import { pathFor } from '../config/navConfig';
 import { errorMessage } from '../utils/errors';
 import { blankKeeper, keeperErrors, keeperToBody } from '../utils/keepers';
 import { useTours } from '../context/TourContext';
-import { manifestKindLabel, writeUserFlag } from '../utils/tours';
+import { manifestKindLabel, tenantAgentSummary, writeUserFlag } from '../utils/tours';
 import { DASHBOARD_BASE } from '../config/navConfig';
 
 const RESULT_TONE = { Created: 'success', Updated: 'info', Unchanged: 'neutral', Failed: 'danger' };
@@ -57,7 +57,7 @@ const ArchitectFields = lazy(() => import('./studio/ArchitectFields'));
 const STEPS = ['welcome', 'secret', 'studio', 'manifest', 'keeper', 'invoke'];
 
 /**
- * First-run setup: add a harness credential, give the agent architect a deployment (AD9.5, AD9.9: harness profile,
+ * First-run setup: save a harness secret, give the agent architect a deployment (AD9.5, AD9.9: harness profile,
  * model, and architect prompt; the server gives it managementAccess Drafts), apply a sample manifest, create a first
  * keeper on the sample agent (AA10.8: a mandate on the fake harness deployment that wakes on its own), and test-invoke
  * an agent. Every step but the welcome can be skipped, and the wizard can be relaunched from the sidebar.
@@ -85,6 +85,21 @@ export default function SetupWizard() {
   const [keeperForm, setKeeperForm] = useState(() => ({ name: 'first-keeper', objective: t('wizard.keeper.objectiveDefault') }));
   const [keeperFieldErrors, setKeeperErrors] = useState({});
   const [keeper, setKeeper] = useState(null);
+  const [agents, setAgents] = useState(null);
+
+  // UXP2-003: the welcome says what the tenant already has, read when the wizard opens.
+  useEffect(() => {
+    if (!wizardOpen || !apiClient || !tenantId) return undefined;
+    let active = true;
+    setAgents(null);
+    apiClient
+      .listAgents(tenantId, { pageNumber: 1, pageSize: BUILT_IN_AGENT_NAMES.length + 1 })
+      .then((r) => active && setAgents(tenantAgentSummary(r)))
+      .catch(() => active && setAgents(null));
+    return () => {
+      active = false;
+    };
+  }, [wizardOpen, apiClient, tenantId]);
 
   const close = (dismiss) => {
     if (dismiss) localStorage.setItem(`${STORAGE_KEYS.setupDismissed}:${tenantId}`, 'true');
@@ -296,7 +311,15 @@ export default function SetupWizard() {
       </ol>
       {current === 'welcome' && (
         <div className="wizard-body">
-          <p>{t('wizard.welcomeBody')}</p>
+          <p data-testid="wizard-welcome-body">
+            {agents === null
+              ? t('wizard.welcomeIntro')
+              : agents.own
+                ? t('wizard.welcomeOwn')
+                : agents.samples.length > 0
+                  ? t('wizard.welcomeSamples', { count: agents.samples.length })
+                  : t('wizard.welcomeBody')}
+          </p>
           <ul className="plain-list">
             <li>{t('wizard.welcomeItem1')}</li>
             <li>{t('wizard.welcomeItemStudio')}</li>

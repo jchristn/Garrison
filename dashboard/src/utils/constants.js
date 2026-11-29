@@ -19,7 +19,11 @@ export const STORAGE_KEYS = {
   // LP4.5 and LP4.8: per user (the key is followed by :<tenant>:<principal>), see utils/tours.js userStorageKey.
   toursDone: 'garrison_tours_done',
   setupSkipped: 'garrison_setup_skipped',
-  learnCardDismissed: 'garrison_learn_card_dismissed'
+  learnCardDismissed: 'garrison_learn_card_dismissed',
+  // UXP2-002: the setup wizard opened by itself for this person in this tenant (per user, like setupSkipped).
+  setupOffered: 'garrison_setup_offered',
+  // UXP2-124: the tour this person was in the middle of, and its step (per user).
+  tourProgress: 'garrison_tour_progress'
 };
 
 /**
@@ -47,6 +51,14 @@ export const STUDIO_DOCS_URL = `${GITHUB_URL}/blob/main/docs/STUDIO.md`;
  * chunk, so the first-run check and the setup wizard can name it without loading the studio.
  */
 export const ARCHITECT_AGENT_NAME = 'agent-architect';
+
+/**
+ * Agents a tenant has without anyone making them (UXP2-002, UXP2-K04): the agent architect seeded in every tenant, the
+ * sample agents the Docker Compose and Kubernetes bootstrap applies (k8s/base/manifests/agents.yaml), and the agent the
+ * Kubernetes smoke test applies. A tenant whose agents are all in this list has none of its own, so the setup wizard
+ * offers itself.
+ */
+export const BUILT_IN_AGENT_NAMES = [ARCHITECT_AGENT_NAME, 'claude-helper', 'codex-coder', 'mux-helper', 'smoke-echo'];
 
 /**
  * The server the console talks to by default: window.GARRISON_CONFIG.apiUrl from /config.js when the operator set

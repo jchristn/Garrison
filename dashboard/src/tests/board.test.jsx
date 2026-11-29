@@ -331,7 +331,7 @@ describe('setup wizard first keeper (AA10.8)', () => {
       renderTemplateContent: vi.fn(() => Promise.resolve({ rendered: '' }))
     };
     mount(<SetupWizard />, { apiClient: api, app: { wizardOpen: true } });
-    expect(qa('.wizard-steps li').map((li) => li.textContent)).toEqual(['Welcome', 'Credential', 'Agent Studio', 'Sample agent', 'First keeper', 'Test run']);
+    expect(qa('.wizard-steps li').map((li) => li.textContent)).toEqual(['Welcome', 'Secret', 'Agent Studio', 'Sample agent', 'First keeper', 'Test run']);
     const footer = () => qa('.modal-footer button');
     const press = (label) => click(footer().find((b) => b.textContent.trim() === label));
     await press('Start');

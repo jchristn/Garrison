@@ -61,7 +61,8 @@ export const TOURS = [
     ['deployments', '/dashboard/agents?tab=deployments', 'resource-deployments'],
     ['invoke', '/dashboard/invoke', 'invoke-form'],
     ['run', '/dashboard/runs/{run}', 'run-header'],
-    ['trail', '/dashboard/runs/{run}', 'run-tab-trail']
+    // UXP2-017: the last step opens the Trail tab, so the tour ends on the run's trail instead of beside its tab.
+    ['trail', '/dashboard/runs/{run}?tab=trail', 'run-tab-trail']
   ]),
   // Follow a request needs a request that crossed agents (UXP1-S010): it opens the newest run that is a hop of one, and
   // offers the site reliability example, whose keepers message each other, when the tenant has none.

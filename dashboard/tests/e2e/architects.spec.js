@@ -188,7 +188,7 @@ test('the studio warns before the first turn when the architect has no credentia
   await login(page);
   await page.goto('/dashboard/studio/drf_0001');
   const banner = page.getByTestId('studio-not-credentialed');
-  await expect(banner).toContainText('This architect has no credential');
+  await expect(banner).toContainText('This architect has no secret');
   await expect(page.getByTestId('studio-fix-credential')).toHaveAttribute('href', '/dashboard/agents?tab=architects&search=architect');
   await expect(page.getByTestId('studio-open-secrets')).toHaveAttribute('href', '/dashboard/configuration');
 

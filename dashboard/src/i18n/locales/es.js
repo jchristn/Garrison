@@ -10712,3 +10712,88 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
   "emptyBody": "Una conexión indica a Garrison con qué harness o endpoint de modelo se ejecuta un agente, con su modelo, ajustes y secretos. Añade una y luego elígela para un arquitecto o un despliegue."
  }
 });
+
+// LP6.5 (UX pass 2 fixes, learning and first run): the setup wizard welcome and its Secret step (UXP2-003, UXP2-009),
+// the glossary entries for credential and secret, resuming a tour (UXP2-124), the Run an agent trail step (UXP2-017),
+// keeper and organization back links (UXP2-211), and the note on a chart whose data fills a sliver of its range
+// (UXP2-213).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(es, {
+ "wizard": {
+  "steps": {
+   "secret": "Secreto"
+  },
+  "welcomeIntro": "En unos pocos pasos podrás:",
+  "welcomeOwn": "Tus agentes se quedan como están. En unos pocos pasos podrás:",
+  "welcomeSamples_one": "Además del arquitecto de agentes, este inquilino tiene {{count}} agente de ejemplo que vino con la instalación y ninguno tuyo todavía. En unos pocos pasos podrás:",
+  "welcomeSamples_other": "Además del arquitecto de agentes, este inquilino tiene {{count}} agentes de ejemplo que vinieron con la instalación y ninguno tuyo todavía. En unos pocos pasos podrás:",
+  "secretBody": "Añade la clave de API con la que tus agentes reales inician sesión en su proveedor de modelos. Se guarda como secreto en Configuración > Secretos. (Las claves de acceso de Acceso son otra cosa: con ellas los scripts inician sesión en Garrison.) Puedes omitir este paso y añadir secretos más tarde."
+ },
+ "tours": {
+  "resume": {
+   "title": "¿Continuar el recorrido {{tour}}?",
+   "body": "Lo dejaste en el paso {{step}} de {{total}}.",
+   "continue": "Continuar",
+   "restart": "Empezar de nuevo",
+   "dismiss": "Ahora no"
+  },
+  "runAnAgent": {
+   "steps": {
+    "trail": {
+     "body": "Recorrido sigue la solicitud por cada agente hasta la respuesta. El recorrido de esta ejecución está abierto abajo. El recorrido Seguir una solicitud explica sus vistas."
+    }
+   }
+  }
+ },
+ "learn": {
+  "glossary": {
+   "credential": {
+    "term": "Clave de acceso",
+    "def": "Un par de clave de acceso y clave secreta con el que un script, SDK o servicio inicia sesión en Garrison. Pertenece a un usuario y nunca puede hacer más que él. Está en Acceso > Claves de acceso."
+   },
+   "secret": {
+    "term": "Secreto",
+    "def": "Un valor con el que inicia sesión un harness o una integración, como una clave de API de Anthropic o de OpenAI, guardado cifrado. Los despliegues y las conexiones lo vinculan por su nombre. Está en Configuración > Secretos."
+   }
+  }
+ },
+ "views": {
+  "keeperDetail": {
+   "back": "Volver a los guardianes"
+  },
+  "organizationDetail": {
+   "back": "Volver a las organizaciones"
+  }
+ },
+ "components": {
+  "chart": {
+   "narrow": "Todos los datos de este periodo están entre {{from}} y {{to}}, así que el gráfico se dibuja pequeño. Elige un periodo más corto para ver su forma."
+  }
+ },
+ "tips": {
+  "tours": {
+   "resumeContinue": "Volver a abrir el recorrido en el paso {{step}}, donde lo dejaste.",
+   "resumeRestart": "Empezar el recorrido de nuevo desde el primer paso.",
+   "resumeDismiss": "Olvidar dónde dejaste este recorrido. Puedes empezarlo de nuevo desde Aprender o Visita guiada."
+  },
+  "views": {
+   "keeperDetail": {
+    "back": "Volver a la lista de guardianes."
+   },
+   "organizationDetail": {
+    "back": "Volver a la lista de organizaciones."
+   }
+  },
+  "chart": {
+   "narrow": "Los datos cubren solo una pequeña parte del periodo, así que un gráfico a toda altura mostraría una franja en un borde. Un periodo más corto los reparte."
+  }
+ }
+});

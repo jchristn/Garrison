@@ -466,7 +466,7 @@ test('the setup wizard creates the architect with the default prompt when the se
   await login(page);
   // A tenant whose only agent is the seeded architect counts as empty, so the wizard opens.
   await expect(page.locator('.wizard-steps')).toBeVisible();
-  await expect(page.locator('.wizard-steps li')).toHaveText(['Welcome', 'Credential', 'Agent Studio', 'Sample agent', 'First keeper', 'Test run']);
+  await expect(page.locator('.wizard-steps li')).toHaveText(['Welcome', 'Secret', 'Agent Studio', 'Sample agent', 'First keeper', 'Test run']);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Skip this step' }).click();
   await expect(page.locator('.wizard-steps li.active')).toHaveText('Agent Studio');

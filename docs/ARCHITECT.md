@@ -232,7 +232,7 @@ The architect, its prompts, selection, the next-turn rule, and the delete protec
 
 ### Named Mux endpoints in architect forms
 
-In **Agents → Architects**, choose `builtin/mux` in Add or Edit. **Mux endpoint name** replaces Model and Credential. Studio’s **New architect** dialog and the setup wizard use the same field. Enter the endpoint name configured in Mux on the execution workers, such as `local`; its model and authentication come from Mux. The selection is returned as `endpointName` and is preserved when editing.
+In **Agents → Architects**, choose `builtin/mux` in Add or Edit. **Mux endpoint name** replaces Model and Secret. Studio’s **New architect** dialog and the setup wizard use the same field. Enter the endpoint name configured in Mux on the execution workers, such as `local`; its model and authentication come from Mux. The selection is returned as `endpointName` and is preserved when editing.
 
 ![Mux endpoint name in the Architects form](images/architect-mux-endpoint.png)
 

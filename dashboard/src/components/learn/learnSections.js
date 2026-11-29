@@ -23,7 +23,8 @@ export const LEARN_SECTIONS = [
 
 /** Glossary terms in the order they appear on the page; text in learn.glossary.<id>.term and .def. */
 export const GLOSSARY = [
-  'tenant', 'agent', 'deployment', 'harnessProfile', 'nodePool', 'node', 'run', 'runToken',
+  // UXP2-009: credential (an access key) and secret (what a harness signs in with) are two words for two things.
+  'tenant', 'credential', 'secret', 'agent', 'deployment', 'harnessProfile', 'nodePool', 'node', 'run', 'runToken',
   'keeper', 'tick', 'message', 'line', 'loopGuards', 'report', 'memory', 'escalation',
   'organization', 'unit', 'board', 'chain', 'executive', 'changeRule', 'evalSet', 'shadowTrial', 'canary',
   'freeze', 'killSwitch', 'unitBudget'

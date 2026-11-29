@@ -353,8 +353,8 @@ button[aria-disabled="true"]:hover { filter: none; }
 }
 .sidebar-collapsed .sidebar-footer { text-align: center; overflow: hidden; }
 /* UXP1-V014: the nav list shows a shadow at whichever edge has more items to scroll to, and on a short window the footer
-   folds into one row of icon buttons (each keeps its tooltip and its accessible name) so Monitoring and System stay in
-   view. */
+   folds into a compact wrapping row so Monitoring and System stay in view. UXP2-002: the setup wizard, the guided tour,
+   and Learn keep their visible labels there, since they are how a first-time user finds them. */
 .sidebar-nav {
   background:
     linear-gradient(var(--color-surface) 30%, transparent) top / 100% 28px no-repeat local,
@@ -373,8 +373,7 @@ button[aria-disabled="true"]:hover { filter: none; }
 }
 @media (max-height: 860px) {
   .dashboard:not(.sidebar-collapsed) .sidebar-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; padding: var(--spacing-xs) var(--spacing-sm); }
-  .dashboard:not(.sidebar-collapsed) .sidebar-footer .sidebar-utility { width: auto; padding: var(--spacing-xs); }
-  .dashboard:not(.sidebar-collapsed) .sidebar-footer .sidebar-utility span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .dashboard:not(.sidebar-collapsed) .sidebar-footer .sidebar-utility { width: auto; gap: 0.3rem; padding: 0.2rem var(--spacing-xs); font-size: var(--font-size-xs); }
   .dashboard:not(.sidebar-collapsed) .sidebar-footer .sidebar-version { margin-inline-start: auto; }
 }
 
@@ -2740,3 +2739,7 @@ a.sidebar-utility { text-decoration: none; }
 /* UXP1-V025: in a FilterBar, a date and time field and a text field are wide enough for their value or placeholder. */
 .filter-bar .field:has(input[type='datetime-local']) { flex: 1 1 13rem; min-width: 13rem; }
 .filter-bar .field:has(input[type='text']) { flex: 1 1 12rem; }
+
+/* UXP2-124: the offer to resume a tour left part way, a small card in the bottom end corner above the page. */
+.tour-resume { position: fixed; bottom: var(--spacing-md); inset-inline-end: var(--spacing-md); z-index: 1700; width: min(340px, calc(100vw - 32px)); box-sizing: border-box; background: var(--color-surface); border: 1px solid var(--color-border); border-inline-start: 3px solid var(--color-primary); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: var(--spacing-md); display: flex; flex-direction: column; gap: var(--spacing-xs); }
+.tour-resume p { margin: 0; line-height: 1.5; }

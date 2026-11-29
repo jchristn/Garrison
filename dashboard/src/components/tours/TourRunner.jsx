@@ -33,6 +33,7 @@ const REMEASURE_MS = 200;
  *
  * Focus moves into the card on every step and stays there (Tab cycles inside it). Escape and Skip tour close it, and
  * focus returns to where it was before the tour. Done on the last step records the tour as finished for this person.
+ * The step on screen is saved for this person while the tour runs (UXP2-124), and `active.startAt` resumes at a step.
  */
 export default function TourRunner({ timeoutMs = TOUR_TARGET_TIMEOUT_MS }) {
   const { t } = useTranslation();
@@ -63,7 +64,8 @@ export default function TourRunner({ timeoutMs = TOUR_TARGET_TIMEOUT_MS }) {
   // A new tour (or a replay): check the sample need, then fill the placeholders.
   useEffect(() => {
     const mine = ++run.current;
-    setIndex(0);
+    // UXP2-124: a resumed tour starts at the step it was left on.
+    setIndex(Number.isInteger(active?.startAt) ? active.startAt : 0);
     setNotes([]);
     setTarget(null);
     setRect(null);
@@ -171,6 +173,12 @@ export default function TourRunner({ timeoutMs = TOUR_TARGET_TIMEOUT_MS }) {
       clearInterval(timer);
     };
   }, [phase, target]);
+
+  // UXP2-124: remember the step on screen, so a tab closed by accident can resume here on the next visit.
+  const saveStep = tours?.saveStep;
+  useEffect(() => {
+    if (phase === 'showing' && tour) saveStep?.(tour.id, index);
+  }, [phase, index, tour, saveStep]);
 
   const layerShown = !!tour && phase !== 'idle' && phase !== 'offer';
 

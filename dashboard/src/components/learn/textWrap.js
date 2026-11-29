@@ -127,3 +127,41 @@ export function wrapText(text, maxWidth, size, options = {}) {
   if (line) lines.push(line);
   return lines;
 }
+
+const SENTENCE_END = /[.!?。！？]$/;
+const NO_SPACE_AFTER = /[-/_·]$/;
+
+/**
+ * What goes between two wrapped lines when the text is read as one string (UXP2-018): a space when the break was at a
+ * space, nothing when it fell inside a word (after a hyphen, a slash, a middle dot, or an underscore) or next to a CJK
+ * character, which wraps without spaces.
+ */
+export function lineSeparator(line, next) {
+  const a = String(line || '');
+  const b = String(next || '');
+  if (!a || !b) return '';
+  if (NO_SPACE_AFTER.test(a)) return '';
+  if (CJK.test(a.slice(-1)) || CJK.test(b.charAt(0))) return '';
+  return ' ';
+}
+
+/**
+ * Join a title and a description into sentences for an accessible name (UXP2-018): a part that does not end a sentence
+ * gets a full stop (。 after CJK text), and one that already does is not given a second, so the name never reads
+ * "one.. Opens".
+ */
+export function joinSentences(parts) {
+  const list = (parts || []).map((p) => String(p || '').trim()).filter(Boolean);
+  let out = '';
+  list.forEach((part, i) => {
+    const cjk = CJK.test(part.slice(-1));
+    const ended = SENTENCE_END.test(part) ? part : `${part}${cjk ? '。' : '.'}`;
+    out += i === 0 ? ended : `${CJK.test(out.slice(-1)) ? '' : ' '}${ended}`;
+  });
+  return out;
+}
+
+/** The text without its final full stop, for a template that adds its own after it. */
+export function withoutFinalStop(text) {
+  return String(text || '').replace(/[.。]$/, '');
+}
