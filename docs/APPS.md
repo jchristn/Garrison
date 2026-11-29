@@ -98,15 +98,15 @@ These fields shape the rest of the app page. All of them are optional, and an ap
 | `composerPlaceholder` | null | The hint inside the empty message box. Up to 120 characters |
 | `agentDisplayName` | null | The author name on the agent's messages. Up to 80 characters. Null shows the entry agent's name |
 | `agentAvatarAssetId` | null | An image asset shown beside the agent's messages, checked like `logoAssetId` |
-| `paletteId` | null | The preset the operator started from, or `custom`. Up to 64 characters. The server stores it and nothing reads it but the dashboard |
-| `darkPrimaryColor`, `darkAccentColor`, `darkBackgroundColor`, `darkHeaderColor`, `darkAgentBubbleColor`, `darkConversationListColor`, `darkComposerColor`, `darkFilesColor` | null | The same eight colors in the dark theme. A dark color left null is derived from its light color by the app page |
+| `paletteId` | null | The preset the operator started from, or `custom`. Up to 64 characters. The dashboard uses the id to show the chosen swatch. The app page only checks whether it is set: with a `paletteId`, a null dark color is derived from the light one |
+| `darkPrimaryColor`, `darkAccentColor`, `darkBackgroundColor`, `darkHeaderColor`, `darkAgentBubbleColor`, `darkConversationListColor`, `darkComposerColor`, `darkFilesColor` | null | The same eight colors in the dark theme. A dark color left null is derived from its light color when `paletteId` is set, and otherwise repeats the light color. [APP_UI.md](APP_UI.md#dark-colors) has the rule |
 | `themeDefault` | `System` | The theme the page opens in: `System` follows the browser, `Light`, or `Dark` |
 | `allowThemeSwitch` | true | False hides the theme toggle and ignores a choice the user saved earlier |
 | `cornerStyle` | `Rounded` | `Sharp`, `Rounded`, or `Pill` corners on buttons, bubbles, and panels |
 | `density` | `Comfortable` | `Compact` fits more messages on screen |
 | `showFilesPanel` | true | False hides the conversation's file panel |
 | `showLanguagePicker` | true | False hides the language picker |
-| `showPoweredBy` | true | False hides the "Powered by Garrison" footer |
+| `showPoweredBy` | true | False hides the "Built with Garrison Agent Studio" line under the message box and on the sign-in page |
 | `starterPrompts` | empty | Up to 4 suggested first messages, shown as buttons on a new conversation, in the order given |
 
 The server checks these on create and update and answers 400 with a field code:
@@ -118,7 +118,7 @@ The server checks these on create and update and answers 400 with a field code:
 
 Text fields and starter prompts are trimmed, and blank text is stored as null. An update replaces the whole app, so a field you leave out goes back to its default.
 
-The dashboard's app form offers palette presets. A preset only fills in the sixteen color fields and sets `paletteId`; the server stores the colors, so you can start from a preset and change any of them, and the app page never needs to know the preset.
+The dashboard's app form offers palette presets. A preset only fills in the sixteen color fields and sets `paletteId`; the server stores the colors, so you can start from a preset and change any of them, and the app page never needs to know the preset. [APP_UI.md](APP_UI.md#theming) describes the CSS variables the page writes from these fields and how it derives dark colors.
 
 In a manifest these keys sit under `branding` with the same names, except that the avatar is `agentAvatar` and takes an asset name, like `logo` and `favicon`. [examples/agentic-apps/support-triage](../examples/agentic-apps/support-triage/support-triage.yaml) uses a preset with starter prompts.
 

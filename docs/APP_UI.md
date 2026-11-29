@@ -117,57 +117,84 @@ Download asks `POST .../files/download-url` for a short-lived link that needs no
 
 ## Theming
 
-Branding comes from `AppInfo` and becomes CSS variables on `<html>`:
+Everything an operator chooses in the app's [Branding](APPS.md#branding) and [Appearance](APPS.md#appearance) fields reaches the page in one response, `GET /v1.0/apps/{slug}` (`AppInfo`), which `App.jsx` fetches when the page opens. The page settles the theme first (see [Theme](#theme) below), then `applyBranding` in `src/utils/branding.js` writes CSS variables, two layout attributes, the page title, and the tab icon onto `<html>`. When the theme changes, from the toggle or from the system, the variables are written again for the new theme, because an app's dark colors are separate values and not a filter over the light ones. An edit to the app shows on the next page load.
 
-| Variable | From | Used for |
-| --- | --- | --- |
-| `--app-primary` | `primaryColor` | Buttons, the user's messages, the header rule |
-| `--app-on-primary` | computed | Text on primary: black or white, whichever contrasts more (always at least 4.5:1) |
-| `--app-accent` | `accentColor` | Focus rings, the selected conversation, "New" badges |
-| `--app-on-accent` | computed | Text on accent |
-| `--app-background` | `backgroundColor` | The page and the area behind the conversation |
-| `--app-header` | `headerColor` | The top bar |
-| `--app-agent-bubble` | `agentBubbleColor` | The agent's messages (your own use `--app-primary`) |
-| `--app-conversations` | `conversationListColor` | The conversation list beside the chat |
-| `--app-composer` | `composerColor` | The message input area under the conversation |
-| `--app-files` | `filesColor` | The conversation's file list |
-| `--app-on-background`, `--app-on-header`, `--app-on-agent-bubble`, `--app-on-conversations`, `--app-on-composer`, `--app-on-files` | computed | Text on each of those, black or white, whichever contrasts more |
-| `--app-muted-background`, `--app-muted-header`, `--app-muted-agent-bubble`, `--app-muted-conversations`, `--app-muted-composer`, `--app-muted-files` | computed | Secondary text (timestamps, hints, labels) on each of those, a muted shade of the matching text color |
-| `--app-font` | `fontFamily` | The typeface of the whole page |
+APPS.md is the reference for what each field means and what the server accepts. This section covers what the page does with them.
 
-Primary and accent always get a value: only `#rgb` and `#rrggbb` are accepted, and anything else keeps the built-in teal and amber. The background, header, agent message, conversation list, composer, and file list variables (and their text and muted companions) are set only when the app sets those colors, so a null color keeps the theme's own color.
+### Variables
+
+`src/index.css` defines the page's own tokens on `:root` (`--color-background`, `--color-surface`, `--color-surface-alt`, `--color-border`, `--color-text`, `--color-text-muted`, `--color-link`, `--color-agent-bubble`, the notice colors, spacing, radii, and fonts) and swaps the colors under `[data-theme='dark']`. Branding never touches those. It sets a separate family of `--app-*` variables, and every rule that uses one names a theme token as its fallback, for example `background: var(--app-header, var(--color-surface))`. Removing an `--app-*` variable puts that part of the page back on the theme.
+
+| Variable | Set from | Used for | When the app leaves it empty |
+| --- | --- | --- | --- |
+| `--app-primary` | `primaryColor`, or `darkPrimaryColor` in the dark theme | Buttons, the user's messages, the rule along the top of the header | `#0f766e` (teal) in both themes |
+| `--app-on-primary` | computed | Text on primary | Follows the primary color |
+| `--app-accent` | `accentColor` / `darkAccentColor` | Focus rings, the selected conversation, "New" and working badges, the working dots, divider highlights | `#b45309` (amber) in both themes |
+| `--app-on-accent` | computed | Text on accent | Follows the accent color |
+| `--app-background` | `backgroundColor` / `darkBackgroundColor` | The page and the area behind the conversation | Not set: `--color-background` (`#f8fafc` light, `#0b1220` dark) |
+| `--app-header` | `headerColor` / `darkHeaderColor` | The top bar | Not set: `--color-surface` (`#ffffff` light, `#111a2b` dark) |
+| `--app-agent-bubble` | `agentBubbleColor` / `darkAgentBubbleColor` | The agent's messages | Not set: `--color-agent-bubble` (`#ffffff` light, `#162034` dark) |
+| `--app-conversations` | `conversationListColor` / `darkConversationListColor` | The conversation list | Not set: `--color-surface` |
+| `--app-composer` | `composerColor` / `darkComposerColor` | The message box area and the footer line under it | Not set: `--color-surface` |
+| `--app-files` | `filesColor` / `darkFilesColor` | The file panel | Not set: `--color-surface` |
+| `--app-on-background`, `--app-on-header`, `--app-on-agent-bubble`, `--app-on-conversations`, `--app-on-composer`, `--app-on-files` | computed | Body text on each surface | Not set: `--color-text` |
+| `--app-muted-background`, `--app-muted-header`, `--app-muted-agent-bubble`, `--app-muted-conversations`, `--app-muted-composer`, `--app-muted-files` | computed | Secondary text on each surface: timestamps, hints, the subtitle, the activity summary | Not set: `--color-text-muted` |
+| `--app-font` | `fontFamily` | The typeface of the whole page | Not set for `System`: the page's locale-aware default stack |
+
+Primary and accent are always written, so they are the only two that never fall back to the theme. The six surface variables are written only when the app (or the dark derivation below) produces a color for them, and their text and muted companions come and go with them.
+
+Each "on" color is pure black or pure white, whichever has the higher WCAG contrast against the surface. One of the two always reaches at least 4.5:1, whatever the background. The muted color is that same choice softened: `rgba(0, 0, 0, 0.62)` on light surfaces and `rgba(255, 255, 255, 0.75)` on dark ones. Operators pick surfaces, never text colors, so a dark header or a pale bubble cannot end up unreadable.
+
+Only `#rgb` and `#rrggbb` reach the page as colors. `normalizeColor` drops anything else before it gets near a style property. The server already rejects other values (`InvalidColor`), but the values are stored strings, and the page does not trust them to be free of other CSS.
 
 ### Dark colors
 
-Each of the eight colors has a dark counterpart (`darkPrimaryColor`, `darkAccentColor`, `darkBackgroundColor`, `darkHeaderColor`, `darkAgentBubbleColor`, `darkConversationListColor`, `darkComposerColor`, `darkFilesColor`). In the dark theme the page sets the same variables from those, so the table above holds for both themes. The variables are recomputed whenever the theme changes.
+Each of the eight colors has a dark field. In the dark theme the page writes the same variables from those, so the table above describes both themes. When a dark field is null, `roleColor` decides what to show, in this order:
 
-A dark color the app leaves null is filled in as follows:
+1. The dark color, when the app set one.
+2. A color derived from the light one, but only when the app has a `paletteId`. Any value counts, including `custom`.
+3. The light color unchanged, when there is no `paletteId`. Apps saved before palettes existed had only light colors and showed them in both themes, and this rule keeps them looking the same.
+4. Nothing, when the light color is null too, so the theme's own color applies.
 
-1. If the app has a `paletteId` (any value, including `custom`), the page derives it from the light color in OKLCH, which keeps the hue and moves only the lightness. A light surface (background, header, messages, lists, composer, files) becomes a dark one with a little of its tint, and a lighter surface stays a little lighter than a darker one, so panels still stand out from the page. A surface that is already dark stays as it is. Primary and accent are lifted to an OKLCH lightness of at least 0.72 so they show on a dark page. Text colors are then computed from the derived color exactly as for any other.
-2. If the app has no `paletteId`, the light color is used in the dark theme too. Apps saved before palettes existed keep the look they had.
-3. If the light color is null as well, the theme's own color applies.
+The derivation (`deriveDarkColor`) works in OKLCH, which separates lightness from hue, so the derived color keeps the hue of the one the operator picked. Surfaces and brand colors go in opposite directions.
 
-`deriveDarkColor` in `src/utils/branding.js` does this. The dashboard mirrors it in `dashboard/src/utils/appColors.js` so the app editor's preview and its "Derived from light" swatches show the same colors, and a dashboard test fails if the two ever disagree.
+A surface (background, header, agent messages, conversation list, composer, files) with an OKLCH lightness `L` of 0.5 or more moves to lightness `max(0.12, 0.22 - (1 - L) * 1.3)`, with its chroma capped at 0.04. Pure white lands at 0.22, and anything below a lightness of about 0.92 lands on the 0.12 floor. A white panel on an off-white page therefore still comes out a little lighter than the page in the dark theme. The chroma cap keeps a faint tint of the original hue without turning the whole page green or purple. A surface already darker than 0.5 is left alone.
 
-The dashboard's eight palettes (Garrison teal, Slate, Ocean, Forest, Sunset, Plum, Graphite, High contrast) fill all sixteen colors and set `paletteId`. The app page needs no palette catalog: it draws the stored colors. Each palette passes WCAG AA (4.5:1) for body, muted, and theme text on every surface in both themes, and also when its dark colors are left to be derived.
+Primary and accent need the reverse, since a dark teal button disappears on a dark page. A brand color below OKLCH lightness 0.72 is lifted to 0.72 with its hue and chroma kept, and one at or above 0.72 is used as it is. When the lifted color falls outside sRGB, `fromOklch` lowers the chroma until it fits rather than clipping the channels, which would shift the hue.
+
+Text and muted colors are then computed from the derived color like any other. The dashboard has a copy of this code in `dashboard/src/utils/appColors.js`, so the app editor's preview and its "Derived from light" swatches show what the page will draw, and a dashboard test fails if the two copies ever disagree.
+
+### Presets and `paletteId`
+
+The app page has no list of presets. The dashboard's app editor has eight (Garrison teal, Slate, Ocean, Forest, Sunset, Plum, Graphite, and High contrast, in `dashboard/src/utils/appPalettes.js`). Choosing one writes all sixteen color fields, light and dark, into the form and sets `paletteId` to the preset's id. Editing any single color afterwards changes `paletteId` to `custom`, and clearing the colors clears it. The server stores what the form sends, and the page draws the stored colors.
+
+The page reads `paletteId` for one thing only: whether it is set, which turns on the dark derivation for any dark field the operator emptied. Garrison teal is the built-in look written out as explicit colors. Every preset passes WCAG AA (4.5:1) for body text, muted text, and theme text on every surface in both themes, including when its dark colors are cleared and left to the derivation (`dashboard/src/utils/appPalettes.test.js`).
+
+### Welcome screen and starter prompts
+
+`ChatPane.jsx` draws the welcome screen from the same `AppInfo` whenever the open conversation has no turns: `welcomeTitle` (or the display name), `subtitle`, `welcomeText` as Markdown (or a built-in line in the user's language), and the starter prompts. The server keeps `starterPrompts` as an ordered list of at most four. The page shows them in that order, skips any blank entry, and stops at four regardless. Each one is a button labeled with the prompt, and clicking it sends that text as the first message, exactly as if the user had typed it. The buttons are disabled while a send or a turn is in progress. Once the conversation has a turn, the welcome screen and its prompts are gone for good.
+
+`composerPlaceholder` is the hint in the empty message box, and `agentDisplayName` and the avatar label the agent's messages. None of this text is translated.
 
 ### Corners and density
 
-`cornerStyle` and `density` become attributes on `<html>`, and the defaults set none, so an app that leaves them alone looks the same as before:
+`cornerStyle` and `density` become attributes on `<html>`. The defaults set none, so an app that leaves them alone looks the same as before:
 
 | Field | Value | Effect |
 | --- | --- | --- |
-| `cornerStyle` | `Rounded` (default) | No attribute |
-| | `Sharp` | `data-corners="sharp"`: `--radius-md` 2px, `--radius-lg` 4px |
-| | `Pill` | `data-corners="pill"`: buttons, inputs, and selects fully rounded, larger radii elsewhere |
+| `cornerStyle` | `Rounded` (default) | No attribute: `--radius-md` 0.5rem, `--radius-lg` 0.875rem |
+| | `Sharp` | `data-corners="sharp"`: `--radius-md` 2px, `--radius-lg` 4px, and all four corners of a message bubble match |
+| | `Pill` | `data-corners="pill"`: buttons, inputs, selects, and the list filters fully rounded, `--radius-md` 1.25rem and `--radius-lg` 1.5rem elsewhere |
 | `density` | `Comfortable` (default) | No attribute |
-| | `Compact` | `data-density="compact"`: smaller spacing variables, a 48px header, shorter buttons |
+| | `Compact` | `data-density="compact"`: `--spacing-sm` 0.375rem, `--spacing-md` 0.75rem, `--spacing-lg` 1rem, a 48px header, 34px buttons, and tighter gaps between turns |
+
+### Typeface, title, and icon
 
 `fontFamily` picks a font stack the browser already has, so no font is downloaded and the Content-Security-Policy needs nothing extra:
 
 | `fontFamily` | Stack |
 | --- | --- |
-| `System` (default) | The operating system's interface font (the page's default stack) |
+| `System` (default) | The operating system's interface font (the page's default stack, which a locale can override) |
 | `Sans` | Helvetica Neue, Helvetica, Arial |
 | `Serif` | Georgia, Times New Roman |
 | `Rounded` | `ui-rounded` (SF Pro Rounded), then Nunito, Varela Round, Arial Rounded MT Bold where installed |
@@ -177,13 +204,13 @@ The page title becomes the display name, which may contain any characters (up to
 
 ### Theme
 
-Light and dark themes are `data-theme` on `<html>`. The page picks the theme this way:
+Light and dark themes are `data-theme` on `<html>`. The page picks the theme this way (`appTheme` in `src/utils/theme.js`):
 
 1. A choice the user saved with the toggle (`localStorage`, `garrison.app.theme`), but only when the app allows switching (`allowThemeSwitch`, default true). With switching off, the toggle is hidden and a saved choice is ignored.
 2. Otherwise the app's `themeDefault`: `Light` or `Dark`.
 3. Otherwise (`System`, the default) the system setting, which the page keeps following as it changes.
 
-Until the app's settings load, the page shows the saved choice or the system theme.
+Until the app's settings load, the page shows the saved choice or the system theme, in the default teal and amber.
 
 ## Languages
 
