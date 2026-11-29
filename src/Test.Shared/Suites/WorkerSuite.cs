@@ -7,10 +7,14 @@ namespace Test.Shared.Suites
     using System.IO;
     using System.IO.Compression;
     using System.Linq;
+    using System.Net.Http;
+    using System.Security.Cryptography;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using Garrison.Core.Compilation;
     using Garrison.Core.Enums;
+    using Garrison.Core.Models;
     using Garrison.Core.Protocol;
     using Garrison.Core.Serialization;
     using Garrison.Harnesses.Probing;
@@ -66,6 +70,10 @@ namespace Test.Shared.Suites
                 new TestCaseDescriptor("worker-executor", "paced-events", "Executor: the fake harness load mode streams a deterministic number of paced events over its duration", PacedEventsAsync),
                 new TestCaseDescriptor("worker-executor", "timing-without-output", "Executor: timing on a killed harness and on a harness that never started", TimingOnFailureAsync),
                 new TestCaseDescriptor("worker-executor", "mcp-preflight", "Executor: unreachable required MCP server fails before launch", McpPreflightAsync),
+                new TestCaseDescriptor("worker-executor", "staged-download", "Staged downloads hash as they stream, stop at the size limit with or without a declared length, and refuse a tampered asset", StagedDownloadAsync),
+                new TestCaseDescriptor("worker-executor", "staged-files", "A staged file streams into the workspace, never serializes its local path, inlines for a run pod, and is swept when no run owns it", StagedFilesMaterializeAsync),
+                new TestCaseDescriptor("worker-executor", "file-space-write-back", "File space changes hold no content; the write-back reads and uploads one file at a time and refuses a file that grew past the limit", FileSpaceWriteBackAsync),
+                new TestCaseDescriptor("worker-executor", "prepared-capture", "Prepared workspace capture is skipped with no archive transport, abandoned at the upload limit, and skipped on the next run for that cache key", PreparedCaptureAsync),
                 new TestCaseDescriptor("worker-executor", "mux-probe-version", "Probe: Mux 1.3.0 --version output (\"mux v1.3.0\") reports version 1.3.0", MuxProbeVersionAsync)
             };
 
@@ -213,6 +221,253 @@ namespace Test.Shared.Suites
                 }
             }
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        }
+
+        private static async Task StagedDownloadAsync(CancellationToken token)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "garrison-staged-" + Guid.NewGuid().ToString("N"));
+            StagedFiles.CreateDirectory(root);
+            try
+            {
+                using (StaticBlobServer server = new StaticBlobServer())
+                using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) })
+                {
+                    byte[] content = RandomNumberGenerator.GetBytes(300000);
+                    string expected = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
+                    string blob = server.Add("/blob", content);
+
+                    StagedDownload staged = await StagedFiles.DownloadAsync(client, blob, Path.Combine(root, "blob.bin"), content.Length, token).ConfigureAwait(false);
+                    Assert.Equal(expected, staged.Sha256, "The hash is computed while the download streams");
+                    Assert.Equal((long)content.Length, staged.Length, "Length of the staged file");
+                    byte[] stagedBytes = await File.ReadAllBytesAsync(staged.Path, token).ConfigureAwait(false);
+                    Assert.True(content.SequenceEqual(stagedBytes), "The staged file holds the exact bytes");
+                    if (!OperatingSystem.IsWindows()) Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(staged.Path), "The staged file is owner-only");
+
+                    string declared = Path.Combine(root, "declared.bin");
+                    bool refused = false;
+                    try { await StagedFiles.DownloadAsync(client, blob, declared, content.Length - 1, token).ConfigureAwait(false); }
+                    catch (TransferLimitExceededException) { refused = true; }
+                    Assert.True(refused && !File.Exists(declared), "A declared length over the limit is refused before any byte is written");
+
+                    // No Content-Length: the limit can only be enforced while the bytes stream.
+                    long limit = 1024 * 1024;
+                    string generated = server.AddGenerated("/endless", 512L * 1024 * 1024);
+                    string partial = Path.Combine(root, "partial.bin");
+                    refused = false;
+                    try { await StagedFiles.DownloadAsync(client, generated, partial, limit, token).ConfigureAwait(false); }
+                    catch (TransferLimitExceededException) { refused = true; }
+                    Assert.True(refused, "An undeclared length is refused once the streamed bytes pass the limit");
+                    Assert.True(!File.Exists(partial), "The partial file is deleted");
+                    Assert.True(server.GeneratedBytesSent < 64L * 1024 * 1024, "The download stopped near the limit instead of reading the whole body (" + server.GeneratedBytesSent + " bytes sent)");
+
+                    bool missing = false;
+                    try { await StagedFiles.DownloadAsync(client, server.BaseUrl + "/missing", Path.Combine(root, "missing.bin"), limit, token).ConfigureAwait(false); }
+                    catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound) { missing = true; }
+                    Assert.True(missing, "A failed status carries its code");
+
+                    // Asset files: a matching hash stages the file by path; a tampered one fails and leaves nothing.
+                    ExecutionSpec spec = new ExecutionSpec();
+                    spec.AssetFiles.Add(new ExecutionAssetFile { AssetName = "notes", Path = "assets/notes.bin", Sha256 = expected, DownloadUrl = blob, Version = 1 });
+                    string staging = Path.Combine(root, "assets");
+                    Assert.True(await AssetFetcher.MaterializeAsync(spec, staging, token).ConfigureAwait(false) == null, "A verified asset is accepted");
+                    ExecutionFile file = spec.Files.Single();
+                    Assert.True(file.ContentBase64 == null && file.LocalPath != null && File.Exists(file.LocalPath), "The asset is referenced on disk, not held as base64 in the spec");
+                    Assert.True(spec.AssetFiles.All(a => a.DownloadUrl == null), "Download URLs are cleared");
+
+                    ExecutionSpec tampered = new ExecutionSpec();
+                    tampered.AssetFiles.Add(new ExecutionAssetFile { AssetName = "notes", Path = "assets/notes.bin", Sha256 = new string('0', 64), DownloadUrl = blob, Version = 2 });
+                    string tamperedStaging = Path.Combine(root, "tampered");
+                    string? failure = await AssetFetcher.MaterializeAsync(tampered, tamperedStaging, token).ConfigureAwait(false);
+                    Assert.True(failure != null && failure.Contains("SHA-256", StringComparison.Ordinal), "A streamed asset with the wrong hash is refused: " + failure);
+                    Assert.True(tampered.Files.Count == 0 && !Directory.EnumerateFiles(tamperedStaging).Any(), "A refused asset leaves no staged file");
+
+                    // File space files are bounded by the space's per-file limit while they stream.
+                    ExecutionSpec space = new ExecutionSpec();
+                    space.FileSpace = new ExecutionFileSpace { FileSpaceId = "cfs_test", MountPath = "files", MaxFileBytes = 1024 };
+                    space.FileSpace.Files.Add(new ExecutionFileSpaceFile { Path = "big.bin", Version = 1, Sha256 = expected, DownloadUrl = blob });
+                    failure = await FileSpaceSync.DownloadAsync(space, Path.Combine(root, "space"), token).ConfigureAwait(false);
+                    Assert.True(failure != null && failure.Contains("limit", StringComparison.Ordinal), "A file space file over the per-file limit is refused: " + failure);
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        private static async Task StagedFilesMaterializeAsync(CancellationToken token)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "garrison-staged-files-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                RunDirectories directories = new RunDirectories(root, "run_materialize");
+                directories.Create();
+                string stagedPath = StagedFiles.NewPath(Path.Combine(root, "staging"), "asset-", ".bin");
+                byte[] content = RandomNumberGenerator.GetBytes(4096);
+                await File.WriteAllBytesAsync(stagedPath, content, token).ConfigureAwait(false);
+                ExecutionFile file = new ExecutionFile { BaseDirectory = FileBaseDirectoryEnum.Workspace, Path = "assets/a.bin", LocalPath = stagedPath };
+                string written = await FileMaterializer.WriteAsync(file, directories, token).ConfigureAwait(false);
+                byte[] writtenBytes = await File.ReadAllBytesAsync(written, token).ConfigureAwait(false);
+                Assert.True(content.SequenceEqual(writtenBytes), "A staged file streams into the workspace");
+
+                ExecutionSpec spec = new ExecutionSpec();
+                spec.Files.Add(file);
+                Assert.True(!Serializer.Serialize(spec).Contains(stagedPath, StringComparison.Ordinal), "A staged file's local path never serializes");
+                await StagedFiles.InlineAsync(spec, token).ConfigureAwait(false);
+                Assert.True(file.LocalPath == null && file.ContentBase64 == Convert.ToBase64String(content), "A run pod envelope receives the staged bytes inline");
+
+                // Staging left by a stopped worker goes in the sweep; a live run's staging stays.
+                ExecutorOptions options = new ExecutorOptions();
+                options.WorkRoot = root;
+                ProcessRunExecutor executor = new ProcessRunExecutor(options);
+                string gone = StagedFiles.RunDirectory(executor.StagingRoot, "run_gone");
+                string live = StagedFiles.RunDirectory(executor.StagingRoot, "run_live");
+                await File.WriteAllTextAsync(StagedFiles.NewPath(gone, "asset-", ".bin"), "left", token).ConfigureAwait(false);
+                await File.WriteAllTextAsync(StagedFiles.NewPath(live, "asset-", ".bin"), "live", token).ConfigureAwait(false);
+                executor.SweepRunDirectories(TimeSpan.FromHours(1), new HashSet<string>(new[] { "run_live" }, StringComparer.Ordinal));
+                Assert.True(!Directory.Exists(gone) && Directory.Exists(live), "The sweep removes staging no live run owns and keeps a live run's");
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        private static async Task FileSpaceWriteBackAsync(CancellationToken token)
+        {
+            string workspace = Path.Combine(Path.GetTempPath(), "garrison-fs-writeback-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(workspace, "files"));
+                for (int i = 0; i < 3; i++) await File.WriteAllTextAsync(Path.Combine(workspace, "files", "f" + i + ".txt"), "before " + i, token).ConfigureAwait(false);
+                ExecutionFileSpace space = new ExecutionFileSpace { FileSpaceId = "cfs_test", MountPath = "files", MaxFileBytes = 1024 };
+                List<string> warnings = new List<string>();
+                List<FileSpaceChange> changes = await FileSpaceSync.ChangesAsync(workspace, space, warnings.Add, token).ConfigureAwait(false);
+                Assert.Equal(3, changes.Count, "Three new files");
+                Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("before 0"))).ToLowerInvariant(), changes[0].Sha256, "The change records a streamed hash, not the content");
+
+                // Content is read at upload time: a file rewritten after the scan uploads what is on disk, and a file that
+                // grew past the limit is refused without stopping the others.
+                await File.WriteAllTextAsync(Path.Combine(workspace, "files", "f1.txt"), "after 1", token).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(Path.Combine(workspace, "files", "f2.txt"), new byte[4096], token).ConfigureAwait(false);
+                int inFlight = 0;
+                int maxInFlight = 0;
+                List<string> uploaded = new List<string>();
+                RunAssignment assignment = new RunAssignment();
+                assignment.Spec.FileSpace = space;
+                assignment.FileUploader = async (path, baseVersion, content, ct) =>
+                {
+                    int now = Interlocked.Increment(ref inFlight);
+                    maxInFlight = Math.Max(maxInFlight, now);
+                    await Task.Delay(20, ct).ConfigureAwait(false);
+                    uploaded.Add(path + "=" + Encoding.UTF8.GetString(content));
+                    Interlocked.Decrement(ref inFlight);
+                    return new FileSpaceUploadResult { RequestedPath = path, Path = path };
+                };
+                int saved = await FileSpaceSync.WriteBackAsync(assignment, changes, _ => { }, warnings.Add, token).ConfigureAwait(false);
+                Assert.Equal(2, saved, "Two files saved");
+                Assert.Equal(1, maxInFlight, "Files upload one at a time");
+                Assert.Equal("f0.txt=before 0,f1.txt=after 1", String.Join(",", uploaded), "Each file is read when it uploads");
+                Assert.True(warnings.Any(w => w.Contains("f2.txt", StringComparison.Ordinal)), "The file that grew past the limit is reported: " + String.Join(" | ", warnings));
+            }
+            finally
+            {
+                if (Directory.Exists(workspace)) Directory.Delete(workspace, true);
+            }
+        }
+
+        private static RunAssignment PreparedAssignment(string cacheKey, string content)
+        {
+            RunAssignment assignment = Assignment("claude", OutputParserEnum.ClaudeStreamJson, "hello");
+            assignment.Spec.Workspace.Kind = WorkspaceKindEnum.Seeded;
+            assignment.Spec.Workspace.CacheKey = cacheKey;
+            assignment.Spec.Workspace.Files.Add(new ExecutionWorkspaceFile { Path = "repo/data.txt", Content = content });
+            assignment.Spec.Artifacts = new ExecutionArtifacts();
+            return assignment;
+        }
+
+        private static async Task PreparedCaptureAsync(CancellationToken token)
+        {
+            ProcessRunExecutor executor = Executor();
+            string large = Convert.ToBase64String(RandomNumberGenerator.GetBytes(768 * 1024));
+            int limit = 64 * 1024;
+            int uploads = 0;
+            List<string> names = new List<string>();
+            List<long> sizes = new List<long>();
+            Func<string, byte[], CancellationToken, Task<Artifact>> uploader = (name, content, ct) =>
+            {
+                Interlocked.Increment(ref uploads);
+                lock (names)
+                {
+                    names.Add(name);
+                    sizes.Add(content.LongLength);
+                }
+                return Task.FromResult(new Artifact { Id = "art_prepared", Name = name });
+            };
+
+            // With no archive transport (as in a run pod) the capture would be thrown away, so it never starts.
+            RunAssignment none = PreparedAssignment("key-none-" + Guid.NewGuid().ToString("N"), large);
+            InMemoryRunReporter noneReporter = new InMemoryRunReporter();
+            RunCompleteRequest noneComplete = await executor.ExecuteAsync(none, noneReporter, token).ConfigureAwait(false);
+            Assert.Equal(RunStatusEnum.Succeeded, noneComplete.Status, "Run without a transport (" + noneComplete.ErrorMessage + ")");
+            Assert.True(!noneReporter.Events().Any(e => e.Code != null && e.Code.StartsWith("WorkspaceCache", StringComparison.Ordinal)), "No capture and no cache warning without a transport");
+
+            // Past the upload limit the capture stops, nothing uploads, and the key is remembered on this node.
+            string key = "key-large-" + Guid.NewGuid().ToString("N");
+            RunAssignment first = PreparedAssignment(key, large);
+            first.Spec.Artifacts!.MaxFileBytes = limit;
+            first.SnapshotUploader = uploader;
+            InMemoryRunReporter firstReporter = new InMemoryRunReporter();
+            RunCompleteRequest firstComplete = await executor.ExecuteAsync(first, firstReporter, token).ConfigureAwait(false);
+            Assert.Equal(RunStatusEnum.Succeeded, firstComplete.Status, "Run with an oversized workspace still succeeds (" + firstComplete.ErrorMessage + ")");
+            RunEventReport? unavailable = firstReporter.Events().FirstOrDefault(e => e.Code == "WorkspaceCacheUnavailable");
+            Assert.True(unavailable != null && unavailable.Text != null && unavailable.Text.Contains("size limit", StringComparison.Ordinal), "The abandoned capture is reported: " + unavailable?.Text);
+            Assert.Equal(0, uploads, "An oversized archive never uploads");
+            Assert.True(executor.PreparedCacheRefusals.Contains(key), "The oversized key is remembered");
+
+            RunAssignment second = PreparedAssignment(key, large);
+            second.Spec.Artifacts!.MaxFileBytes = limit;
+            second.SnapshotUploader = uploader;
+            InMemoryRunReporter secondReporter = new InMemoryRunReporter();
+            RunCompleteRequest secondComplete = await executor.ExecuteAsync(second, secondReporter, token).ConfigureAwait(false);
+            Assert.Equal(RunStatusEnum.Succeeded, secondComplete.Status, "Second run (" + secondComplete.ErrorMessage + ")");
+            Assert.True(secondReporter.Events().Any(e => e.Code == "WorkspaceCacheSkipped"), "The next run on this node skips the capture");
+            Assert.True(!secondReporter.Events().Any(e => e.Code == "WorkspaceCacheUnavailable"), "The skipped capture is not attempted again");
+            Assert.Equal(0, uploads, "Still nothing uploaded");
+
+            // A workspace within the limit is captured and stored once.
+            RunAssignment small = PreparedAssignment("key-small-" + Guid.NewGuid().ToString("N"), "small workspace");
+            small.Spec.Artifacts!.MaxFileBytes = limit;
+            small.SnapshotUploader = uploader;
+            RunCompleteRequest smallComplete = await executor.ExecuteAsync(small, new InMemoryRunReporter(), token).ConfigureAwait(false);
+            Assert.Equal(RunStatusEnum.Succeeded, smallComplete.Status, "Small run (" + smallComplete.ErrorMessage + ")");
+            Assert.Equal(1, uploads, "A workspace within the limit is stored");
+            Assert.True(names[0].StartsWith(".garrison/prepared-key-small-", StringComparison.Ordinal) && sizes[0] <= limit, "The stored archive is the prepared cache entry within the limit");
+
+            // The limit holds while the archive is written: the file never grows past it.
+            string root = Path.Combine(Path.GetTempPath(), "garrison-capture-limit-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                RunDirectories directories = new RunDirectories(root, "run_capture");
+                directories.Create();
+                await File.WriteAllTextAsync(Path.Combine(directories.Workspace, "data.txt"), large, token).ConfigureAwait(false);
+                string archivePath = Path.Combine(root, "archive.zip");
+                bool stopped = false;
+                using (FileStream file = StagedFiles.Create(archivePath))
+                {
+                    using (SizeLimitedStream limited = new SizeLimitedStream(file, limit))
+                    {
+                        try { await new WorkspaceSnapshot { IncludeSession = false }.CaptureAsync(directories, limited, token).ConfigureAwait(false); }
+                        catch (IOException) when (limited.Exceeded) { stopped = true; }
+                    }
+                    Assert.True(stopped, "The capture stops at the limit");
+                    Assert.True(file.Length <= limit, "The archive never grew past the limit (" + file.Length + " bytes)");
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
         }
 
         private static string FakeHarnessDll()

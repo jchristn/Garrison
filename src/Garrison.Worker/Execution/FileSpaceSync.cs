@@ -5,7 +5,6 @@ namespace Garrison.Worker.Execution
     using System.IO;
     using System.Linq;
     using System.Net.Http;
-    using System.Security.Cryptography;
     using System.Threading;
     using System.Threading.Tasks;
     using Garrison.Core.Compilation;
@@ -18,22 +17,27 @@ namespace Garrison.Worker.Execution
     /// their hashes, and add them to the spec as workspace files under the mount path; after the harness exits, write
     /// new and changed regular files under the mount path back through the node protocol with the version each run
     /// started from, so a stale write becomes a conflict file instead of overwriting. Links and paths that leave the
-    /// mount path are skipped. Thread-safe.
+    /// mount path are skipped. Downloads stream to the run's staging directory, bounded by the space's per-file limit, and
+    /// the write-back reads and uploads one changed file at a time, so file contents never pile up in worker memory.
+    /// Thread-safe.
     /// </summary>
     public static class FileSpaceSync
     {
         #region Public-Methods
 
         /// <summary>
-        /// Download the space's files into the spec as workspace files, then clear their URLs.
+        /// Download the space's files to the staging directory, add them to the spec as workspace files, then clear
+        /// their URLs. Each download is hashed and bounded by the space's MaxFileBytes while it streams.
         /// </summary>
         /// <param name="spec">Execution spec; changed in place.</param>
+        /// <param name="stagingDirectory">Worker-owned directory for this run's staged files; created when needed.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Null on success, or a message naming the file that failed.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when spec is null.</exception>
-        public static async Task<string?> DownloadAsync(ExecutionSpec spec, CancellationToken token)
+        /// <exception cref="ArgumentNullException">Thrown when spec or stagingDirectory is null.</exception>
+        public static async Task<string?> DownloadAsync(ExecutionSpec spec, string stagingDirectory, CancellationToken token)
         {
             if (spec == null) throw new ArgumentNullException(nameof(spec));
+            if (stagingDirectory == null) throw new ArgumentNullException(nameof(stagingDirectory));
             if (spec.FileSpace == null || spec.FileSpace.Files.Count == 0) return null;
             using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(Math.Max(30, spec.Artifacts?.TimeoutSeconds ?? 30)) })
             {
@@ -42,18 +46,26 @@ namespace Garrison.Worker.Execution
                     token.ThrowIfCancellationRequested();
                     if (String.IsNullOrEmpty(file.DownloadUrl)) continue;
                     if (!RelativePaths.IsValid(file.Path)) return "File space path " + file.Path + " is not a safe relative path.";
-                    byte[] content;
+                    StagedDownload staged;
                     try
                     {
-                        content = await client.GetByteArrayAsync(file.DownloadUrl, token).ConfigureAwait(false);
+                        string destination = StagedFiles.NewPath(stagingDirectory, "file-", ".bin");
+                        staged = await StagedFiles.DownloadAsync(client, file.DownloadUrl, destination, spec.FileSpace.MaxFileBytes, token).ConfigureAwait(false);
                     }
                     catch (HttpRequestException e)
                     {
                         return "File space file " + file.Path + " could not be downloaded: " + e.Message;
                     }
-                    string sha = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
-                    if (!String.Equals(sha, file.Sha256, StringComparison.Ordinal)) return "File space file " + file.Path + " version " + file.Version + " does not match its recorded SHA-256.";
-                    spec.Files.Add(new ExecutionFile { BaseDirectory = FileBaseDirectoryEnum.Workspace, Path = spec.FileSpace.MountPath + "/" + file.Path, ContentBase64 = Convert.ToBase64String(content) });
+                    catch (TransferLimitExceededException)
+                    {
+                        return "File space file " + file.Path + " is larger than the file space limit of " + spec.FileSpace.MaxFileBytes + " bytes.";
+                    }
+                    if (!String.Equals(staged.Sha256, file.Sha256, StringComparison.Ordinal))
+                    {
+                        StagedFiles.TryDelete(staged.Path);
+                        return "File space file " + file.Path + " version " + file.Version + " does not match its recorded SHA-256.";
+                    }
+                    spec.Files.Add(new ExecutionFile { BaseDirectory = FileBaseDirectoryEnum.Workspace, Path = spec.FileSpace.MountPath + "/" + file.Path, LocalPath = staged.Path });
                     file.DownloadUrl = null;
                 }
             }
@@ -62,8 +74,8 @@ namespace Garrison.Worker.Execution
 
         /// <summary>
         /// Find new and changed regular files under the mount path: path relative to the mount path, base version, and
-        /// content. Files over MaxFileBytes and anything past MaxFiles are reported through the warning callback and
-        /// skipped.
+        /// where the file is. Contents are hashed in chunks and not kept. Files over MaxFileBytes, files that are not
+        /// regular, and anything past MaxFiles are reported through the warning callback and skipped.
         /// </summary>
         /// <param name="workspace">Workspace directory.</param>
         /// <param name="fileSpace">The run's file space.</param>
@@ -102,8 +114,24 @@ namespace Garrison.Worker.Execution
                         warning("File " + relative + " is " + length + " bytes, over the file space limit of " + fileSpace.MaxFileBytes + " bytes; it was not saved.");
                         continue;
                     }
-                    byte[] content = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false);
-                    string sha = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
+                    string sha;
+                    try
+                    {
+                        using (FileStream input = RegularFileReader.Open(path))
+                        {
+                            sha = await StagedFiles.Sha256Async(input, fileSpace.MaxFileBytes, token).ConfigureAwait(false);
+                        }
+                    }
+                    catch (TransferLimitExceededException)
+                    {
+                        warning("File " + relative + " grew past the file space limit of " + fileSpace.MaxFileBytes + " bytes; it was not saved.");
+                        continue;
+                    }
+                    catch (IOException)
+                    {
+                        warning("File " + relative + " is not a regular file; it was not saved.");
+                        continue;
+                    }
                     known.TryGetValue(relative, out ExecutionFileSpaceFile? start);
                     if (start != null && String.Equals(start.Sha256, sha, StringComparison.Ordinal)) continue;
                     if (changes.Count >= fileSpace.MaxFiles)
@@ -111,15 +139,17 @@ namespace Garrison.Worker.Execution
                         warning("More than " + fileSpace.MaxFiles + " files changed; the rest were not saved.");
                         return changes;
                     }
-                    changes.Add(new FileSpaceChange { Path = relative, BaseVersion = start?.Version ?? 0, Content = content });
+                    changes.Add(new FileSpaceChange { Path = relative, BaseVersion = start?.Version ?? 0, Root = root, FullPath = path, Length = length, Sha256 = sha });
                 }
             }
             return changes;
         }
 
         /// <summary>
-        /// Write changed files back through the assignment's node-authenticated uploader. Conflicts and failures are
-        /// reported through the callbacks; one failed file does not stop the others.
+        /// Write changed files back through the assignment's node-authenticated uploader, reading and uploading one file
+        /// at a time so only one file's bytes are in memory. A file that became a link, left the mount path, or grew past
+        /// the space's MaxFileBytes since it was found is refused. Conflicts and failures are reported through the
+        /// callbacks; one failed file does not stop the others.
         /// </summary>
         /// <param name="assignment">Run assignment with a file uploader.</param>
         /// <param name="changes">Changed files.</param>
@@ -140,13 +170,21 @@ namespace Garrison.Worker.Execution
                 warning("This worker has no file space transport; " + changes.Count + " changed file(s) were not saved.");
                 return 0;
             }
+            long maximum = assignment.Spec?.FileSpace?.MaxFileBytes ?? changes.Max(c => c.Length);
             int written = 0;
             foreach (FileSpaceChange change in changes)
             {
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    FileSpaceUploadResult result = await assignment.FileUploader(change.Path, change.BaseVersion, change.Content, token).ConfigureAwait(false);
+                    FileSpaceUploadResult result;
+                    using (MemoryStream buffer = new MemoryStream((int)Math.Clamp(change.Length, 0, Math.Min(maximum, Int32.MaxValue))))
+                    {
+                        await ArtifactUploader.CopyAsync(change.Root, change.FullPath, buffer, maximum, token).ConfigureAwait(false);
+                        // A file that kept its size fills the buffer exactly, so it is handed over without a second copy.
+                        byte[] content = buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
+                        result = await assignment.FileUploader(change.Path, change.BaseVersion, content, token).ConfigureAwait(false);
+                    }
                     written++;
                     if (result.Conflict) conflict(result);
                 }

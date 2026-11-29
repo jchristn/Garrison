@@ -22,10 +22,13 @@ namespace Garrison.Worker.Execution
         private long _MaxBytes = 256L * 1024 * 1024;
         private int _MaxEntries = 100000;
 
-        /// <summary>Create a ZIP snapshot after the harness has stopped. The caller owns the destination stream.</summary>
+        /// <summary>Create a ZIP snapshot after the harness has stopped. Each file streams into its entry in chunks, so no file
+        /// is held whole in memory; wrap the destination in a <see cref="SizeLimitedStream"/> to stop as soon as the
+        /// compressed archive passes a limit. The caller owns the destination stream.</summary>
         /// <param name="directories">Stopped run directories.</param><param name="destination">Writable archive stream.</param><param name="token">Cancellation token.</param>
         /// <returns>Uncompressed bytes captured.</returns>
-        /// <exception cref="IOException">A link or size limit prevents a complete snapshot.</exception>
+        /// <exception cref="TransferLimitExceededException">The byte or entry limit, or the destination's own limit, was passed.</exception>
+        /// <exception cref="IOException">A link prevents a complete snapshot.</exception>
         public Task<long> CaptureAsync(RunDirectories directories, Stream destination, CancellationToken token)
         {
             return Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("snapshot", "capture", ct => CaptureCoreAsync(directories, destination, ct), token);
@@ -52,16 +55,24 @@ namespace Garrison.Worker.Execution
                         if (!Directory.Exists(directory)) continue;
                         foreach (string path in Directory.EnumerateFileSystemEntries(directory).OrderBy(p => p, StringComparer.Ordinal))
                         {
-                            if (++count > MaxEntries) throw new IOException("Snapshot entry limit exceeded.");
+                            if (++count > MaxEntries) throw new TransferLimitExceededException("Snapshot entry limit exceeded.", MaxEntries);
                             if (SafePaths.IsLink(path)) throw new IOException("Snapshot contains a filesystem link.");
                             string relative = name + "/" + Path.GetRelativePath(root, path).Replace('\\', '/');
                             if (name == "work" && !String.IsNullOrEmpty(ExcludedWorkspaceDirectory) && (relative == "work/" + ExcludedWorkspaceDirectory || relative.StartsWith("work/" + ExcludedWorkspaceDirectory + "/", StringComparison.Ordinal))) continue;
                             if (Directory.Exists(path)) { archive.CreateEntry(relative + "/"); pending.Enqueue(path); continue; }
-                            byte[] content = await ArtifactUploader.ReadAsync(root, path, MaxBytes - total, token).ConfigureAwait(false);
-                            total += content.LongLength;
                             ZipArchiveEntry entry = archive.CreateEntry(relative, CompressionLevel.Fastest);
                             if (!OperatingSystem.IsWindows()) entry.ExternalAttributes = ((int)File.GetUnixFileMode(path) & 0x1ff) << 16;
-                            using (Stream output = entry.Open()) await output.WriteAsync(content, token).ConfigureAwait(false);
+                            using (Stream output = entry.Open())
+                            {
+                                try
+                                {
+                                    total += await ArtifactUploader.CopyAsync(root, path, output, MaxBytes - total, token).ConfigureAwait(false);
+                                }
+                                catch (TransferLimitExceededException e)
+                                {
+                                    throw new TransferLimitExceededException("Snapshot byte limit exceeded.", e);
+                                }
+                            }
                         }
                     }
                 }

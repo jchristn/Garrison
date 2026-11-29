@@ -30,10 +30,30 @@ namespace Garrison.Worker.Execution
             return Garrison.Core.Telemetry.ApplicationOperation.MeasureAsync("snapshot", "upload", ct => StoreSnapshotCoreAsync(assignment, content, ct, name), token);
         }
 
+        /// <summary>Upload a portable checkpoint or prepared workspace archive that was streamed to a local file. The file's
+        /// length is checked against the artifact size limit before anything is read, so an oversized archive is refused
+        /// without loading it; an archive within the limit is read once, into a buffer of exactly its length, for the
+        /// node-authenticated uploader.</summary>
+        /// <param name="assignment">Run assignment.</param><param name="path">Archive file.</param><param name="token">Cancellation token.</param><param name="name">Reserved checkpoint or prepared cache name.</param><returns>Artifact metadata.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when assignment or path is null.</exception>
+        /// <exception cref="TransferLimitExceededException">Thrown when the archive is larger than the artifact size limit.</exception>
+        /// <exception cref="IOException">Thrown when there is no artifact store or no archive transport.</exception>
+        public static async Task<Artifact> StoreSnapshotFileAsync(RunAssignment assignment, string path, CancellationToken token, string name = ".garrison/continuation.zip")
+        {
+            if (assignment == null) throw new ArgumentNullException(nameof(assignment));
+            if (path == null) throw new ArgumentNullException(nameof(path));
+            ExecutionArtifacts settings = assignment.Spec.Artifacts ?? throw new IOException("Continuation has no artifact store.");
+            long length = new FileInfo(path).Length;
+            if (length > settings.MaxFileBytes) throw new TransferLimitExceededException("Checkpoint contains " + length.ToString(CultureInfo.InvariantCulture) + " bytes and exceeds the configured artifact size limit of " + settings.MaxFileBytes.ToString(CultureInfo.InvariantCulture) + " bytes.", settings.MaxFileBytes);
+            if (assignment.SnapshotUploader == null) throw new IOException("No private node-authenticated archive transport is configured.");
+            byte[] content = await File.ReadAllBytesAsync(path, token).ConfigureAwait(false);
+            return await StoreSnapshotAsync(assignment, content, token, name).ConfigureAwait(false);
+        }
+
         private static async Task<Artifact> StoreSnapshotCoreAsync(RunAssignment assignment, byte[] content, CancellationToken token, string name)
         {
             ExecutionArtifacts settings = assignment.Spec.Artifacts ?? throw new IOException("Continuation has no artifact store.");
-            if (content.LongLength > settings.MaxFileBytes) throw new IOException("Checkpoint contains " + content.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes and exceeds the configured artifact size limit of " + settings.MaxFileBytes.ToString(CultureInfo.InvariantCulture) + " bytes.");
+            if (content.LongLength > settings.MaxFileBytes) throw new TransferLimitExceededException("Checkpoint contains " + content.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes and exceeds the configured artifact size limit of " + settings.MaxFileBytes.ToString(CultureInfo.InvariantCulture) + " bytes.", settings.MaxFileBytes);
             if (assignment.SnapshotUploader == null) throw new IOException("No private node-authenticated archive transport is configured.");
             return await assignment.SnapshotUploader(name, content, token).ConfigureAwait(false);
         }
@@ -139,22 +159,46 @@ namespace Garrison.Worker.Execution
         /// <exception cref="IOException">Thrown when the file is a link, resolves outside the workspace, or exceeds the limit.</exception>
         public static async Task<byte[]> ReadAsync(string workspace, string path, long maximum, CancellationToken token)
         {
+            using (MemoryStream output = new MemoryStream())
+            {
+                await CopyAsync(workspace, path, output, maximum, token).ConfigureAwait(false);
+                return output.ToArray();
+            }
+        }
+
+        /// <summary>
+        /// Stream a file into a destination in chunks, with the same checks as <see cref="ReadAsync"/>: the file opened
+        /// must be the regular file at that path inside the root, and no more than maximum bytes are copied.
+        /// </summary>
+        /// <param name="workspace">Root the file must resolve inside.</param>
+        /// <param name="path">Absolute file path.</param>
+        /// <param name="destination">Writable destination stream; not disposed.</param>
+        /// <param name="maximum">Most bytes to copy.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Bytes copied.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+        /// <exception cref="TransferLimitExceededException">Thrown when the file holds more than maximum bytes.</exception>
+        /// <exception cref="IOException">Thrown when the file is a link or resolves outside the root.</exception>
+        public static async Task<long> CopyAsync(string workspace, string path, Stream destination, long maximum, CancellationToken token)
+        {
             if (workspace == null) throw new ArgumentNullException(nameof(workspace));
             if (path == null) throw new ArgumentNullException(nameof(path));
+            if (destination == null) throw new ArgumentNullException(nameof(destination));
             if (SafePaths.IsLink(path)) throw new IOException("Artifact became a filesystem link.");
             using (FileStream input = RegularFileReader.Open(path))
-            using (MemoryStream output = new MemoryStream())
             {
                 if (!SafePaths.OpenedInside(input.SafeFileHandle, workspace, path)) throw new IOException("Artifact resolved outside the workspace through a filesystem link.");
                 byte[] buffer = new byte[16384];
+                long total = 0;
                 while (true)
                 {
                     int count = await input.ReadAsync(buffer, token).ConfigureAwait(false);
                     if (count == 0) break;
-                    if (output.Length + count > maximum) throw new IOException("Artifact exceeds transfer limits.");
-                    await output.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
+                    if (total + count > maximum) throw new TransferLimitExceededException("Artifact exceeds transfer limits.", maximum);
+                    total += count;
+                    await destination.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
                 }
-                return output.ToArray();
+                return total;
             }
         }
     }

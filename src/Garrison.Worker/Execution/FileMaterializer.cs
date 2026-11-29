@@ -13,7 +13,8 @@ namespace Garrison.Worker.Execution
     /// <summary>
     /// Writes execution files into the run's config, workspace, or home directory with path traversal protection and
     /// optional Unix modes. Secret files default to mode 600. An existing link at a file's path is replaced, and a linked
-    /// directory on the way is refused, so a reused conversation directory cannot redirect a write. Thread-safe.
+    /// directory on the way is refused, so a reused conversation directory cannot redirect a write. A file staged on disk
+    /// by the worker (<see cref="ExecutionFile.LocalPath"/>) is streamed into place. Thread-safe.
     /// </summary>
     public static class FileMaterializer
     {
@@ -37,7 +38,15 @@ namespace Garrison.Worker.Execution
             // A reused conversation directory was under the previous turn's harness control: never write through a link
             // it planted (SR-24).
             string path = SafePaths.PrepareWrite(baseDirectory, file.Path);
-            if (file.ContentBase64 != null) await File.WriteAllBytesAsync(path, Convert.FromBase64String(file.ContentBase64), token).ConfigureAwait(false);
+            if (!String.IsNullOrEmpty(file.LocalPath))
+            {
+                using (FileStream source = new FileStream(file.LocalPath, FileMode.Open, FileAccess.Read, FileShare.Read, 16384, FileOptions.Asynchronous))
+                using (FileStream destination = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 16384, FileOptions.Asynchronous))
+                {
+                    await source.CopyToAsync(destination, StagedFiles.BufferBytes, token).ConfigureAwait(false);
+                }
+            }
+            else if (file.ContentBase64 != null) await File.WriteAllBytesAsync(path, Convert.FromBase64String(file.ContentBase64), token).ConfigureAwait(false);
             else await File.WriteAllTextAsync(path, file.Content ?? String.Empty, new UTF8Encoding(false), token).ConfigureAwait(false);
 
             string? mode = file.Mode ?? (file.IsSecret ? "600" : null);
