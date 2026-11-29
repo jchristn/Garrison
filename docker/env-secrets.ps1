@@ -11,7 +11,10 @@
 #  Values bound to existing data (the database password, master key,
 #  administrator password, and seeded credentials with the Postgres volume;
 #  the Grafana password with the Grafana volume) are not generated while that
-#  volume exists: the script stops and names them instead.
+#  volume exists: the script stops and names them instead. Volumes are looked
+#  up under the Compose project this directory resolves to
+#  (COMPOSE_PROJECT_NAME from the environment or .env, otherwise the name in
+#  compose.yaml), so another project's volumes never count.
 #
 #  Usage:   powershell -NoProfile -ExecutionPolicy Bypass -File env-secrets.ps1 [-Fresh]
 #  Exit code 0 when .env is complete, 1 when values must be set by hand.
@@ -49,16 +52,31 @@ function Get-Current([string]$name) {
     return $value
 }
 
+# The Compose project name, resolved the way Compose resolves it (environment, then .env, then compose.yaml).
+# Volumes are named <project>_<volume>, so this is the prefix to look for.
+function Get-ProjectName {
+    $config = docker compose --project-directory $PSScriptRoot -f (Join-Path $PSScriptRoot 'compose.yaml') config --no-interpolate 2> $null
+    $line = $config | Where-Object { $_ -match '^name:' } | Select-Object -First 1
+    if ($line) {
+        $name = ($line -replace '^name:', '').Trim().Trim('"').Trim("'")
+        if ($name) { return $name }
+    }
+    return 'garrison'
+}
+
 function Test-Volume([string]$name) {
-    docker volume inspect "garrison_$name" *> $null
+    docker volume inspect "${script:project}_$name" *> $null
     return ($LASTEXITCODE -eq 0)
 }
 
+$envCreated = $false
 if (-not (Test-Path $envFile)) {
+    $envCreated = $true
     Copy-Item (Join-Path $PSScriptRoot '.env.example') $envFile
     Write-Host "Created $envFile from .env.example."
 }
 
+$project = Get-ProjectName
 $databaseBound = $false
 $grafanaBound = $false
 if (-not $Fresh) {
@@ -107,10 +125,21 @@ foreach ($entry in $publicDefaults.GetEnumerator()) {
 
 if ($generated.Count -gt 0) { Write-Host ("Generated random values in $envFile for: " + ($generated -join ' ')) }
 if ($adminPassword) { Write-Host "  Dashboard sign-in: tenant default, admin@garrison, password $adminPassword (GARRISON_ADMIN_PASSWORD in .env). Change it after signing in." }
-if ($missing.Count -gt 0) {
-    Write-Host "These values are missing from $envFile, and existing data depends on them, so they were not generated:"
+if ($missing.Count -gt 0 -and $envCreated) {
+    Write-Host "The Compose project $project already has data volumes (${project}_garrison-postgres-data and others) from an"
+    Write-Host "earlier stack, but $envFile was created just now, so it does not hold the values that data was created with:"
     $missing | ForEach-Object { Write-Host $_ }
-    Write-Host "Add them to $envFile and run this again, or run factory\reset.bat to delete all data and start over with new values."
+    Write-Host 'Pick one:'
+    Write-Host "  - Keep that data: copy these values from the earlier stack's docker\.env into $envFile and run this again."
+    Write-Host '  - Leave that data alone and start a separate stack: set COMPOSE_PROJECT_NAME to a new name (in the environment'
+    Write-Host "    or in $envFile) and run this again. Stop the earlier stack first: both use the same container names."
+    Write-Host "  - Delete that data and start over: run factory\reset.bat with the same project name ($project)."
+    exit 1
+}
+if ($missing.Count -gt 0) {
+    Write-Host "These values are missing from $envFile, and the data in Compose project $project depends on them, so they were not generated:"
+    $missing | ForEach-Object { Write-Host $_ }
+    Write-Host "Add them to $envFile and run this again, or run factory\reset.bat to delete all data in project $project and start over with new values."
     exit 1
 }
 if ($defaults.Count -gt 0 -and (Get-Current 'GARRISON_ALLOW_INSECURE_DEFAULTS') -eq 'true') {

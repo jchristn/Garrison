@@ -9,6 +9,10 @@ TENANT="${GARRISON_TENANT_ID:-default}"
 KEY="${GARRISON_ADMIN_API_KEY:?GARRISON_ADMIN_API_KEY is required}"
 MANIFESTS="${GARRISON_MANIFEST_DIR:-/manifests}"
 BASE="${API}/v1.0/api/tenants/${TENANT}"
+# Where an operator sets the harness credentials, named in the skip messages. Docker Compose names docker/.env
+# and its CODEX_AUTH_JSON_FILE variable.
+CREDENTIALS_SOURCE="${GARRISON_CREDENTIALS_SOURCE:-the garrison-harness-credentials Secret}"
+CODEX_AUTH_VARIABLE="${GARRISON_CODEX_AUTH_VARIABLE:-CODEX_AUTH_JSON}"
 
 log() { echo "[bootstrap] $*"; }
 
@@ -82,14 +86,14 @@ if [ -n "${CLAUDE_SECRET}" ]; then
   sed "s/__CLAUDE_SECRET__/${CLAUDE_SECRET}/g" "${MANIFESTS}/deployment-claude.yaml" > "${WORK}/deployment-claude.yaml"
   apply_manifest "${WORK}/deployment-claude.yaml" || failures=$((failures + 1))
 else
-  log "skipping claude-helper deployment: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY in garrison-harness-credentials"
+  log "skipping claude-helper deployment: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY in ${CREDENTIALS_SOURCE}"
 fi
 
 if [ -n "${CODEX_SECRET}" ]; then
   sed "s/__CODEX_SECRET__/${CODEX_SECRET}/g" "${MANIFESTS}/deployment-codex.yaml" > "${WORK}/deployment-codex.yaml"
   apply_manifest "${WORK}/deployment-codex.yaml" || failures=$((failures + 1))
 else
-  log "skipping codex-coder deployment: set OPENAI_API_KEY or CODEX_AUTH_JSON in garrison-harness-credentials"
+  log "skipping codex-coder deployment: set OPENAI_API_KEY or ${CODEX_AUTH_VARIABLE} in ${CREDENTIALS_SOURCE}"
 fi
 
 if [ -n "${MUX_OK}" ]; then
@@ -116,7 +120,7 @@ if [ -n "${MUX_OK}" ]; then
       "${MANIFESTS}/deployment-mux.yaml" > "${WORK}/deployment-mux.yaml"
   apply_manifest "${WORK}/deployment-mux.yaml" || failures=$((failures + 1))
 else
-  log "skipping mux-helper deployment: set MUX_BASE_URL (and MUX_MODEL, MUX_API_KEY) in garrison-harness-credentials"
+  log "skipping mux-helper deployment: set MUX_BASE_URL (and MUX_MODEL, MUX_API_KEY) in ${CREDENTIALS_SOURCE}"
 fi
 
 for extra in "${MANIFESTS}"/extra-*.yaml; do

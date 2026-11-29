@@ -105,8 +105,11 @@ echo "Update complete."
 echo "  Dashboard  http://127.0.0.1:${DASHBOARD_PORT}  (tenant default, admin@garrison / password unless GARRISON_ADMIN_PASSWORD in .env says otherwise)"
 echo "  REST, A2A  http://127.0.0.1:${REST_PORT}"
 echo "  MCP        http://127.0.0.1:${MCP_PORT}/mcp"
-if [ "${OBSERVABILITY}" = "1" ]; then
-  echo "  Grafana    http://127.0.0.1:${GRAFANA_PORT}  (admin, GARRISON_GRAFANA_PASSWORD from .env)"
-  echo "  Prometheus http://127.0.0.1:${PROMETHEUS_PORT}"
+# The observability services start by default, so list them whenever their containers are part of the stack.
+if [ -n "$("${COMPOSE[@]}" ps -q garrison-grafana 2>/dev/null)" ]; then
+  echo "  Grafana    http://127.0.0.1:${GRAFANA_PORT}  (user admin, password GARRISON_GRAFANA_PASSWORD in .env)"
+  echo "  Prometheus http://127.0.0.1:${PROMETHEUS_PORT}   Loki http://127.0.0.1:${LOKI_PORT}   Tempo http://127.0.0.1:${TEMPO_PORT}"
 fi
 echo "The garrison-bootstrap container is meant to exit with code 0 once it has created the sample agents."
+echo "garrison-alloy has no health check, so plain Up is healthy; garrison-grafana says health: starting for up to a minute."
+echo "First time? Sign in, open Setup wizard at the foot of the sidebar, and run the sample agent (docs/DOCKER.md)."

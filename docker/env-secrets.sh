@@ -13,7 +13,10 @@
 #  the Postgres volume is created, and the Grafana password when the Grafana
 #  volume is. If such a volume exists and its values are missing, generating
 #  new ones would lock the stack out of its own data, so the script stops and
-#  names the variables to set instead.
+#  names the variables to set instead. Volumes are looked up under the Compose
+#  project this directory resolves to (COMPOSE_PROJECT_NAME from the shell or
+#  .env, otherwise the name in compose.yaml), so another project's volumes
+#  never count.
 #
 #  Usage:   ./env-secrets.sh            used by update.sh
 #           ./env-secrets.sh --fresh    used by factory/reset.sh after the volumes are deleted
@@ -42,8 +45,17 @@ current() {
   printf '%s' "${value}"
 }
 
+# The Compose project name, resolved the way Compose resolves it (shell, then .env, then compose.yaml). Volumes are
+# named <project>_<volume>, so this is the prefix to look for.
+project_name() {
+  local name
+  name="$(docker compose --project-directory "${SCRIPT_DIR}" -f "${SCRIPT_DIR}/compose.yaml" config --no-interpolate 2>/dev/null \
+    | sed -n 's/^name: *//p' | head -n 1 | tr -d '"'"'"' \r')"
+  printf '%s' "${name:-garrison}"
+}
+
 volume_exists() {
-  docker volume inspect "garrison_$1" >/dev/null 2>&1
+  docker volume inspect "${PROJECT}_$1" >/dev/null 2>&1
 }
 
 if ! command -v openssl >/dev/null 2>&1; then
@@ -51,12 +63,15 @@ if ! command -v openssl >/dev/null 2>&1; then
   exit 1
 fi
 
+ENV_CREATED=0
 if [ ! -f "${ENV_FILE}" ]; then
+  ENV_CREATED=1
   cp "${SCRIPT_DIR}/.env.example" "${ENV_FILE}"
   chmod 600 "${ENV_FILE}" 2>/dev/null || true
   echo "Created ${ENV_FILE} from .env.example."
 fi
 
+PROJECT="$(project_name)"
 DATABASE_BOUND=0
 GRAFANA_BOUND=0
 if [ "${FRESH}" = "0" ]; then
@@ -115,9 +130,20 @@ fi
 if [ -n "${ADMIN_PASSWORD_GENERATED}" ]; then
   echo "  Dashboard sign-in: tenant default, admin@garrison, password ${ADMIN_PASSWORD_GENERATED} (GARRISON_ADMIN_PASSWORD in .env). Change it after signing in."
 fi
+if [ -n "${MISSING}" ] && [ "${ENV_CREATED}" = "1" ]; then
+  echo "The Compose project ${PROJECT} already has data volumes (${PROJECT}_garrison-postgres-data and others) from an"
+  echo "earlier stack, but ${ENV_FILE} was created just now, so it does not hold the values that data was created with:"
+  printf '%b' "${MISSING}"
+  echo "Pick one:"
+  echo "  - Keep that data: copy these values from the earlier stack's docker/.env into ${ENV_FILE} and run this again."
+  echo "  - Leave that data alone and start a separate stack: set COMPOSE_PROJECT_NAME to a new name (in the shell or in"
+  echo "    ${ENV_FILE}) and run this again. Stop the earlier stack first: both use the same container names."
+  echo "  - Delete that data and start over: run factory/reset.sh with the same project name (${PROJECT})."
+  exit 1
+fi
 if [ -n "${MISSING}" ]; then
-  printf 'These values are missing from %s, and existing data depends on them, so they were not generated:\n%b' "${ENV_FILE}" "${MISSING}"
-  echo "Add them to ${ENV_FILE} and run this again, or run factory/reset.sh to delete all data and start over with new values."
+  printf 'These values are missing from %s, and the data in Compose project %s depends on them, so they were not generated:\n%b' "${ENV_FILE}" "${PROJECT}" "${MISSING}"
+  echo "Add them to ${ENV_FILE} and run this again, or run factory/reset.sh to delete all data in project ${PROJECT} and start over with new values."
   exit 1
 fi
 if [ -n "${DEFAULTS}" ] && [ "$(current GARRISON_ALLOW_INSECURE_DEFAULTS)" = "true" ]; then
