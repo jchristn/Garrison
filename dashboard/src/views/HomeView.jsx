@@ -26,6 +26,15 @@ import { tip } from '../components/Tooltip';
 import { BlockedRunsBanner } from '../components/BlockedRun';
 import { enumTip } from '../utils/tips';
 import HomeLearnCard from '../components/tours/HomeLearnCard';
+import DefaultPasswordNotice from '../components/DefaultPasswordNotice';
+import { isMissingEndpoint } from '../utils/errors';
+
+/** Why a node list could not be read: 'denied' (403), 'missing' (a server without the route), or 'failed'. */
+function nodeListReason(e) {
+  if (e?.status === 403) return 'denied';
+  if (isMissingEndpoint(e)) return 'missing';
+  return 'failed';
+}
 
 /** Build the overview from list endpoints when /overview is unavailable. */
 async function fallbackOverview(apiClient, tenantId) {
@@ -49,7 +58,7 @@ async function fallbackOverview(apiClient, tenantId) {
     deployments: deployments?.totalCount ?? null,
     runsByStatus: runs ? runsByStatus : null,
     nodesByStatus: nodes ? nodesByStatus : null,
-    nodes: nodes?.items || [],
+    nodes: nodes ? nodes.items || [] : null,
     controlNodesByStatus: controlNodes ? controlNodesByStatus : null,
     leaderNodeId: (controlNodes?.items || []).find((n) => n.isLeader)?.id || null,
     recentFailures: failures?.items || [],
@@ -75,17 +84,29 @@ export default function HomeView() {
     let data;
     // Control-plane replicas for the Nodes panel (P10.19). null when the server does not list them or the caller
     // may not read nodes; the panel then says so instead of showing an empty list.
-    const controlNodes = apiClient.listControlNodes({ pageNumber: 1, pageSize: 100 }).then((r) => r.items || [], () => null);
+    // UXP2-126: why a list is missing (denied, or a server without the route) is kept, so the panel can say which.
+    let controlNodesReason = null;
+    let nodesReason = null;
+    const controlNodes = apiClient.listControlNodes({ pageNumber: 1, pageSize: 100 }).then(
+      (r) => r.items || [],
+      (e) => {
+        controlNodesReason = nodeListReason(e);
+        return null;
+      }
+    );
     try {
       data = await apiClient.getOverview(tenantId);
       if (!data?.nodes) {
-        const nodes = await apiClient.listNodes({ pageNumber: 1, pageSize: 250 }).catch(() => null);
-        data = { ...data, nodes: nodes?.items || [] };
+        const nodes = await apiClient.listNodes({ pageNumber: 1, pageSize: 250 }).catch((e) => {
+          nodesReason = nodeListReason(e);
+          return null;
+        });
+        data = { ...data, nodes: nodes ? nodes.items || [] : null };
       }
     } catch {
       data = await fallbackOverview(apiClient, tenantId);
     }
-    data = { ...data, controlNodes: await controlNodes };
+    data = { ...data, controlNodes: await controlNodes, controlNodesReason, nodesReason };
     setOverview(data);
     setLoadedAt(new Date().toISOString());
   }, [apiClient, tenantId]);
@@ -138,6 +159,7 @@ export default function HomeView() {
         actions={loadedAt && <span className="text-muted">{t('views.home.lastLoaded', { time: formatTime(loadedAt, i18n.language, { timeStyle: 'medium' }) })}</span>}
       />
 
+      <DefaultPasswordNotice />
       {overview?.partial && <div className="warning-banner">{t('views.home.partial')}</div>}
       <BlockedRunsBanner count={Number(overview?.blockedRuns) || 0} />
       {/* UXP1-S011: one first-run card. A tenant with no agents of its own gets setup as the one primary action, with the
@@ -171,7 +193,15 @@ export default function HomeView() {
         <KpiCard label={t('views.home.kpis.activeRuns')} tip={t('tips.views.home.kpis.activeRuns')} value={val(kpis.active)} onClick={() => navigate(pathFor('runs', null, { status: 'Running' }))} tone="info" testId="kpi-active" />
         <KpiCard label={t('views.home.kpis.queued')} tip={t('tips.views.home.kpis.queued')} value={val(kpis.queued)} onClick={() => navigate(pathFor('queue'))} testId="kpi-queued" />
         <KpiCard label={t('views.home.kpis.succeeded')} tip={t('tips.views.home.kpis.succeeded')} value={val(kpis.succeeded)} note={t('views.home.kpis.last24h')} onClick={() => navigate(pathFor('runs', null, { status: 'Succeeded' }))} tone="success" testId="kpi-succeeded" />
-        <KpiCard label={t('views.home.kpis.failed')} tip={t('tips.views.home.kpis.failed')} value={val(kpis.failed)} note={t('views.home.kpis.last24h')} onClick={() => navigate(pathFor('runs', null, { status: 'Failed' }))} tone={kpis.failed ? 'danger' : undefined} testId="kpi-failed" />
+        <KpiCard
+          label={t('views.home.kpis.failed')}
+          tip={t('tips.views.home.kpis.failed')}
+          value={val(kpis.failed)}
+          note={kpis.timedOut ? t('views.home.kpis.last24hTimedOut', { count: kpis.timedOut }) : t('views.home.kpis.last24h')}
+          onClick={() => navigate(pathFor('runs', null, { status: kpis.timedOut && kpis.failed === kpis.timedOut ? 'TimedOut' : 'Failed' }))}
+          tone={kpis.failed ? 'danger' : undefined}
+          testId="kpi-failed"
+        />
         <KpiCard
           label={t('views.home.kpis.nodes')}
           tip={t('tips.views.home.kpis.nodes')}
@@ -223,7 +253,7 @@ export default function HomeView() {
               </a>
             </div>
             {!overview ? null : overview.controlNodes === null ? (
-              <EmptyNote>{t('views.home.controlNodesUnavailable')}</EmptyNote>
+              <EmptyNote>{overview.controlNodesReason === 'denied' ? t('views.home.controlNodesDenied', { ready: val(kpis.controlReady), total: val(kpis.controlTotal) }) : overview.controlNodesReason === 'missing' ? t('views.home.controlNodesMissing') : t('views.home.controlNodesUnavailable')}</EmptyNote>
             ) : (overview?.controlNodes || []).length === 0 ? (
               <EmptyNote>{t('views.home.noControlNodes')}</EmptyNote>
             ) : (
@@ -249,7 +279,11 @@ export default function HomeView() {
                 {t('views.home.openWorkers')}
               </a>
             </div>
-            {(overview?.nodes || []).length === 0 ? (
+            {!overview ? null : overview.nodes === null ? (
+              <EmptyNote>{overview.nodesReason === 'denied' ? t('views.home.workerNodesDenied', { ready: val(kpis.nodesReady), total: val(kpis.nodesTotal) }) : t('views.home.workerNodesUnavailable', { ready: val(kpis.nodesReady), total: val(kpis.nodesTotal) })}</EmptyNote>
+            ) : overview.nodes.length === 0 && kpis.nodesTotal ? (
+              <EmptyNote>{t('views.home.workerNodesUnavailable', { ready: val(kpis.nodesReady), total: val(kpis.nodesTotal) })}</EmptyNote>
+            ) : overview.nodes.length === 0 ? (
               <EmptyState title={t('views.home.noNodesTitle')} body={t('views.home.noNodesBody')} />
             ) : (
               <ul className="node-list">

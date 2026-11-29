@@ -10661,3 +10661,70 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   "emptyBody": "接続は、エージェントをどのハーネスまたはモデルエンドポイントで実行するかを、モデル、設定、シークレットとともに Garrison に伝えます。接続を追加してから、アーキテクトまたはデプロイメントで選択します。"
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "runtime": {
+  "builtInOption": "{{name}}（組み込み）",
+  "builtInSummary": "組み込みの接続です。ワーカーにインストールされたハーネスを、ワーカー自身のサインインで実行するため、ここで設定することはありません。builtin/fake はモデルなしで応答します。モデルやシークレットを設定するには、接続でクローンしてください。"
+ },
+ "roles": {
+  "permissionsPanel": {
+   "title": "このロールの権限",
+   "hint": "ロールが付与するのはここに並ぶ権限だけです。追加や削除は、このロールを持つ全員にすぐ反映されます。",
+   "builtInHint": "組み込みロールの権限は変更できません。変更するにはロールをクローンしてください。",
+   "empty": "このロールはまだ何も付与していません。下で権限を追加してください。",
+   "choose": "追加する権限",
+   "choosePlaceholder": "権限を選択",
+   "noneLeft": "すべての権限がすでにこのロールにあります",
+   "option": "{{name}}: {{resources}} に対する {{operations}} を{{type}}",
+   "add": "権限を追加",
+   "added": "{{name}} をロールに追加しました。",
+   "removed": "{{name}} をロールから削除しました。",
+   "remove": "{{name}} をロールから削除",
+   "action": "権限",
+   "dialogTitle": "{{name}} の権限"
+  }
+ },
+ "views": {
+  "home": {
+   "kpis": {
+    "last24hTimedOut": "過去 24 時間、うち {{count}} 件がタイムアウト"
+   },
+   "controlNodesDenied": "コントロールプレーンのレプリカを一覧する権限がありません（ノードの読み取りが必要です）。上のカードでは {{total}} 台中 {{ready}} 台が準備完了です。",
+   "controlNodesMissing": "このサーバーはコントロールプレーンのレプリカを一覧できません。このコンソールより古いバージョンです。",
+   "workerNodesDenied": "ワーカーノードを一覧する権限がありません（ノードの読み取りが必要です）。上のカードでは {{total}} 台中 {{ready}} 台が準備完了です。",
+   "workerNodesUnavailable": "ワーカーノードの一覧を今は読み取れませんでした。上のカードでは {{total}} 台中 {{ready}} 台が準備完了です。",
+   "defaultPassword": {
+    "title": "既定のパスワードを変更してください",
+    "body": "ドキュメントに載っているパスワードでサインインしています。ドキュメントを読んだ人なら誰でもあなたとしてサインインできます。アクセス、ユーザーで新しいパスワードを設定してください。",
+    "bodyAsk": "ドキュメントに載っているパスワードでサインインしています。ドキュメントを読んだ人なら誰でもあなたとしてサインインできます。管理者に新しいパスワードの設定を依頼してください。",
+    "dismiss": "後で",
+    "change": "パスワードを変更"
+   }
+  },
+  "settings": {
+   "sources": {
+    "ReadOnlyFile": "読み取り専用ファイル"
+   },
+   "lockedBy": {
+    "ReadOnlyFile": "読み取り専用の設定ファイルの値です。上の説明を参照してください。"
+   },
+   "fileBanner": {
+    "kubernetes": "ファイルの設定は {{file}} にマウントされた Kubernetes の ConfigMap から読み込まれます。変更するにはマニフェストの ConfigMap を編集し、サーバーを再起動してください。",
+    "hint": "ファイルの設定は {{file}} から読み込まれ、このサーバーはそれを書き込めません。変更するには {{hint}} を編集し、サーバーを再起動してください。",
+    "file": "ファイルの設定は {{file}} から読み込まれ、このサーバーはそれを書き込めません。変更するにはそのファイルを編集し、サーバーを再起動してください。"
+   }
+  }
+ }
+});

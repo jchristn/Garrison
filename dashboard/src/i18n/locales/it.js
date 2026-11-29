@@ -248,8 +248,8 @@ const it = {
       Secret: 'Segreto',
       Workspace: 'Area di lavoro',
       ArtifactStore: 'Archivio di artefatti',
-      ModelPrice: "prezzo del modello",
-      UsageQuota: "quota di utilizzo",
+      ModelPrice: "Prezzo del modello",
+      UsageQuota: "Quota di utilizzo",
       Run: 'Esecuzione',
       Node: 'Nodo',
       NodePool: 'Pool di nodi',
@@ -10706,5 +10706,72 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
  },
  "runtime": {
   "emptyBody": "Una connessione dice a Garrison con quale harness o endpoint di modello viene eseguito un agente, con modello, impostazioni e segreti. Aggiungine una, poi sceglila per un architetto o una distribuzione."
+ }
+});
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(it, {
+ "runtime": {
+  "builtInOption": "{{name}} (predefinita)",
+  "builtInSummary": "Connessione predefinita. Avvia l'harness installato sul worker con l'accesso del worker stesso, quindi qui non c'è nulla da configurare. builtin/fake risponde senza un modello. Per darle un modello o un segreto, clonala in Connessioni."
+ },
+ "roles": {
+  "permissionsPanel": {
+   "title": "Autorizzazioni di questo ruolo",
+   "hint": "Un ruolo concede solo le autorizzazioni elencate qui. Ciò che aggiungi o togli vale subito per chiunque abbia il ruolo.",
+   "builtInHint": "I ruoli predefiniti mantengono le loro autorizzazioni. Clona il ruolo per cambiarle.",
+   "empty": "Questo ruolo non concede ancora nulla. Aggiungi un’autorizzazione qui sotto.",
+   "choose": "Autorizzazione da aggiungere",
+   "choosePlaceholder": "Scegli un’autorizzazione",
+   "noneLeft": "Tutte le autorizzazioni sono già in questo ruolo",
+   "option": "{{name}}: {{type}} {{operations}} su {{resources}}",
+   "add": "Aggiungi autorizzazione",
+   "added": "{{name}} aggiunta al ruolo.",
+   "removed": "{{name}} tolta dal ruolo.",
+   "remove": "Togli {{name}} dal ruolo",
+   "action": "Autorizzazioni",
+   "dialogTitle": "Autorizzazioni di {{name}}"
+  }
+ },
+ "views": {
+  "home": {
+   "kpis": {
+    "last24hTimedOut": "Ultime 24 ore, {{count}} scadute"
+   },
+   "controlNodesDenied": "Non puoi elencare le repliche del piano di controllo: serve Leggere su Nodo. La scheda qui sopra conta {{ready}} su {{total}} pronte.",
+   "controlNodesMissing": "Questo server non elenca le repliche del piano di controllo. È più vecchio di questa console.",
+   "workerNodesDenied": "Non puoi elencare i nodi worker: serve Leggere su Nodo. La scheda qui sopra conta {{ready}} su {{total}} pronti.",
+   "workerNodesUnavailable": "Non è stato possibile leggere ora l’elenco dei nodi worker. La scheda qui sopra conta {{ready}} su {{total}} pronti.",
+   "defaultPassword": {
+    "title": "Cambia la password predefinita",
+    "body": "Hai effettuato l’accesso con la password pubblicata nella documentazione, quindi chiunque l’abbia letta può entrare al tuo posto. Impostane una nuova in Accesso, Utenti.",
+    "bodyAsk": "Hai effettuato l’accesso con la password pubblicata nella documentazione, quindi chiunque l’abbia letta può entrare al tuo posto. Chiedi a un amministratore di impostarne una nuova.",
+    "dismiss": "Non ora",
+    "change": "Cambia password"
+   }
+  },
+  "settings": {
+   "sources": {
+    "ReadOnlyFile": "File di sola lettura"
+   },
+   "lockedBy": {
+    "ReadOnlyFile": "Dal file di impostazioni di sola lettura. Vedi la nota sopra."
+   },
+   "fileBanner": {
+    "kubernetes": "Le impostazioni da file vengono da una ConfigMap Kubernetes montata in {{file}}. Per cambiarne una, modifica la ConfigMap nei tuoi manifest e riavvia il server.",
+    "hint": "Le impostazioni da file vengono da {{file}}, che questo server non può scrivere. Per cambiarne una, modifica {{hint}} e riavvia il server.",
+    "file": "Le impostazioni da file vengono da {{file}}, che questo server non può scrivere. Per cambiarne una, modifica quel file e riavvia il server."
+   }
+  }
  }
 });

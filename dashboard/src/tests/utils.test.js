@@ -212,9 +212,13 @@ describe('overview normalization', () => {
       active: 0
     });
     const { leaderNodeId, ...numbers } = k;
-    expect(numbers).toEqual({ agents: 4, deployments: 4, active: 0, queued: 0, succeeded: 15, failed: 0, nodesReady: 2, nodesTotal: 2, nodesLost: 0, controlReady: 2, controlTotal: 3 });
+    expect(numbers).toEqual({ agents: 4, deployments: 4, active: 0, queued: 0, succeeded: 15, failed: 0, timedOut: 0, nodesReady: 2, nodesTotal: 2, nodesLost: 0, controlReady: 2, controlTotal: 3 });
     expect(leaderNodeId).toBe('garrison-server-a');
     for (const v of Object.values(numbers)) expect(Number.isFinite(v)).toBe(true);
+  });
+  it('counts timed-out runs as failed and says how many timed out (UXP2-110)', () => {
+    expect(overviewKpis({ runsByStatus: [{ status: 'Failed', count: 2 }, { status: 'TimedOut', count: 1 }] })).toMatchObject({ failed: 3, timedOut: 1 });
+    expect(overviewKpis({ runsByStatus: [{ status: 'TimedOut', count: 1 }] })).toMatchObject({ failed: 1, timedOut: 1 });
   });
   it('reads control-plane counts and the leader (P10.19)', () => {
     expect(overviewKpis({ controlNodesByStatus: [{ status: 'Starting', count: 1 }] })).toMatchObject({ controlReady: 0, controlTotal: 1, leaderNodeId: null });

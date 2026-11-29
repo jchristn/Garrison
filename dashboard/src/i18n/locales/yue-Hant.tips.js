@@ -5476,3 +5476,45 @@ tips.views.studio.discardPending = "確認後永久刪除呢個草稿，並取�
   "openComparedRuns": "打開篩選咗呢個試驗影子執行嘅「執行」。"
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "roles": {
+  "permissionsPanel": {
+   "title": "呢個角色授予嘅權限。持有呢個角色嘅人，喺佢哋指派範圍入面都會攞到。",
+   "remove": "將呢個權限由角色移除。持有呢個角色嘅人會即刻冇咗佢。",
+   "choose": "要放入角色嘅本租戶權限。新權限喺「權限」分頁度建立。",
+   "add": "將揀咗嘅權限放入角色。持有呢個角色嘅人會即刻攞到。你只可以加你自己做得到嘅操作。",
+   "action": "列出呢個角色授予嘅權限；如果係自訂角色，可以加或者移除。"
+  }
+ },
+ "views": {
+  "home": {
+   "defaultPassword": {
+    "dismiss": "喺呢個瀏覽器為你收埋呢個提示。唔會改密碼。",
+    "change": "打開「用戶」去到你自己嘅用戶，喺「編輯」度設定新密碼。"
+   },
+   "kpis": {
+    "failed": "過去 24 小時失敗或者逾時嘅執行。撳一下列出佢哋，睇吓原因。"
+   }
+  },
+  "settings": {
+   "source": {
+    "ReadOnlyFile": "由呢部伺服器寫唔到嘅設定檔讀出嚟（例如 Docker Compose 嘅綁定掛載）。改咗個檔案再重新啟動伺服器啦。"
+   }
+  }
+ },
+ "topbar": {
+  "tenantNamed": "你而家喺租戶 {{name}}（{{tenant}}）度做嘢。你見到嘅所有記錄同執行都屬於佢。"
+ }
+});

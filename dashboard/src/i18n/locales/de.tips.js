@@ -5481,3 +5481,45 @@ tips.views.studio.discardPending = "Diesen Entwurf nach Bestätigung dauerhaft l
   "openComparedRuns": "Läufe gefiltert auf die Schattenläufe dieses Tests öffnen."
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "roles": {
+  "permissionsPanel": {
+   "title": "Die Berechtigungen, die diese Rolle gewährt. Alle, die die Rolle haben, erhalten sie im Umfang ihrer Zuweisung.",
+   "remove": "Nimmt diese Berechtigung aus der Rolle. Alle, die die Rolle haben, verlieren sie sofort.",
+   "choose": "Eine Berechtigung dieses Mandanten, die in die Rolle soll. Neue legen Sie auf dem Tab Berechtigungen an.",
+   "add": "Fügt die gewählte Berechtigung der Rolle hinzu. Alle, die die Rolle haben, erhalten sie sofort. Sie können nur hinzufügen, was Sie selbst dürfen.",
+   "action": "Zeigt die Berechtigungen dieser Rolle; bei einer eigenen Rolle können Sie welche hinzufügen oder entfernen."
+  }
+ },
+ "views": {
+  "home": {
+   "defaultPassword": {
+    "dismiss": "Blendet diesen Hinweis für Sie in diesem Browser aus. Das Passwort bleibt unverändert.",
+    "change": "Öffnet Benutzer bei Ihrem eigenen Benutzer, wo Bearbeiten ein neues Passwort festlegt."
+   },
+   "kpis": {
+    "failed": "Läufe, die in den letzten 24 Stunden fehlgeschlagen sind oder eine Zeitüberschreitung hatten. Klicken Sie, um sie aufzulisten und die Gründe zu lesen."
+   }
+  },
+  "settings": {
+   "source": {
+    "ReadOnlyFile": "Aus der Einstellungsdatei gelesen, die dieser Server nicht schreiben darf (zum Beispiel ein Docker-Compose-Bind-Mount). Ändern Sie die Datei und starten Sie den Server neu."
+   }
+  }
+ },
+ "topbar": {
+  "tenantNamed": "Sie arbeiten im Mandanten {{name}} ({{tenant}}). Alle Einträge und Läufe, die Sie sehen, gehören dazu."
+ }
+});

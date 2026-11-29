@@ -41,6 +41,9 @@ export const ORG_ERROR_CODES = [
 /** The fields the revision diff compares, in display order. */
 export const ORG_DIFF_FIELDS = ['name', 'description', 'parent', 'lead', 'leadTitle', 'leadMandate', 'app', 'members', 'peers', 'budgets'];
 
+/** Codes whose server message states the rule and names what broke it, so it is shown on its own (UXP2-122). */
+const SELF_EXPLAINING_CODES = ['PositionTaken', 'OneRoot', 'LeadsTwoUnits'];
+
 /**
  * A readable message for an organization error: the explanation of a known 409 code followed by the server's own
  * detail (which names the unit or agent), else the shared error text.
@@ -51,8 +54,10 @@ export function orgErrorMessage(t, err) {
     const known = t(`organizations.errors.${code}`);
     const body = err.body && typeof err.body === 'object' ? err.body.message : null;
     const detail = typeof body === 'string' ? stripCodePrefix(body, code).trim() : '';
-    // UXP1-S027: the server's PositionTaken detail already says the rule and names the position, so it stands alone.
-    if (detail && code === 'PositionTaken') return detail;
+    // UXP1-S027, UXP2-122: these server details already say the rule and name the units or agents, so they stand
+    // alone; joining them to the dashboard's sentence said the same rule twice. NoRootUnit's detail is only the rule.
+    if (detail && SELF_EXPLAINING_CODES.includes(code)) return detail;
+    if (code === 'NoRootUnit') return known;
     return detail && detail !== known ? `${known} ${detail}` : known;
   }
   return errorMessage(t, err);

@@ -13,6 +13,7 @@ export default function Topbar({ onToggleSidebar, health, live }) {
   const { t } = useTranslation();
   const { serverUrl, principal, theme, toggleTheme, logout } = useAuth();
   const { tenantId, setTenantId, tenants, isSystemAdmin } = useApp();
+  const tenantName = principal?.tenantName && principal.tenantId === tenantId ? principal.tenantName : '';
   const healthState = health === true ? 'healthy' : health === false ? 'unhealthy' : 'unknown';
 
   return (
@@ -39,9 +40,10 @@ export default function Topbar({ onToggleSidebar, health, live }) {
               </select>
             </label>
           ) : (
-            <span className="topbar-chip topbar-tenant-name" {...tip(t('tips.topbar.tenant', { tenant: tenantId }))}>
+            // UXP2-127: the tenant's name from the token details, with its ID in the tooltip.
+            <span className="topbar-chip topbar-tenant-name" {...tip(tenantName ? t('tips.topbar.tenantNamed', { name: tenantName, tenant: tenantId }) : t('tips.topbar.tenant', { tenant: tenantId }))}>
               <span className="text-muted">{t('topbar.tenant')}</span>
-              <code className="topbar-truncate" dir="auto">{tenantId}</code>
+              {tenantName ? <span className="topbar-truncate" dir="auto">{tenantName}</span> : <code className="topbar-truncate" dir="auto">{tenantId}</code>}
             </span>
           )}
           {principal?.principalName && (

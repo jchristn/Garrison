@@ -252,8 +252,8 @@ const es = {
       Secret: 'Secreto',
       Workspace: 'Espacio de trabajo',
       ArtifactStore: 'Almacén de artefactos',
-      ModelPrice: "precio de modelo",
-      UsageQuota: "cuota de uso",
+      ModelPrice: "Precio de modelo",
+      UsageQuota: "Cuota de uso",
       Run: 'Ejecución',
       Node: 'Nodo',
       NodePool: 'Grupo de nodos',
@@ -10710,5 +10710,72 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
  },
  "runtime": {
   "emptyBody": "Una conexión indica a Garrison con qué harness o endpoint de modelo se ejecuta un agente, con su modelo, ajustes y secretos. Añade una y luego elígela para un arquitecto o un despliegue."
+ }
+});
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(es, {
+ "runtime": {
+  "builtInOption": "{{name}} (integrada)",
+  "builtInSummary": "Conexión integrada. Ejecuta el harness instalado en el worker con la sesión del propio worker, así que aquí no hay nada que configurar. builtin/fake responde sin modelo. Para darle un modelo o un secreto, clónala en Conexiones."
+ },
+ "roles": {
+  "permissionsPanel": {
+   "title": "Permisos de este rol",
+   "hint": "Un rol concede solo los permisos que aparecen aquí. Lo que añadas o quites se aplica al momento a todos los que tienen el rol.",
+   "builtInHint": "Los roles integrados conservan sus permisos. Clona el rol para cambiarlos.",
+   "empty": "Este rol todavía no concede nada. Añade un permiso abajo.",
+   "choose": "Permiso que añadir",
+   "choosePlaceholder": "Elige un permiso",
+   "noneLeft": "Todos los permisos ya están en este rol",
+   "option": "{{name}}: {{type}} {{operations}} sobre {{resources}}",
+   "add": "Añadir permiso",
+   "added": "Se añadió {{name}} al rol.",
+   "removed": "Se quitó {{name}} del rol.",
+   "remove": "Quitar {{name}} del rol",
+   "action": "Permisos",
+   "dialogTitle": "Permisos de {{name}}"
+  }
+ },
+ "views": {
+  "home": {
+   "kpis": {
+    "last24hTimedOut": "Últimas 24 horas, {{count}} agotaron el tiempo"
+   },
+   "controlNodesDenied": "No puedes listar las réplicas del plano de control: hace falta Leer sobre Nodo. La tarjeta de arriba cuenta {{ready}} de {{total}} listas.",
+   "controlNodesMissing": "Este servidor no lista réplicas del plano de control. Es más antiguo que esta consola.",
+   "workerNodesDenied": "No puedes listar los nodos worker: hace falta Leer sobre Nodo. La tarjeta de arriba cuenta {{ready}} de {{total}} listos.",
+   "workerNodesUnavailable": "No se pudo leer la lista de nodos worker en este momento. La tarjeta de arriba cuenta {{ready}} de {{total}} listos.",
+   "defaultPassword": {
+    "title": "Cambia la contraseña predeterminada",
+    "body": "Iniciaste sesión con la contraseña que publica la documentación, así que cualquiera que la haya leído puede entrar como tú. Pon una nueva en Acceso, Usuarios.",
+    "bodyAsk": "Iniciaste sesión con la contraseña que publica la documentación, así que cualquiera que la haya leído puede entrar como tú. Pide a un administrador que ponga una nueva.",
+    "dismiss": "Ahora no",
+    "change": "Cambiar contraseña"
+   }
+  },
+  "settings": {
+   "sources": {
+    "ReadOnlyFile": "Archivo de solo lectura"
+   },
+   "lockedBy": {
+    "ReadOnlyFile": "Del archivo de configuración de solo lectura. Consulta la nota de arriba."
+   },
+   "fileBanner": {
+    "kubernetes": "Los ajustes de archivo vienen de un ConfigMap de Kubernetes montado en {{file}}. Para cambiar uno, edita el ConfigMap en tus manifiestos y reinicia el servidor.",
+    "hint": "Los ajustes de archivo vienen de {{file}}, que este servidor no puede escribir. Para cambiar uno, edita {{hint}} y reinicia el servidor.",
+    "file": "Los ajustes de archivo vienen de {{file}}, que este servidor no puede escribir. Para cambiar uno, edita ese archivo y reinicia el servidor."
+   }
+  }
  }
 });

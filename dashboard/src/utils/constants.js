@@ -19,8 +19,13 @@ export const STORAGE_KEYS = {
   // LP4.5 and LP4.8: per user (the key is followed by :<tenant>:<principal>), see utils/tours.js userStorageKey.
   toursDone: 'garrison_tours_done',
   setupSkipped: 'garrison_setup_skipped',
-  learnCardDismissed: 'garrison_learn_card_dismissed'
+  learnCardDismissed: 'garrison_learn_card_dismissed',
+  // UXP2-016: per user (followed by :<principal>), the dismissed "change the default password" notice.
+  defaultPasswordDismissed: 'garrison_default_password_dismissed'
 };
+
+/** Window event the Tenants page sends after it adds, renames, or removes a tenant (UXP2-128). */
+export const TENANTS_CHANGED_EVENT = 'garrison:tenants-changed';
 
 /**
  * Guided tours (LP4.5). How long a step waits for its target to appear after the engine navigates, in milliseconds,

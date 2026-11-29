@@ -5478,3 +5478,45 @@ tips.views.studio.discardPending = "Elimina definitivamente questa bozza dopo la
   "openComparedRuns": "Apri Esecuzioni filtrata sulle esecuzioni in ombra di questa prova."
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "roles": {
+  "permissionsPanel": {
+   "title": "Le autorizzazioni che questo ruolo concede. Chi ha il ruolo le riceve, nell’ambito della propria assegnazione.",
+   "remove": "Toglie questa autorizzazione dal ruolo. Chi ha il ruolo la perde subito.",
+   "choose": "Un’autorizzazione di questo tenant da mettere nel ruolo. Creane di nuove nella scheda Autorizzazioni.",
+   "add": "Mette l’autorizzazione scelta nel ruolo. Chi ha il ruolo la riceve subito. Puoi aggiungere solo ciò che puoi fare tu stesso.",
+   "action": "Elenca le autorizzazioni di questo ruolo e, per un ruolo personalizzato, permette di aggiungerle o toglierle."
+  }
+ },
+ "views": {
+  "home": {
+   "defaultPassword": {
+    "dismiss": "Nasconde questo avviso per te in questo browser. La password non cambia.",
+    "change": "Apre Utenti sul tuo utente, dove Modifica imposta una nuova password."
+   },
+   "kpis": {
+    "failed": "Esecuzioni non riuscite o scadute nelle ultime 24 ore. Fai clic per elencarle e leggerne il motivo."
+   }
+  },
+  "settings": {
+   "source": {
+    "ReadOnlyFile": "Letto dal file di impostazioni, che questo server non può scrivere (per esempio un bind mount di Docker Compose). Modifica il file e riavvia il server."
+   }
+  }
+ },
+ "topbar": {
+  "tenantNamed": "Stai lavorando nel tenant {{name}} ({{tenant}}). Tutti i record e le esecuzioni che vedi gli appartengono."
+ }
+});

@@ -10755,3 +10755,70 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
   "emptyBody": "Eine Verbindung legt fest, mit welchem Harness oder Modell-Endpunkt ein Agent läuft, samt Modell, Einstellungen und Geheimnissen. Fügen Sie eine hinzu und wählen Sie sie dann für einen Architekten oder eine Bereitstellung."
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "runtime": {
+  "builtInOption": "{{name}} (integriert)",
+  "builtInSummary": "Integrierte Verbindung. Sie startet den auf dem Worker installierten Harness mit der Anmeldung des Workers, hier ist also nichts einzurichten. builtin/fake antwortet ohne Modell. Um ein Modell oder ein Geheimnis festzulegen, klonen Sie sie unter Verbindungen."
+ },
+ "roles": {
+  "permissionsPanel": {
+   "title": "Berechtigungen dieser Rolle",
+   "hint": "Eine Rolle gewährt nur die hier aufgeführten Berechtigungen. Was Sie hinzufügen oder entfernen, gilt sofort für alle, die die Rolle haben.",
+   "builtInHint": "Integrierte Rollen behalten ihre Berechtigungen. Klonen Sie die Rolle, um sie zu ändern.",
+   "empty": "Diese Rolle gewährt noch nichts. Fügen Sie unten eine Berechtigung hinzu.",
+   "choose": "Hinzuzufügende Berechtigung",
+   "choosePlaceholder": "Berechtigung wählen",
+   "noneLeft": "Alle Berechtigungen sind bereits in dieser Rolle",
+   "option": "{{name}}: {{type}} {{operations}} auf {{resources}}",
+   "add": "Berechtigung hinzufügen",
+   "added": "{{name}} wurde der Rolle hinzugefügt.",
+   "removed": "{{name}} wurde aus der Rolle entfernt.",
+   "remove": "{{name}} aus der Rolle entfernen",
+   "action": "Berechtigungen",
+   "dialogTitle": "Berechtigungen von {{name}}"
+  }
+ },
+ "views": {
+  "home": {
+   "kpis": {
+    "last24hTimedOut": "Letzte 24 Stunden, {{count}} mit Zeitüberschreitung"
+   },
+   "controlNodesDenied": "Sie dürfen die Replikate der Steuerungsebene nicht auflisten: Dafür ist Lesen auf Knoten nötig. Die Karte oben zählt {{ready}} von {{total}} bereit.",
+   "controlNodesMissing": "Dieser Server listet keine Replikate der Steuerungsebene. Er ist älter als diese Konsole.",
+   "workerNodesDenied": "Sie dürfen die Worker-Knoten nicht auflisten: Dafür ist Lesen auf Knoten nötig. Die Karte oben zählt {{ready}} von {{total}} bereit.",
+   "workerNodesUnavailable": "Die Liste der Worker-Knoten konnte gerade nicht gelesen werden. Die Karte oben zählt {{ready}} von {{total}} bereit.",
+   "defaultPassword": {
+    "title": "Standardpasswort ändern",
+    "body": "Sie haben sich mit dem Passwort angemeldet, das in der Dokumentation steht. Wer sie gelesen hat, kann sich als Sie anmelden. Legen Sie unter Zugriff, Benutzer ein neues fest.",
+    "bodyAsk": "Sie haben sich mit dem Passwort angemeldet, das in der Dokumentation steht. Wer sie gelesen hat, kann sich als Sie anmelden. Bitten Sie einen Administrator, ein neues festzulegen.",
+    "dismiss": "Nicht jetzt",
+    "change": "Passwort ändern"
+   }
+  },
+  "settings": {
+   "sources": {
+    "ReadOnlyFile": "Schreibgeschützte Datei"
+   },
+   "lockedBy": {
+    "ReadOnlyFile": "Aus der schreibgeschützten Einstellungsdatei. Siehe Hinweis oben."
+   },
+   "fileBanner": {
+    "kubernetes": "Dateieinstellungen stammen aus einer Kubernetes-ConfigMap, eingebunden unter {{file}}. Um eine zu ändern, bearbeiten Sie die ConfigMap in Ihren Manifesten und starten den Server neu.",
+    "hint": "Dateieinstellungen stammen aus {{file}}, die dieser Server nicht schreiben darf. Um eine zu ändern, bearbeiten Sie {{hint}} und starten den Server neu.",
+    "file": "Dateieinstellungen stammen aus {{file}}, die dieser Server nicht schreiben darf. Um eine zu ändern, bearbeiten Sie diese Datei und starten den Server neu."
+   }
+  }
+ }
+});

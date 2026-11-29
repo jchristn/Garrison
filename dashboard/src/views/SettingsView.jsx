@@ -34,6 +34,9 @@ function settingLabel(t, f) {
   return t(`views.settings.fields.${f.path}`, { defaultValue: fallback });
 }
 
+/** Sources that are the settings file itself; a read-only one is explained once in a banner, not on every field. */
+const FILE_SOURCES = ['File', 'ReadOnlyFile'];
+
 /** Form-based server and cluster settings with sources, live versus restart-required badges, and Restart Server. */
 export default function SettingsView() {
   const { t } = useTranslation();
@@ -215,6 +218,16 @@ export default function SettingsView() {
         }
       />
       {!canEdit && <div className="warning-banner">{t('views.settings.readOnly')}</div>}
+      {/* UXP2-203: the server says where a read-only settings file is managed, so the page names Kubernetes only there. */}
+      {raw && raw.settingsFileWritable === false && (
+        <div className="info-banner" role="note" data-testid="settings-file-readonly">
+          {raw.settingsFileManagedBy === 'Kubernetes'
+            ? t('views.settings.fileBanner.kubernetes', { file: raw.settingsFile || 'garrison.json' })
+            : raw.settingsFileHint
+              ? t('views.settings.fileBanner.hint', { file: raw.settingsFile || 'garrison.json', hint: raw.settingsFileHint })
+              : t('views.settings.fileBanner.file', { file: raw.settingsFile || 'garrison.json' })}
+        </div>
+      )}
       {restartPending && !restarting && <div className="warning-banner" role="status">{t('views.settings.restartBanner')}</div>}
       {restarting && (
         <div className="info-banner" role="status">
@@ -258,10 +271,10 @@ export default function SettingsView() {
                     <span>
                       {label} <code className="settings-path">{f.path}</code>
                     </span>
-                    {(modeOf(f) !== groupMode || f.source !== 'File') && (
+                    {(modeOf(f) !== groupMode || !FILE_SOURCES.includes(f.source)) && (
                       <span className="settings-badges">
                         {modeOf(f) !== groupMode && <Badge tone={f.applyMode === 'Live' ? 'success' : 'warning'} tip={t(f.applyMode === 'Live' ? 'tips.views.settings.applyLive' : 'tips.views.settings.applyRestart')}>{f.applyMode === 'Live' ? t('views.settings.live') : t('views.settings.restartRequired')}</Badge>}
-                        {f.source !== 'File' && <Badge tip={t(`tips.views.settings.source.${f.source}`, { defaultValue: t('tips.views.settings.sourceGeneric') })}>{t(`views.settings.sources.${f.source}`, { defaultValue: f.source })}</Badge>}
+                        {!FILE_SOURCES.includes(f.source) && <Badge tip={t(`tips.views.settings.source.${f.source}`, { defaultValue: t('tips.views.settings.sourceGeneric') })}>{t(`views.settings.sources.${f.source}`, { defaultValue: f.source })}</Badge>}
                       </span>
                     )}
                   </label>

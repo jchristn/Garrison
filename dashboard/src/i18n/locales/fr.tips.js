@@ -5478,3 +5478,45 @@ tips.views.studio.discardPending = "Supprime définitivement ce brouillon après
   "openComparedRuns": "Ouvrir Exécutions filtré sur les exécutions fantômes de cet essai."
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "roles": {
+  "permissionsPanel": {
+   "title": "Les autorisations que ce rôle accorde. Tous ceux qui ont le rôle les reçoivent, dans la portée de leur affectation.",
+   "remove": "Retire cette autorisation du rôle. Tous ceux qui ont le rôle la perdent aussitôt.",
+   "choose": "Une autorisation de ce tenant à mettre dans le rôle. Créez-en de nouvelles dans l’onglet Autorisations.",
+   "add": "Met l’autorisation choisie dans le rôle. Tous ceux qui ont le rôle la reçoivent aussitôt. Vous ne pouvez ajouter que ce que vous pouvez faire vous-même.",
+   "action": "Liste les autorisations de ce rôle et, pour un rôle personnalisé, permet d’en ajouter ou d’en retirer."
+  }
+ },
+ "views": {
+  "home": {
+   "defaultPassword": {
+    "dismiss": "Masque cet avis pour vous dans ce navigateur. Le mot de passe ne change pas.",
+    "change": "Ouvre Utilisateurs sur votre propre utilisateur, où Modifier définit un nouveau mot de passe."
+   },
+   "kpis": {
+    "failed": "Exécutions en échec ou hors délai au cours des dernières 24 heures. Cliquez pour les lister et lire la cause."
+   }
+  },
+  "settings": {
+   "source": {
+    "ReadOnlyFile": "Lu dans le fichier de paramètres, que ce serveur ne peut pas écrire (par exemple un bind mount Docker Compose). Modifiez le fichier et redémarrez le serveur."
+   }
+  }
+ },
+ "topbar": {
+  "tenantNamed": "Vous travaillez dans le tenant {{name}} ({{tenant}}). Tous les enregistrements et exécutions que vous voyez lui appartiennent."
+ }
+});

@@ -5475,3 +5475,45 @@ tips.views.studio.discardPending = "确认后永久删除此草稿，并取消�
   "openComparedRuns": "打开已筛选到此试验影子运行的“运行”。"
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "roles": {
+  "permissionsPanel": {
+   "title": "此角色授予的权限。持有该角色的每个人都会在其分配范围内获得这些权限。",
+   "remove": "将此权限从角色中移除。持有该角色的每个人会立即失去它。",
+   "choose": "要放入角色的本租户权限。新权限在“权限”选项卡中创建。",
+   "add": "将所选权限放入角色。持有该角色的每个人会立即获得它。你只能添加你自己可以执行的操作。",
+   "action": "列出此角色授予的权限；对于自定义角色，可以添加或移除。"
+  }
+ },
+ "views": {
+  "home": {
+   "defaultPassword": {
+    "dismiss": "在此浏览器中为你隐藏此提示。不会更改密码。",
+    "change": "打开“用户”并定位到你自己的用户，在“编辑”中设置新密码。"
+   },
+   "kpis": {
+    "failed": "过去 24 小时内失败或超时的运行。点击可列出它们并查看原因。"
+   }
+  },
+  "settings": {
+   "source": {
+    "ReadOnlyFile": "从此服务器无法写入的设置文件读取（例如 Docker Compose 的绑定挂载）。请修改该文件并重启服务器。"
+   }
+  }
+ },
+ "topbar": {
+  "tenantNamed": "你正在租户 {{name}}（{{tenant}}）中工作。你看到的所有记录和运行都属于它。"
+ }
+});

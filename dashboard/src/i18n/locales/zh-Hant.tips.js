@@ -5475,3 +5475,45 @@ tips.views.studio.discardPending = "確認後永久刪除此草稿，並取消�
   "openComparedRuns": "開啟已篩選為此試驗影子執行的「執行」。"
  }
 });
+
+// LP6.5 (UX pass 2, access): built-in connections, role permissions, the default password notice, Home node and
+// failure cards, the tenant name, and read-only settings files (UXP2-005, 016, 101, 110, 118, 126, 127, 203).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "roles": {
+  "permissionsPanel": {
+   "title": "此角色授予的權限。持有此角色的每個人都會在其指派範圍內取得這些權限。",
+   "remove": "將此權限從角色移除。持有此角色的每個人會立即失去它。",
+   "choose": "要放入角色的此租用戶權限。新權限在「權限」索引標籤中建立。",
+   "add": "將所選權限放入角色。持有此角色的每個人會立即取得它。你只能新增自己可以執行的操作。",
+   "action": "列出此角色授予的權限；若是自訂角色，可以新增或移除。"
+  }
+ },
+ "views": {
+  "home": {
+   "defaultPassword": {
+    "dismiss": "在此瀏覽器中為你隱藏此提示。不會變更密碼。",
+    "change": "開啟「使用者」並定位到你自己的使用者，在「編輯」中設定新密碼。"
+   },
+   "kpis": {
+    "failed": "過去 24 小時內失敗或逾時的執行。按一下即可列出並查看原因。"
+   }
+  },
+  "settings": {
+   "source": {
+    "ReadOnlyFile": "從此伺服器無法寫入的設定檔讀取（例如 Docker Compose 的繫結掛載）。請修改該檔案並重新啟動伺服器。"
+   }
+  }
+ },
+ "topbar": {
+  "tenantNamed": "你正在租用戶 {{name}}（{{tenant}}）中工作。你看到的所有記錄和執行都屬於它。"
+ }
+});

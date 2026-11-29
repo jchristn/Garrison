@@ -1,4 +1,4 @@
-import { isConnection } from '../utils/runtimeProfiles';
+import { connectionLabel, deployableConnections } from '../utils/runtimeProfiles';
 import { HarnessRuntimeSummary } from '../components/HarnessRuntimeFields';
 // Declarative configurations for record pages rendered by ResourceView.
 // Field labels come from resources.<id>.fields.<name>; hints from resources.<id>.hints.<name>.
@@ -9,9 +9,10 @@ import SecretOnceModal from '../components/SecretOnceModal';
 import ValuePromptModal from '../components/ValuePromptModal';
 import SecretRevealModal from '../components/SecretRevealModal';
 import EffectivePermissionsModal from '../components/EffectivePermissionsModal';
+import RolePermissionsPanel, { RolePermissionsModal } from '../components/RolePermissionsPanel';
 import McpTestModal from '../components/McpTestModal';
 import CompilePreviewModal from '../components/CompilePreviewModal';
-import { ENUMS, APPROVAL_TIMEOUT } from '../utils/constants';
+import { ENUMS, APPROVAL_TIMEOUT, TENANTS_CHANGED_EVENT } from '../utils/constants';
 import { pathFor } from '../config/navConfig';
 import { formatDateTime, formatRelativeTime } from '../i18n/formatters';
 import { errorMessage } from '../utils/errors';
@@ -197,14 +198,22 @@ function secretNeedsHint(t, i18n, profile) {
 
 // ---------------------------------------------------------------- administration
 
+/** Wait for a tenant change, then announce it to the switcher in the top bar (UXP2-128). */
+async function announceTenants(pending) {
+  const result = await pending;
+  window.dispatchEvent(new Event(TENANTS_CHANGED_EVENT));
+  return result;
+}
+
 export const tenantsConfig = {
   id: 'tenants',
   explainer: 'tenants',
+  // UXP2-128: every change tells the tenant switcher to read the list again, so a new tenant is offered at once.
   api: {
     list: (c, _t, p) => c.listTenants(p),
-    create: (c, _t, b) => c.createTenant(b),
-    update: (c, _t, id, b) => c.updateTenant(id, b),
-    remove: (c, _t, id) => c.deleteTenant(id)
+    create: (c, _t, b) => announceTenants(c.createTenant(b)),
+    update: (c, _t, id, b) => announceTenants(c.updateTenant(id, b)),
+    remove: (c, _t, id) => announceTenants(c.deleteTenant(id))
   },
   blank: () => ({ name: '', description: '', active: true, requireUntrustedDeployments: false }),
   columns: ({ t, i18n }) => [
@@ -347,7 +356,18 @@ export const rolesConfig = {
   fields: (_d, { t }) => [field('roles', t, 'name', 'text', { required: true }), field('roles', t, 'description', 'textarea'), field('roles', t, 'active', 'checkbox')],
   validate: (d, t) => (!d.name ? { name: t('common.errors.required') } : null),
   toBody: (d) => ({ name: d.name, description: d.description, active: !!d.active }),
+  // UXP2-118: a role's permissions are listed in its details and edit dialogs, with add and remove for a custom role,
+  // and a new role opens straight onto them so it does not stay empty.
+  formNotice: (d) => <RolePermissionsPanel role={d} />,
+  afterCreate: (created, ctx) => {
+    if (created?.id) ctx.setExtraModal(<RolePermissionsModal role={created} onClose={() => ctx.setExtraModal(null)} />);
+  },
   rowActions: (r, ctx) => [
+    {
+      label: ctx.t('roles.permissionsPanel.action'),
+      tip: ctx.t('tips.roles.permissionsPanel.action'),
+      onClick: () => ctx.setExtraModal(<RolePermissionsModal role={r} onClose={() => ctx.setExtraModal(null)} />)
+    },
     {
       label: ctx.t('common.actions.clone'),
       tip: actionTip(ctx.t, 'roles', 'clone'),
@@ -1452,7 +1472,7 @@ export const deploymentsConfig = {
       // The tenant's ordered environments (AD1.9); empty falls back to dev, staging, prod.
       loadEnvironments(apiClient, tenantId)
     ]);
-    return { agents, profiles: profiles.filter((p) => isConnection(p) && p.active !== false), templates, secrets, mcpServers, workspaces, stores, pools, runtime, tenant, environments };
+    return { agents, profiles: deployableConnections(profiles), templates, secrets, mcpServers, workspaces, stores, pools, runtime, tenant, environments };
   },
   // Names for the Agent and Harness profile columns (M1-20), the environment filter, and pinned revision numbers (AD1.9).
   // AA3.8: also the active freezes and the caller's permissions, for Freeze and Lift in the row menu.
@@ -1574,7 +1594,7 @@ export const deploymentsConfig = {
       field(id, t, 'description', 'textarea', { step: 0 }),
       field(id, t, 'weight', 'number', { min: 0, max: 1000, step: 0 }),
       field(id, t, 'active', 'checkbox', { step: 0 }),
-      field(id, t, 'harnessProfileId', 'select', { required: true, options: sel(options.profiles), step: 1 }),
+      field(id, t, 'harnessProfileId', 'select', { required: true, options: sel(options.profiles, (p) => connectionLabel(t, p)), step: 1 }),
       { name: 'runtimeSummary', type: 'custom', step: 1, label: t('runtime.connection'), tip: t('runtime.sharedHint'), render: () => <HarnessRuntimeSummary profile={(options.profiles || []).find((p) => p.id === d.harnessProfileId)} /> },
       field(id, t, 'fallbackModel', 'text', { step: 1 }),
       field(id, t, 'effort', 'text', { step: 1 }),
