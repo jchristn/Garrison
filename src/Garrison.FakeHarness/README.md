@@ -21,7 +21,7 @@ garrison-fake-harness --format claude|codex|codex-app-server|mux|plain [--scenar
 | `--scenario file` | Use the file's contents as the answer instead of the echo. |
 | `--delay-ms N` | Sleep between streamed text chunks. |
 | `--fail` | Report failure in the final event and exit 1 (unless `--exit-code` is given). |
-| `--exit-code N` | Exit with this code. |
+| `--exit-code N` | Exit with this code. A code other than 0 also reports failure in the final event, as `--fail` does, so the run fails whatever the profile's success policy. |
 | `--hang` | Emit the first event, then sleep until killed. Used for timeout and cancellation tests. |
 | `--large-output N` | Emit N filler lines first. Used for the stdout limit test. |
 | `--mcp-call url,token,tool,argsjson` | Call an MCP tool (bearer token) and append its result to the answer. Used for delegation tests. |

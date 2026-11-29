@@ -183,7 +183,7 @@ namespace Garrison.FakeHarness
                 File.WriteAllText(options.OutputLastMessage, answer);
             }
 
-            emitter.Finish(answer, options.Fail);
+            emitter.Finish(answer, options.ReportsFailure);
             GC.KeepAlive(sigterm);
             if (!String.IsNullOrEmpty(options.Stderr)) Console.Error.WriteLine(options.Stderr);
             if (options.ExitCode.HasValue) return options.ExitCode.Value;

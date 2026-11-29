@@ -224,7 +224,7 @@ namespace Garrison.FakeHarness
             object total = new { totalTokens = earlier + 100 + chunks.Count, inputTokens = earlier + 100, cachedInputTokens = earlier + 40, cacheWriteInputTokens = 0, outputTokens = earlier + chunks.Count, reasoningOutputTokens = (_Resumed ? 10 : 0) + 2 };
             Notify("thread/tokenUsage/updated", new { threadId = threadId, turnId = turnId, tokenUsage = new { total = total, last = last, modelContextWindow = 200000 } });
 
-            if (_Options.Fail)
+            if (_Options.ReportsFailure)
             {
                 object error = new { message = "Fake failure.", codexErrorInfo = "other", additionalDetails = (string?)null };
                 Notify("error", new { error = error, willRetry = false, threadId = threadId, turnId = turnId });

@@ -41,9 +41,23 @@ namespace Garrison.FakeHarness
         public bool Fail { get; set; } = false;
 
         /// <summary>
-        /// Exit code override.
+        /// Exit code override. Null exits 0, or 1 with <see cref="Fail"/>. A value other than 0 also reports failure in
+        /// the final event (see <see cref="ReportsFailure"/>), so a profile whose success policy follows the final
+        /// event fails the run too.
         /// </summary>
         public int? ExitCode { get; set; } = null;
+
+        /// <summary>
+        /// Whether the final event reports failure: <see cref="Fail"/> is set, or <see cref="ExitCode"/> is set to a
+        /// value other than 0.
+        /// </summary>
+        public bool ReportsFailure
+        {
+            get
+            {
+                return Fail || (ExitCode.HasValue && ExitCode.Value != 0);
+            }
+        }
 
         /// <summary>
         /// Whether to hang after the first event until killed.

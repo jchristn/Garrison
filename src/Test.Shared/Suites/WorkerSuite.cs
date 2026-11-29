@@ -54,6 +54,7 @@ namespace Test.Shared.Suites
                 new TestCaseDescriptor("worker-executor", "codex-app-server-failures", "Executor: Codex app-server failed turn, unknown resume thread, and a hung turn hitting the deadline", AppServerFailuresAsync),
                 new TestCaseDescriptor("worker-executor", "failed-checkpoint-marker", "Executor: a failed harness with a session and checkpoint marker remains failed", FailedCheckpointMarkerAsync),
                 new TestCaseDescriptor("worker-executor", "failure", "Executor: harness failure maps to HarnessFailed", FailureAsync),
+                new TestCaseDescriptor("worker-executor", "fake-exit-code", "Executor: the fake harness's --exit-code other than 0 fails the run under the FinalEvent success policy", FakeExitCodeAsync),
                 new TestCaseDescriptor("worker-executor", "not-installed", "Executor: missing executable maps to NotInstalled", NotInstalledAsync),
                 new TestCaseDescriptor("worker-executor", "timeout", "Executor: deadline kills a hung harness", TimeoutAsync),
                 new TestCaseDescriptor("worker-executor", "output-limit", "Executor: stdout limit kills the harness", OutputLimitAsync),
@@ -720,6 +721,20 @@ namespace Test.Shared.Suites
             Assert.Equal(RunStatusEnum.Failed, complete.Status, "Status");
             Assert.Equal(RunOutcomeEnum.HarnessFailed, complete.Outcome, "Outcome");
             Assert.Equal(1, complete.ExitCode, "Exit code");
+        }
+
+        private static async Task FakeExitCodeAsync(CancellationToken token)
+        {
+            RunAssignment assignment = Assignment("claude", OutputParserEnum.ClaudeStreamJson, "x", "--exit-code", "3");
+            assignment.Spec.SuccessPolicy = SuccessPolicyEnum.FinalEvent;
+            RunCompleteRequest complete = await Executor().ExecuteAsync(assignment, new InMemoryRunReporter(), token).ConfigureAwait(false);
+            Assert.Equal(RunStatusEnum.Failed, complete.Status, "Status");
+            Assert.Equal(RunOutcomeEnum.HarnessFailed, complete.Outcome, "Outcome");
+            Assert.Equal(3, complete.ExitCode, "Exit code");
+
+            RunAssignment zero = Assignment("claude", OutputParserEnum.ClaudeStreamJson, "x", "--exit-code", "0");
+            RunCompleteRequest succeeded = await Executor().ExecuteAsync(zero, new InMemoryRunReporter(), token).ConfigureAwait(false);
+            Assert.Equal(RunStatusEnum.Succeeded, succeeded.Status, "Exit code 0 still succeeds");
         }
 
         private static async Task NotInstalledAsync(CancellationToken token)
