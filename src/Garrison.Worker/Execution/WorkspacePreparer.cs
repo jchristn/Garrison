@@ -40,9 +40,61 @@ namespace Garrison.Worker.Execution
 
         /// <summary>
         /// Optional private node-local mirror root. Null disables caching. Mirrors are isolated by tenant, repository,
-        /// and git username, and each run refreshes its mirror with its own credential before cloning from it.
+        /// and git username. A mirror holds only branches and tags (refs/heads and refs/tags), never pull request or other
+        /// refs. Every workspace clone talks to the repository with the run's own credential and uses the mirror only as a
+        /// dissociated object reference, so a credential without access gets no workspace even when the mirror is warm.
         /// </summary>
         public string? GitCacheRoot { get; set; } = null;
+
+        /// <summary>
+        /// Seconds after a successful mirror refresh during which a clone uses the mirror without refreshing it again,
+        /// so concurrent runs of one repository do not queue behind each other's fetches. The clone itself still contacts
+        /// the repository with the run's credential and fetches anything newer than the mirror. 0 refreshes before every
+        /// clone. Minimum 0, maximum 3600, default 60.
+        /// </summary>
+        public int GitCacheRefreshSeconds
+        {
+            get
+            {
+                return _GitCacheRefreshSeconds;
+            }
+            set
+            {
+                _GitCacheRefreshSeconds = Math.Clamp(value, 0, 3600);
+            }
+        }
+
+        /// <summary>
+        /// Seconds a mirror key is skipped after its mirror could not be created or a refresh timed out; runs of that
+        /// repository clone normally meanwhile. 0 retries on every run. Minimum 0, maximum 86400, default 1800.
+        /// </summary>
+        public int GitCacheFailureBackoffSeconds
+        {
+            get
+            {
+                return _GitCacheFailureBackoffSeconds;
+            }
+            set
+            {
+                _GitCacheFailureBackoffSeconds = Math.Clamp(value, 0, 86400);
+            }
+        }
+
+        /// <summary>
+        /// Timeout in seconds for creating or refreshing a mirror, separate from <see cref="GitTimeoutSeconds"/>. When it
+        /// passes the run clones normally. Minimum 10, maximum 7200, default 600.
+        /// </summary>
+        public int GitCacheTimeoutSeconds
+        {
+            get
+            {
+                return _GitCacheTimeoutSeconds;
+            }
+            set
+            {
+                _GitCacheTimeoutSeconds = Math.Clamp(value, 10, 7200);
+            }
+        }
 
         #endregion
 
@@ -50,7 +102,12 @@ namespace Garrison.Worker.Execution
 
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> _CacheLocks = new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.Ordinal);
         private readonly ProcessRunner _Runner = new ProcessRunner();
+        private static readonly ConcurrentDictionary<string, DateTime> _MirrorRefreshedUtc = new ConcurrentDictionary<string, DateTime>(StringComparer.Ordinal);
+        private static readonly ConcurrentDictionary<string, DateTime> _MirrorFailedUtc = new ConcurrentDictionary<string, DateTime>(StringComparer.Ordinal);
         private int _GitTimeoutSeconds = 600;
+        private int _GitCacheRefreshSeconds = 60;
+        private int _GitCacheFailureBackoffSeconds = 1800;
+        private int _GitCacheTimeoutSeconds = 600;
 
         #endregion
 
@@ -126,6 +183,7 @@ namespace Garrison.Worker.Execution
                 try
                 {
                     Directory.Delete(mirror.FullPath, true);
+                    _MirrorRefreshedUtc.TryRemove(mirror.FullPath, out DateTime _);
                     total -= mirror.Bytes;
                     deleted++;
                     log?.Invoke("evicted git mirror " + System.IO.Path.GetFileName(mirror.FullPath) + " (" + (idle ? "unused since " + mirror.LastUsedUtc.ToString("o") : "cache over " + maxBytes + " bytes") + ")");
@@ -247,30 +305,69 @@ namespace Garrison.Worker.Execution
         {
             if (String.IsNullOrWhiteSpace(GitCacheRoot)) return null;
             // The key is the tenant, repository, and username, not the password: a rotated or short-lived token reuses the
-            // mirror instead of cloning a new one each time. Access is still proven per run, because the mirror is
-            // refreshed with this run's credential under the lock and a failed refresh falls back to a normal clone.
-            string identity = tenantId + "\n" + workspace.GitUrl + "\n" + workspace.GitUsername;
+            // mirror instead of cloning a new one each time. "mirror-v2" marks the branches-and-tags layout, so mirrors made
+            // by clone --mirror (with every ref, pull requests included) are never reused and age out by eviction.
+            string identity = "mirror-v2\n" + tenantId + "\n" + workspace.GitUrl + "\n" + workspace.GitUsername;
             string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity))).ToLowerInvariant();
             string root = Path.GetFullPath(GitCacheRoot);
             if (SafePaths.IsLink(root)) throw new IOException("Git cache root is a filesystem link.");
             if (OperatingSystem.IsWindows()) Directory.CreateDirectory(root);
             else Directory.CreateDirectory(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             string mirror = Path.Combine(root, key + ".git");
+
+            // A repository whose mirror just failed (too large for GitCacheTimeoutSeconds, unreachable) clones normally
+            // until the backoff passes, instead of every run spending the mirror timeout first.
+            if (_MirrorFailedUtc.TryGetValue(mirror, out DateTime failed))
+            {
+                if (_GitCacheFailureBackoffSeconds > 0 && DateTime.UtcNow < failed.AddSeconds(_GitCacheFailureBackoffSeconds)) return null;
+                _MirrorFailedUtc.TryRemove(mirror, out DateTime _);
+            }
+
             SemaphoreSlim gate = _CacheLocks.GetOrAdd(mirror, _ => new SemaphoreSlim(1, 1));
             await gate.WaitAsync(token).ConfigureAwait(false);
             try
             {
                 if (SafePaths.IsLink(mirror)) throw new IOException("Git mirror is a filesystem link.");
                 bool existing = Directory.Exists(mirror);
-                List<string> arguments = existing
-                    ? new List<string> { "-C", mirror, "remote", "update", "--prune" }
-                    : new List<string> { "clone", "--mirror", "--", workspace.GitUrl!, mirror };
-                ProcessRunResult result = await RunGitAsync(arguments, directories.Root, environment, token).ConfigureAwait(false);
+
+                // Skipping a recent refresh is safe for access: the workspace clone still authenticates to the repository
+                // with this run's credential, and only refs the repository gives that credential are checked out. The
+                // mirror only supplies objects the clone would otherwise download, and the clone dissociates from it.
+                if (existing
+                    && _GitCacheRefreshSeconds > 0
+                    && _MirrorRefreshedUtc.TryGetValue(mirror, out DateTime refreshed)
+                    && DateTime.UtcNow < refreshed.AddSeconds(_GitCacheRefreshSeconds))
+                {
+                    workspace.MirrorCacheHit = true;
+                    Directory.SetLastWriteTimeUtc(mirror, DateTime.UtcNow);
+                    return mirror;
+                }
+
+                if (!existing)
+                {
+                    // A bare repository, not clone --mirror: the mirror keeps only branches and tags, so a host's pull
+                    // request refs (refs/pull/*) and other refs never enter it. The URL is passed on each fetch and never
+                    // written into the mirror's config.
+                    ProcessRunResult init = await RunGitAsync(new List<string> { "init", "--bare", "--quiet", "--", mirror }, directories.Root, environment, _GitCacheTimeoutSeconds, token).ConfigureAwait(false);
+                    if (init.ExitCode != 0)
+                    {
+                        DeleteFailedMirror(mirror);
+                        return null;
+                    }
+                }
+
+                List<string> fetch = new List<string> { "-C", mirror, "fetch", "--prune", "--quiet", "--", workspace.GitUrl!, "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*" };
+                ProcessRunResult result = await RunGitAsync(fetch, directories.Root, environment, _GitCacheTimeoutSeconds, token).ConfigureAwait(false);
                 if (result.ExitCode != 0)
                 {
-                    if (!existing && Directory.Exists(mirror)) Directory.Delete(mirror, true);
-                    return null; // An unavailable cache never prevents a normal clone.
+                    // An unavailable cache never prevents a normal clone. A failed creation is removed and backed off. A
+                    // failed refresh keeps the mirror, since this run's credential may simply lack access, but a timed out
+                    // refresh is backed off so later runs do not each wait for it.
+                    if (!existing) DeleteFailedMirror(mirror);
+                    else if (result.TimedOut) _MirrorFailedUtc[mirror] = DateTime.UtcNow;
+                    return null;
                 }
+                _MirrorRefreshedUtc[mirror] = DateTime.UtcNow;
                 workspace.MirrorCacheHit = existing;
                 Directory.SetLastWriteTimeUtc(mirror, DateTime.UtcNow);
                 return mirror;
@@ -278,14 +375,33 @@ namespace Garrison.Worker.Execution
             finally { gate.Release(); }
         }
 
-        private async Task<ProcessRunResult> RunGitAsync(List<string> arguments, string workingDirectory, Dictionary<string, string> environment, CancellationToken token)
+        private static void DeleteFailedMirror(string mirror)
+        {
+            _MirrorFailedUtc[mirror] = DateTime.UtcNow;
+            _MirrorRefreshedUtc.TryRemove(mirror, out DateTime _);
+            try
+            {
+                if (Directory.Exists(mirror)) Directory.Delete(mirror, true);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // A partial mirror left here is replaced when the backoff passes and creation is tried again.
+            }
+        }
+
+        private Task<ProcessRunResult> RunGitAsync(List<string> arguments, string workingDirectory, Dictionary<string, string> environment, CancellationToken token)
+        {
+            return RunGitAsync(arguments, workingDirectory, environment, _GitTimeoutSeconds, token);
+        }
+
+        private async Task<ProcessRunResult> RunGitAsync(List<string> arguments, string workingDirectory, Dictionary<string, string> environment, int timeoutSeconds, CancellationToken token)
         {
             ProcessRunRequest request = new ProcessRunRequest();
             request.Executable = "git";
             request.Arguments = arguments;
             request.WorkingDirectory = workingDirectory;
             request.Environment = environment;
-            request.TimeoutSeconds = _GitTimeoutSeconds;
+            request.TimeoutSeconds = timeoutSeconds;
             request.KillGraceSeconds = 2;
             request.StderrTailBytes = 4000;
             return await _Runner.RunAsync(request, null, null, token).ConfigureAwait(false);

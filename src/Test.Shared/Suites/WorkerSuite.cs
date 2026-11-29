@@ -61,6 +61,9 @@ namespace Test.Shared.Suites
                 new TestCaseDescriptor("worker-executor", "private-directories", "Executor: run and conversation directories are owner-only on creation and reuse", PrivateDirectoriesAsync),
                 new TestCaseDescriptor("worker-executor", "retention", "Executor: workspace retention policies and secret directory cleanup", RetentionAsync),
                 new TestCaseDescriptor("worker-executor", "run-directory-sweep", "Executor: the sweep removes leftover HOME and config at once and kept run directories after the retention, never an active run's", RunDirectorySweepAsync),
+                new TestCaseDescriptor("worker-executor", "git-mirror-refs", "Git mirrors hold only branches and tags, never pull request refs, and keep no repository URL in their config", GitMirrorRefsAsync),
+                new TestCaseDescriptor("worker-executor", "git-mirror-refresh-window", "Git mirror refresh is skipped within GitCacheRefreshSeconds, yet the clone still reaches the repository with the run's own transport", GitMirrorRefreshWindowAsync),
+                new TestCaseDescriptor("worker-executor", "git-mirror-failure-backoff", "A failed git mirror is not tried again for GitCacheFailureBackoffSeconds; runs clone normally meanwhile", GitMirrorFailureBackoffAsync),
                 new TestCaseDescriptor("worker-executor", "git-mirror-eviction", "Git mirror cache evicts idle mirrors, then least recently used ones over the size limit, sparing recently used ones", GitMirrorEvictionAsync),
                 new TestCaseDescriptor("worker-executor", "tool-call-count", "Executor: tool call events are counted", ToolCallCountAsync),
                 new TestCaseDescriptor("worker-executor", "paced-events", "Executor: the fake harness load mode streams a deterministic number of paced events over its duration", PacedEventsAsync),
@@ -76,6 +79,7 @@ namespace Test.Shared.Suites
                 new TestCaseDescriptor("worker-host", "cancel-from-heartbeat", "Host: heartbeat cancellation stops the run and reports Cancelled", HostCancelAsync),
                 new TestCaseDescriptor("worker-host", "stale-lease", "Host: a 409 stale lease kills the harness and skips completion", HostStaleAsync),
                 new TestCaseDescriptor("worker-host", "sdk-token-refresh", "SDK-backed node transport reauthenticates once after 401 and preserves event delivery", SdkTokenRefreshAsync),
+                new TestCaseDescriptor("worker-host", "disk-space-gate", "Disk gate closes below MinFreeDiskBytes, logs each change once, reopens when space returns, and stops the host leasing", DiskSpaceGateAsync),
                 new TestCaseDescriptor("worker-host", "settings-environment", "Settings: GARRISON_WORKER_* overrides and clamping", SettingsAsync)
             };
 
@@ -673,6 +677,200 @@ namespace Test.Shared.Suites
             return Task.CompletedTask;
         }
 
+        private static string[] Mirrors(string cacheRoot)
+        {
+            return Directory.Exists(cacheRoot) ? Directory.GetDirectories(cacheRoot, "*.git") : new string[0];
+        }
+
+        private static Dictionary<string, string> BrokenTransport(LocalGitFixture fixture)
+        {
+            // Every connection to the repository fails, the way a revoked credential or an unreachable host does.
+            Dictionary<string, string> environment = new Dictionary<string, string>(fixture.Environment);
+            environment["GIT_SSH_COMMAND"] = "false";
+            return environment;
+        }
+
+        private static async Task GitMirrorRefsAsync(CancellationToken token)
+        {
+            if (OperatingSystem.IsWindows()) return;
+            await using (LocalGitFixture fixture = await LocalGitFixture.CreateAsync(token).ConfigureAwait(false))
+            {
+                await fixture.CreateRefAsync("refs/pull/1/head", token).ConfigureAwait(false);
+                await fixture.CreateRefAsync("refs/tags/v1", token).ConfigureAwait(false);
+                await fixture.CreateRefAsync("refs/heads/feature", token).ConfigureAwait(false);
+                WorkspacePreparer preparer = new WorkspacePreparer { GitCacheRoot = Path.Combine(fixture.Root, "cache") };
+                ExecutionWorkspace workspace = new ExecutionWorkspace { Kind = WorkspaceKindEnum.GitRepository, GitUrl = fixture.Url, GitRef = "main", GitDepth = 1 };
+                RunDirectories run = new RunDirectories(fixture.Root, "refs");
+                run.Create();
+                await preparer.PrepareAsync(workspace, run, fixture.Environment, "ten_refs", token).ConfigureAwait(false);
+                string[] mirrors = Mirrors(preparer.GitCacheRoot!);
+                Assert.Equal(1, mirrors.Length, "One mirror created");
+                string mirror = mirrors[0];
+                Assert.True(await fixture.GitSucceedsAsync(new[] { "-C", mirror, "rev-parse", "--verify", "--quiet", "refs/heads/main" }, token).ConfigureAwait(false), "The mirror has the main branch");
+                Assert.True(await fixture.GitSucceedsAsync(new[] { "-C", mirror, "rev-parse", "--verify", "--quiet", "refs/heads/feature" }, token).ConfigureAwait(false), "The mirror has other branches");
+                Assert.True(await fixture.GitSucceedsAsync(new[] { "-C", mirror, "rev-parse", "--verify", "--quiet", "refs/tags/v1" }, token).ConfigureAwait(false), "The mirror has tags");
+                Assert.True(!await fixture.GitSucceedsAsync(new[] { "-C", mirror, "rev-parse", "--verify", "--quiet", "refs/pull/1/head" }, token).ConfigureAwait(false), "The mirror must not hold pull request refs");
+                Assert.True(!await fixture.GitSucceedsAsync(new[] { "-C", mirror, "config", "--get-regexp", "^remote\\." }, token).ConfigureAwait(false), "The mirror config names no remote");
+                Assert.True(!File.Exists(Path.Combine(run.Workspace, ".git", "objects", "info", "alternates")), "The clone is dissociated from the mirror");
+                Assert.Equal("immutable payload\n", await File.ReadAllTextAsync(Path.Combine(run.Workspace, "payload.txt"), token).ConfigureAwait(false), "Clone content");
+            }
+        }
+
+        private static async Task GitMirrorRefreshWindowAsync(CancellationToken token)
+        {
+            if (OperatingSystem.IsWindows()) return;
+            await using (LocalGitFixture fixture = await LocalGitFixture.CreateAsync(token).ConfigureAwait(false))
+            {
+                string cache = Path.Combine(fixture.Root, "cache");
+                WorkspacePreparer windowed = new WorkspacePreparer { GitCacheRoot = cache, GitCacheRefreshSeconds = 60 };
+                ExecutionWorkspace workspace = new ExecutionWorkspace { Kind = WorkspaceKindEnum.GitRepository, GitUrl = fixture.Url, GitRef = "main", GitPassword = "token-one" };
+                RunDirectories first = new RunDirectories(fixture.Root, "first");
+                first.Create();
+                await windowed.PrepareAsync(workspace, first, fixture.Environment, "ten_window", token).ConfigureAwait(false);
+                string mirror = Mirrors(cache).Single();
+
+                // Within the window the mirror is not fetched into, but the clone still reaches the repository and gets
+                // the newer commit itself.
+                string newer = await fixture.CommitAsync("second payload\n", token).ConfigureAwait(false);
+                RunDirectories second = new RunDirectories(fixture.Root, "second");
+                second.Create();
+                workspace.GitPassword = "token-two";
+                await windowed.PrepareAsync(workspace, second, fixture.Environment, "ten_window", token).ConfigureAwait(false);
+                Assert.True(workspace.MirrorCacheHit, "A recently refreshed mirror is used");
+                Assert.True(!await fixture.GitSucceedsAsync(new[] { "-C", mirror, "cat-file", "-e", newer + "^{commit}" }, token).ConfigureAwait(false), "The refresh was skipped within the window");
+                Assert.Equal("second payload\n", await File.ReadAllTextAsync(Path.Combine(second.Workspace, "payload.txt"), token).ConfigureAwait(false), "The clone fetched the newer commit from the repository");
+
+                // A run that cannot reach the repository gets no workspace even though the warm mirror skipped its refresh.
+                RunDirectories refused = new RunDirectories(fixture.Root, "refused");
+                refused.Create();
+                bool failed = false;
+                try { await windowed.PrepareAsync(workspace, refused, BrokenTransport(fixture), "ten_window", token).ConfigureAwait(false); }
+                catch (InvalidOperationException) { failed = true; }
+                Assert.True(failed, "A run whose transport or credential fails must not get a workspace from the warm mirror");
+                Assert.True(!File.Exists(Path.Combine(refused.Workspace, "payload.txt")), "No repository content reached the refused run");
+
+                // With a window of 0 every clone refreshes the mirror first.
+                WorkspacePreparer always = new WorkspacePreparer { GitCacheRoot = cache, GitCacheRefreshSeconds = 0 };
+                RunDirectories third = new RunDirectories(fixture.Root, "third");
+                third.Create();
+                await always.PrepareAsync(workspace, third, fixture.Environment, "ten_window", token).ConfigureAwait(false);
+                Assert.True(workspace.MirrorCacheHit, "The refreshed mirror is a hit");
+                Assert.True(await fixture.GitSucceedsAsync(new[] { "-C", mirror, "cat-file", "-e", newer + "^{commit}" }, token).ConfigureAwait(false), "GitCacheRefreshSeconds 0 refreshes before the clone");
+            }
+        }
+
+        private static async Task GitMirrorFailureBackoffAsync(CancellationToken token)
+        {
+            if (OperatingSystem.IsWindows()) return;
+            await using (LocalGitFixture fixture = await LocalGitFixture.CreateAsync(token).ConfigureAwait(false))
+            {
+                string cache = Path.Combine(fixture.Root, "cache");
+                WorkspacePreparer preparer = new WorkspacePreparer { GitCacheRoot = cache, GitCacheFailureBackoffSeconds = 1800 };
+                ExecutionWorkspace workspace = new ExecutionWorkspace { Kind = WorkspaceKindEnum.GitRepository, GitUrl = fixture.Url, GitRef = "main" };
+                RunDirectories broken = new RunDirectories(fixture.Root, "broken");
+                broken.Create();
+                bool failed = false;
+                try { await preparer.PrepareAsync(workspace, broken, BrokenTransport(fixture), "ten_backoff", token).ConfigureAwait(false); }
+                catch (InvalidOperationException) { failed = true; }
+                Assert.True(failed, "The clone fails while the repository is unreachable");
+                Assert.Equal(0, Mirrors(cache).Length, "A failed mirror is removed");
+
+                // The repository is back, but the key is backed off: the run clones normally and no mirror is attempted.
+                RunDirectories next = new RunDirectories(fixture.Root, "next");
+                next.Create();
+                await preparer.PrepareAsync(workspace, next, fixture.Environment, "ten_backoff", token).ConfigureAwait(false);
+                Assert.True(!workspace.MirrorCacheHit, "No mirror hit during the backoff");
+                Assert.Equal(0, Mirrors(cache).Length, "No mirror is created during the backoff");
+                Assert.Equal("immutable payload\n", await File.ReadAllTextAsync(Path.Combine(next.Workspace, "payload.txt"), token).ConfigureAwait(false), "The normal clone worked");
+
+                // Another tenant's key is not backed off.
+                RunDirectories other = new RunDirectories(fixture.Root, "other");
+                other.Create();
+                await preparer.PrepareAsync(workspace, other, fixture.Environment, "ten_backoff_other", token).ConfigureAwait(false);
+                Assert.Equal(1, Mirrors(cache).Length, "A different key still builds its mirror");
+
+                // Once the backoff has passed (0 here) the key is tried again.
+                WorkspacePreparer retry = new WorkspacePreparer { GitCacheRoot = cache, GitCacheFailureBackoffSeconds = 0 };
+                RunDirectories retried = new RunDirectories(fixture.Root, "retried");
+                retried.Create();
+                await retry.PrepareAsync(workspace, retried, fixture.Environment, "ten_backoff", token).ConfigureAwait(false);
+                Assert.Equal(2, Mirrors(cache).Length, "After the backoff the mirror is created");
+            }
+        }
+
+        private static async Task DiskSpaceGateAsync(CancellationToken token)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "garrison-disk-gate-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(root);
+                List<string> warnings = new List<string>();
+                List<string> infos = new List<string>();
+
+                // A real DriveInfo reading against a floor no disk can meet; the directory need not exist yet.
+                DiskSpaceGate huge = new DiskSpaceGate(Path.Combine(root, "not-yet", "work"), Int64.MaxValue, m => warnings.Add(m), m => infos.Add(m));
+                huge.CacheMilliseconds = 0;
+                Assert.True(!huge.Check(), "A floor above the free space closes the gate");
+                Assert.True(!huge.Check(), "The gate stays closed");
+                Assert.True(huge.LastFreeBytes > 0, "The free space was read from the volume");
+                Assert.Equal(1, warnings.Count, "Closing is logged once, not on every check");
+
+                DiskSpaceGate off = new DiskSpaceGate(root, 0);
+                Assert.True(off.Check(), "MinFreeDiskBytes 0 disables the check");
+
+                warnings.Clear();
+                long free = 100;
+                DiskSpaceGate probed = new DiskSpaceGate(root, 1000, m => warnings.Add(m), m => infos.Add(m));
+                probed.CacheMilliseconds = 0;
+                probed.FreeBytesProbe = path => free;
+                Assert.True(!probed.Check(), "Below the floor");
+                free = 5000;
+                Assert.True(probed.Check(), "Space returned");
+                Assert.True(probed.Check(), "Still open");
+                Assert.Equal(1, warnings.Count, "One warning for the close");
+                Assert.Equal(1, infos.Count, "One message for the reopen");
+                probed.FreeBytesProbe = path => throw new IOException("device error");
+                Assert.True(!probed.Check(), "A volume whose free space cannot be read closes the gate");
+
+                DiskSpaceGate cached = new DiskSpaceGate(root, 1000);
+                cached.CacheMilliseconds = 60000;
+                free = 5000;
+                cached.FreeBytesProbe = path => free;
+                Assert.True(cached.Check(), "Open");
+                free = 1;
+                Assert.True(cached.Check(), "A reading is reused within CacheMilliseconds");
+
+                // The host leases nothing and reports not-ready while the gate is closed.
+                using (FakeNodeServer server = new FakeNodeServer())
+                {
+                    WorkerSettings settings = HostSettings(server);
+                    settings.MinFreeDiskBytes = Int64.MaxValue;
+                    await using (WorkerHost host = new WorkerHost(settings, Quiet(settings)))
+                    {
+                        await host.StartAsync(false).ConfigureAwait(false);
+                        RunAssignment assignment = Assignment("codex", OutputParserEnum.CodexJsonl, "never leased");
+                        server.Pending.Enqueue(assignment);
+                        DateTime deadline = DateTime.UtcNow.AddSeconds(20);
+                        while (!host.Registered && DateTime.UtcNow < deadline) await Task.Delay(50, token).ConfigureAwait(false);
+                        Assert.True(host.Registered, "The host registers");
+                        await Task.Delay(2500, token).ConfigureAwait(false);
+                        Assert.Equal(1, server.Pending.Count, "No run is leased below the disk floor");
+                        Assert.True(!server.Started.ContainsKey(assignment.RunId), "No run started");
+                        WorkerHealth health = host.Health();
+                        Assert.True(health.LowDisk, "Health reports the low disk");
+                        Assert.True(!health.Ready, "Health is not ready below the disk floor");
+                        Assert.Equal("not-ready", health.Status, "Status");
+                        Assert.True(health.FreeDiskBytes != null && health.FreeDiskBytes > 0, "Health reports the free space");
+                        server.Pending.TryDequeue(out RunAssignment? _);
+                    }
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
         private static Task GitMirrorEvictionAsync(CancellationToken token)
         {
             string root = Path.Combine(Path.GetTempPath(), "garrison-mirror-tests", Guid.NewGuid().ToString("N"));
@@ -905,8 +1103,19 @@ namespace Test.Shared.Suites
             Environment.SetEnvironmentVariable("GARRISON_WORKER_LABELS", "zone=a, gpu = true");
             Environment.SetEnvironmentVariable("GARRISON_WORKER_NODE_NAME", "post-7");
             Environment.SetEnvironmentVariable("GARRISON_WORKER_CONTAINERIZED", "true");
+            Environment.SetEnvironmentVariable("GARRISON_WORKER_MIN_FREE_DISK_BYTES", "1048576");
+            Environment.SetEnvironmentVariable("GARRISON_WORKER_GIT_CACHE_REFRESH_SECONDS", "99999");
+            Environment.SetEnvironmentVariable("GARRISON_WORKER_GIT_CACHE_FAILURE_BACKOFF_SECONDS", "120");
+            Environment.SetEnvironmentVariable("GARRISON_WORKER_GIT_CACHE_TIMEOUT_SECONDS", "1");
             try
             {
+                WorkerSettings defaults = new WorkerSettings();
+                Assert.Equal(2147483648L, defaults.MinFreeDiskBytes, "Default disk floor is 2 GiB");
+                Assert.Equal(60, defaults.GitCacheRefreshSeconds, "Default refresh window");
+                Assert.Equal(1800, defaults.GitCacheFailureBackoffSeconds, "Default failure backoff");
+                Assert.Equal(600, defaults.GitCacheTimeoutSeconds, "Default mirror timeout");
+                defaults.MinFreeDiskBytes = -5;
+                Assert.Equal(0L, defaults.MinFreeDiskBytes, "Negative disk floor clamps to 0");
                 Assert.True(!new WorkerSettings().Containerized, "A worker is not containerized unless it says so (G-29)");
                 WorkerSettings settings = new WorkerSettings();
             settings.Telemetry.Enabled = false;
@@ -919,6 +1128,10 @@ namespace Test.Shared.Suites
                 Assert.Equal("post-7", settings.EffectiveNodeName, "Node name");
                 Assert.True(settings.Containerized, "GARRISON_WORKER_CONTAINERIZED sets Containerized");
                 Assert.Equal("http://127.0.0.1:8700", settings.ServerUrl, "Default server URL uses 127.0.0.1");
+                Assert.Equal(1048576L, settings.MinFreeDiskBytes, "GARRISON_WORKER_MIN_FREE_DISK_BYTES");
+                Assert.Equal(3600, settings.GitCacheRefreshSeconds, "Refresh window clamps to 3600");
+                Assert.Equal(120, settings.GitCacheFailureBackoffSeconds, "GARRISON_WORKER_GIT_CACHE_FAILURE_BACKOFF_SECONDS");
+                Assert.Equal(10, settings.GitCacheTimeoutSeconds, "Mirror timeout clamps to 10");
             }
             finally
             {
@@ -926,6 +1139,10 @@ namespace Test.Shared.Suites
                 Environment.SetEnvironmentVariable("GARRISON_WORKER_LABELS", null);
                 Environment.SetEnvironmentVariable("GARRISON_WORKER_NODE_NAME", null);
                 Environment.SetEnvironmentVariable("GARRISON_WORKER_CONTAINERIZED", null);
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_MIN_FREE_DISK_BYTES", null);
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_GIT_CACHE_REFRESH_SECONDS", null);
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_GIT_CACHE_FAILURE_BACKOFF_SECONDS", null);
+                Environment.SetEnvironmentVariable("GARRISON_WORKER_GIT_CACHE_TIMEOUT_SECONDS", null);
             }
             return Task.CompletedTask;
         }

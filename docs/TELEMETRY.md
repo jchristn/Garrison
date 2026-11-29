@@ -102,7 +102,7 @@ Cost metrics contain harness-reported cost or server estimates using operator-co
 
 Workers publish their own metrics through the same pipeline, configured by the `Telemetry` block in `garrison-worker.json` (service name `garrison-worker`, Prometheus on port 9465 at `/metrics`) and the environment variables `GARRISON_WORKER_TELEMETRY_ENABLE`, `GARRISON_WORKER_PROMETHEUS_PORT`, `GARRISON_WORKER_OTLP_ENABLE`, `GARRISON_WORKER_OTLP_ENDPOINT`, and `GARRISON_WORKER_TELEMETRY_MAX_LABEL_VALUES`. Worker metrics are the `garrison_worker_*` rows of the catalog; every call a worker makes to the control plane is also an outbound call, `garrison_outbound_duration_seconds{service="control_plane", operation="lease"}` and so on, and its Kubernetes API calls are `service="kubernetes"`.
 
-The worker's state is also visible through the control plane (node status, capacity, active runs, and last heartbeat in `GET /v1.0/api/nodes`, the dashboard, and the `nodes` WebSocket channel) and from its health endpoint, `GET /health/ready` on port 8710.
+The worker's state is also visible through the control plane (node status, capacity, active runs, and last heartbeat in `GET /v1.0/api/nodes`, the dashboard, and the `nodes` WebSocket channel) and from its health endpoint, `GET /health/ready` on port 8710. That endpoint answers 503 while the worker is unregistered, not leasing, draining, or below `MinFreeDiskBytes` free on its work root's volume, in which case the body has `lowDisk: true` and `freeDiskBytes`; `GET /health/live` stays 200, so a full disk takes a worker out of rotation without restarting it.
 
 ## Run timing
 

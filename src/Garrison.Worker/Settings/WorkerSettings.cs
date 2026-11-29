@@ -275,6 +275,80 @@ namespace Garrison.Worker.Settings
         }
 
         /// <summary>
+        /// Seconds after a successful refresh of a git mirror during which later runs of the same repository clone from it
+        /// without fetching into it again, so concurrent runs of one repository do not queue behind each other's fetches.
+        /// Skipping the refresh never skips the access check: every workspace clone still talks to the repository with the
+        /// run's own credential, and only refs the repository gives that credential reach the workspace. A ref newer than
+        /// the mirror is fetched by that clone. 0 refreshes before every clone. Minimum 0, maximum 3600, default 60.
+        /// Environment override GARRISON_WORKER_GIT_CACHE_REFRESH_SECONDS.
+        /// </summary>
+        public int GitCacheRefreshSeconds
+        {
+            get
+            {
+                return _GitCacheRefreshSeconds;
+            }
+            set
+            {
+                _GitCacheRefreshSeconds = Math.Clamp(value, 0, 3600);
+            }
+        }
+
+        /// <summary>
+        /// Seconds the worker stops using the git mirror cache for a repository after creating its mirror failed or a
+        /// refresh timed out. Runs of that repository clone normally in the meantime, so a repository too large to mirror
+        /// in GitCacheTimeoutSeconds costs one attempt per period rather than one per run. 0 retries on every run. Minimum
+        /// 0, maximum 86400, default 1800. Environment override GARRISON_WORKER_GIT_CACHE_FAILURE_BACKOFF_SECONDS.
+        /// </summary>
+        public int GitCacheFailureBackoffSeconds
+        {
+            get
+            {
+                return _GitCacheFailureBackoffSeconds;
+            }
+            set
+            {
+                _GitCacheFailureBackoffSeconds = Math.Clamp(value, 0, 86400);
+            }
+        }
+
+        /// <summary>
+        /// Timeout in seconds for creating or refreshing a git mirror, separate from the workspace clone's own timeout.
+        /// When it passes the run clones normally. Minimum 10, maximum 7200, default 600. Environment override
+        /// GARRISON_WORKER_GIT_CACHE_TIMEOUT_SECONDS.
+        /// </summary>
+        public int GitCacheTimeoutSeconds
+        {
+            get
+            {
+                return _GitCacheTimeoutSeconds;
+            }
+            set
+            {
+                _GitCacheTimeoutSeconds = Math.Clamp(value, 10, 7200);
+            }
+        }
+
+        /// <summary>
+        /// Free space in bytes the work root's volume must keep for this worker to lease runs. Below it the worker stops
+        /// asking for work, logs a warning, and reports not-ready on its health endpoint until space returns, instead of
+        /// leasing runs that fail on a full disk. Checked before each lease request, at most every few seconds. 0
+        /// disables the check. Minimum 0, default 2147483648 (2 GiB). Environment override
+        /// GARRISON_WORKER_MIN_FREE_DISK_BYTES.
+        /// </summary>
+        public long MinFreeDiskBytes
+        {
+            get
+            {
+                return _MinFreeDiskBytes;
+            }
+            set
+            {
+                _MinFreeDiskBytes = Math.Max(0, value);
+            }
+        }
+
+        /// <summary>
         /// Health listener hostname. Default * (all interfaces).
         /// </summary>
         public string HealthHostname
@@ -601,6 +675,10 @@ namespace Garrison.Worker.Settings
         private int _WorkspaceRetentionHours = 72;
         private int _GitCacheIdleHours = 168;
         private long _GitCacheMaxBytes = 21474836480;
+        private int _GitCacheRefreshSeconds = 60;
+        private int _GitCacheFailureBackoffSeconds = 1800;
+        private int _GitCacheTimeoutSeconds = 600;
+        private long _MinFreeDiskBytes = 2147483648;
         private string _HealthHostname = "*";
         private int _HealthPort = 8710;
         private TelemetrySettings _Telemetry = DefaultTelemetry();
@@ -703,6 +781,14 @@ namespace Garrison.Worker.Settings
             if (value != null && Int32.TryParse(value, out int gitIdle)) GitCacheIdleHours = gitIdle;
             value = Env("GARRISON_WORKER_GIT_CACHE_MAX_BYTES");
             if (value != null && Int64.TryParse(value, out long gitMax)) GitCacheMaxBytes = gitMax;
+            value = Env("GARRISON_WORKER_GIT_CACHE_REFRESH_SECONDS");
+            if (value != null && Int32.TryParse(value, out int gitRefresh)) GitCacheRefreshSeconds = gitRefresh;
+            value = Env("GARRISON_WORKER_GIT_CACHE_FAILURE_BACKOFF_SECONDS");
+            if (value != null && Int32.TryParse(value, out int gitBackoff)) GitCacheFailureBackoffSeconds = gitBackoff;
+            value = Env("GARRISON_WORKER_GIT_CACHE_TIMEOUT_SECONDS");
+            if (value != null && Int32.TryParse(value, out int gitTimeout)) GitCacheTimeoutSeconds = gitTimeout;
+            value = Env("GARRISON_WORKER_MIN_FREE_DISK_BYTES");
+            if (value != null && Int64.TryParse(value, out long minFree)) MinFreeDiskBytes = minFree;
             value = Env("GARRISON_WORKER_HEALTH_PORT");
             if (value != null && Int32.TryParse(value, out int port)) HealthPort = port;
             value = Env("GARRISON_WORKER_NODE_POOL");

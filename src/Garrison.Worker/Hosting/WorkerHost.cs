@@ -186,6 +186,7 @@ namespace Garrison.Worker.Hosting
         private readonly IRunExecutor _Executor;
         private readonly ProcessRunExecutor _ConversationSweeper;
         private FileStream? _WorkRootLock = null;
+        private readonly DiskSpaceGate _Disk;
         private readonly CapabilityProber _Prober;
         private readonly KubernetesRuntime? _Kubernetes = null;
         private readonly KubernetesJobReconciler? _Reconciler = null;
@@ -250,9 +251,13 @@ namespace Garrison.Worker.Hosting
             ExecutorOptions options = new ExecutorOptions();
             options.WorkRoot = settings.WorkRoot;
             options.GitCacheRoot = settings.GitCacheEnabled ? System.IO.Path.Combine(settings.WorkRoot, ".git-cache") : null;
+            options.GitCacheRefreshSeconds = settings.GitCacheRefreshSeconds;
+            options.GitCacheFailureBackoffSeconds = settings.GitCacheFailureBackoffSeconds;
+            options.GitCacheTimeoutSeconds = settings.GitCacheTimeoutSeconds;
             options.EnvironmentAllowlist = new List<string>(settings.EnvironmentAllowlist);
             options.McpPreflightTimeoutMs = settings.McpPreflightTimeoutMs;
             _ConversationSweeper = new ProcessRunExecutor(options, message => _Logging.Info(_Header + message));
+            _Disk = new DiskSpaceGate(settings.WorkRoot, settings.MinFreeDiskBytes, message => _Logging.Warn(_Header + message), message => _Logging.Info(_Header + message));
             if (executor != null)
             {
                 _Executor = executor;
@@ -328,7 +333,10 @@ namespace Garrison.Worker.Hosting
             WorkerHealth health = new WorkerHealth();
             health.Registered = Registered;
             health.Draining = Draining;
-            health.Ready = Registered && Leasing && !Draining;
+            bool disk = _Disk.Check();
+            health.LowDisk = !disk;
+            health.FreeDiskBytes = _Disk.MinFreeBytes > 0 && _Disk.LastFreeBytes >= 0 ? _Disk.LastFreeBytes : null;
+            health.Ready = Registered && Leasing && !Draining && disk;
             health.Status = Draining ? "draining" : (health.Ready ? "ready" : "not-ready");
             health.NodeName = _Settings.EffectiveNodeName;
             health.NodeId = _NodeId;
@@ -843,6 +851,13 @@ namespace Garrison.Worker.Hosting
                             if (Volatile.Read(ref _NeedsRegistration) == 1 || _NodeId == null)
                             {
                                 await Task.Delay(1000, leasing.Token).ConfigureAwait(false);
+                                continue;
+                            }
+                            if (!_Disk.Check())
+                            {
+                                // Below MinFreeDiskBytes every run would fail on the full disk, so ask for none until space
+                                // returns. The gate logs the change once and the health endpoint reports not-ready.
+                                await Task.Delay(Math.Max(1000, _Disk.CacheMilliseconds), leasing.Token).ConfigureAwait(false);
                                 continue;
                             }
 

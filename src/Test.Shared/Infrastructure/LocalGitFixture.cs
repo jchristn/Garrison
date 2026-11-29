@@ -41,6 +41,44 @@ namespace Test.Shared.Infrastructure
             return fixture;
         }
 
+        /// <summary>Path of the fixture's working repository.</summary>
+        public string RepositoryPath
+        {
+            get
+            {
+                return Path.Combine(Root, "repository");
+            }
+        }
+
+        /// <summary>Commit a new payload on main.</summary>
+        /// <param name="payload">New content of payload.txt.</param>
+        /// <param name="token">Cancellation token.</param><returns>The new commit.</returns>
+        public async Task<string> CommitAsync(string payload, CancellationToken token)
+        {
+            await File.WriteAllTextAsync(Path.Combine(RepositoryPath, "payload.txt"), payload, token).ConfigureAwait(false);
+            await GitAsync(new[] { "-C", RepositoryPath, "add", "." }, token).ConfigureAwait(false);
+            await GitAsync(new[] { "-C", RepositoryPath, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "update" }, token).ConfigureAwait(false);
+            return (await File.ReadAllTextAsync(Path.Combine(RepositoryPath, ".git", "refs", "heads", "main"), token).ConfigureAwait(false)).Trim();
+        }
+
+        /// <summary>Point a ref of the fixture repository, such as refs/pull/1/head or refs/tags/v1, at the fixture commit.</summary>
+        /// <param name="name">Full ref name.</param>
+        /// <param name="token">Cancellation token.</param><returns>Task.</returns>
+        public Task CreateRefAsync(string name, CancellationToken token)
+        {
+            return GitAsync(new[] { "-C", RepositoryPath, "update-ref", name, Commit }, token);
+        }
+
+        /// <summary>Run git with the fixture environment and report whether it exited 0.</summary>
+        /// <param name="arguments">Arguments.</param>
+        /// <param name="token">Cancellation token.</param><returns>True on exit code 0.</returns>
+        public async Task<bool> GitSucceedsAsync(string[] arguments, CancellationToken token)
+        {
+            ProcessRunRequest request = new ProcessRunRequest { Executable = "git", Arguments = new List<string>(arguments), WorkingDirectory = Root, Environment = Environment, TimeoutSeconds = 30 };
+            ProcessRunResult result = await new ProcessRunner().RunAsync(request, null, null, token).ConfigureAwait(false);
+            return result.ExitCode == 0;
+        }
+
         /// <summary>Delete fixture files.</summary><returns>Completed task.</returns>
         public ValueTask DisposeAsync()
         {

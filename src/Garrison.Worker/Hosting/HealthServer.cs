@@ -9,8 +9,8 @@ namespace Garrison.Worker.Hosting
     using WatsonWebserver.Core;
 
     /// <summary>
-    /// Worker health listener for Kubernetes probes: GET /health/live (process up) and GET /health/ready (registered
-    /// and leasing). When a metrics source is given, GET /metrics relays the Prometheus exposition from the metrics
+    /// Worker health listener for Kubernetes probes: GET /health/live (process up) and GET /health/ready (registered,
+    /// leasing, not draining, and above MinFreeDiskBytes on the work root's volume). When a metrics source is given, GET /metrics relays the Prometheus exposition from the metrics
     /// listener so kubectl port-forward and in-pod 127.0.0.1 scrapes work (P13.18). Thread-safe.
     /// </summary>
     public class HealthServer : IDisposable

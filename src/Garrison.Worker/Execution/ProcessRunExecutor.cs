@@ -52,6 +52,9 @@ namespace Garrison.Worker.Execution
             _Options = options ?? throw new ArgumentNullException(nameof(options));
             _Log = log;
             _Workspace.GitCacheRoot = options.GitCacheRoot;
+            _Workspace.GitCacheRefreshSeconds = options.GitCacheRefreshSeconds;
+            _Workspace.GitCacheFailureBackoffSeconds = options.GitCacheFailureBackoffSeconds;
+            _Workspace.GitCacheTimeoutSeconds = options.GitCacheTimeoutSeconds;
         }
 
         #endregion
