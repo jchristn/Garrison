@@ -40,8 +40,9 @@ test('navigates every hub and tab without errors', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await login(page);
-  // The agent wizard is a detail page only (/dashboard/agent-wizard/<id>), covered by agentWizard.spec.js.
-  for (const p of PAGES.filter((page) => page.id !== 'agentWizard')) {
+  // A hidden detail page has no tab of its own: the agent wizard (/dashboard/agent-wizard/<id>, agentWizard.spec.js) and
+  // a message thread (/dashboard/message-threads/<id>, messages.spec.js) open only with a record ID.
+  for (const p of PAGES.filter((page) => !(page.detail && page.hidden))) {
     await page.goto(pathFor(p.id));
     await expect(page.locator('.page-header-title').first(), p.id).toBeVisible();
     if (!HUBS.find((hub) => hub.key === p.hub)?.hidden) await expect(page.locator(`.sidebar-item[data-nav="${p.hub}"]`), p.id).toHaveAttribute('aria-current', 'page');
@@ -56,9 +57,10 @@ test('sidebar shows the consolidated hubs', async ({ page }) => {
   const items = page.locator('.sidebar-item');
   await expect(items).toHaveCount(HUBS.filter((hub) => !hub.hidden).length);
   // Ten consolidated hubs plus the Approvals inbox (P12.3), which needs its own item for the pending badge. Pipelines
-  // (P12.9) add tabs to Agents, Runs, and Approvals, not sidebar items (D-048). Autonomy (AA1.16) is one more item;
-  // later autonomy pages join it as tabs.
-  expect(HUBS.filter((hub) => !hub.hidden).length).toBeLessThanOrEqual(14);
+  // (P12.9) add tabs to Agents, Runs, and Approvals, not sidebar items (D-048). Autonomy (AA1.16) is one more item, and
+  // the navigation reorder split Organizations and Evaluations out of Autonomy as their own hubs (CHANGELOG 0.3.0).
+  // Manifests and Learn are hidden hubs. New pages join an existing hub as tabs.
+  expect(HUBS.filter((hub) => !hub.hidden).length).toBeLessThanOrEqual(16);
   await expect(page.locator('.sidebar-group-label')).toHaveText(['Operate', 'Platform', 'Administration']);
 });
 
@@ -152,7 +154,8 @@ test('paginates and filters the runs table', async ({ page }) => {
   await expect(rows).toHaveCount(50);
 
   const statusRequest = page.waitForRequest((r) => r.url().includes('/runs') && r.url().includes('status=Failed'));
-  await page.locator('.table-filter-row select').first().selectOption('Failed');
+  // The agent filter comes first since UXP1-S001 (LP5.5), so pick the status filter by its label.
+  await page.locator('.table-filter-row select[aria-label="Status"]').selectOption('Failed');
   await statusRequest;
 });
 
@@ -303,7 +306,15 @@ test('the tenant name stays readable in the topbar on a phone', async ({ page })
   await login(page);
   const select = page.locator('.topbar-tenant select');
   await expect(select).toHaveValue('default');
-  const natural = await select.evaluate((el) => el.getBoundingClientRect().width);
+  // The content width of the select, without the tablet and desktop floor (UXP1-V036, min-width 6.5rem), which is wider
+  // than a short tenant name needs; on a phone the select sizes to its content.
+  const natural = await select.evaluate((el) => {
+    const previous = el.style.minWidth;
+    el.style.minWidth = '0';
+    const width = el.getBoundingClientRect().width;
+    el.style.minWidth = previous;
+    return width;
+  });
   for (const locale of ['en', 'de', 'zz']) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate((l) => localStorage.setItem('garrison.locale', l), locale);
