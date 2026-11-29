@@ -60,6 +60,13 @@ namespace Garrison.Server.Runtime
         public ApprovalService? Approvals { get; set; } = null;
 
         /// <summary>
+        /// Node service. When set, each finished run counts toward its node's failure streak, and a node whose runs keep
+        /// ending with WorkspaceFailed or InternalError is cordoned automatically (Scheduling.NodeAutoCordonFailures).
+        /// Null (the default) tracks nothing.
+        /// </summary>
+        public NodeService? Nodes { get; set; } = null;
+
+        /// <summary>
         /// Logging for run lifecycle lines (each carries run=&lt;runId&gt; trace=&lt;traceId&gt;). Null disables them.
         /// Default null; the runtime module sets it.
         /// </summary>
@@ -513,7 +520,8 @@ namespace Garrison.Server.Runtime
             if (CredentialBroker != null) await CredentialBroker.RevokeRunAsync(run.TenantId, run.Id, request.Epoch, token).ConfigureAwait(false);
             _Signals.Complete(run.Id);
             if (FanOuts != null && !String.IsNullOrEmpty(run.FanOutGroupId)) await FanOuts.OnRunFinishedAsync(run, token).ConfigureAwait(false);
-            if (Continuations != null && !String.IsNullOrEmpty(run.ParentRunId)) await Continuations.ResumeAsync(run.TenantId, run.ParentRunId, token).ConfigureAwait(false);
+            if (Continuations != null) await Continuations.OnChildFinishedAsync(run, token).ConfigureAwait(false);
+            if (Nodes != null) await Nodes.RecordRunOutcomeAsync(request.NodeId, run, token).ConfigureAwait(false);
             if (Keepers != null && run.Kind == RunKindEnum.Keeper) await Keepers.OnRunFinishedAsync(run, token).ConfigureAwait(false);
             ShadowTrials?.OnRunFinished(run);
             _Logging?.Info("[Runs] run " + run.Id + " finished " + run.Status + " (" + run.Outcome + ") on " + (run.LeaseNodeName ?? request.NodeId) + (run.TotalMs.HasValue ? " in " + run.TotalMs.Value + " ms" : String.Empty) + " " + RunTracing.LogFields(run.Id, run.TraceId)

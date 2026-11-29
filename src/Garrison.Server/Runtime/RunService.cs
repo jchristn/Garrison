@@ -111,6 +111,13 @@ namespace Garrison.Server.Runtime
         /// </summary>
         public ShadowTrialService? ShadowTrials { get; set; } = null;
 
+        /// <summary>
+        /// Continuations. When set, a delegated run this service finishes itself (cancelled before a worker took it)
+        /// resumes its suspended parent at once instead of waiting for the leader's safety sweep. Null (the default)
+        /// leaves the parent to that sweep.
+        /// </summary>
+        public ContinuationService? Continuations { get; set; } = null;
+
         #endregion
 
         #region Private-Members
@@ -460,6 +467,7 @@ namespace Garrison.Server.Runtime
                 run.CompletedUtc = DateTime.UtcNow;
                 await RunTelemetry.FinishedAsync(_Database, run, token).ConfigureAwait(false);
                 ShadowTrials?.OnRunFinished(run);
+                if (Continuations != null) await Continuations.OnChildFinishedAsync(run, token).ConfigureAwait(false);
             }
             else
             {

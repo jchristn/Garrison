@@ -5133,7 +5133,7 @@ curl -s -X PUT "http://127.0.0.1:8700/v1.0/api/nodes/{id}" \
 
 #### `POST /v1.0/api/nodes/{id}/cordon`
 
-Stop scheduling new runs on a node.
+Stop scheduling new runs on a node. The control plane also cordons a `Ready` node by itself when `Scheduling.NodeAutoCordonFailures` runs in a row on it (default 5, across more than one deployment unless `Scheduling.NodeAutoCordonDistinctDeployments` is false) end with outcome `WorkspaceFailed` or `InternalError`. It then sets the node's `statusReason` and writes a `NodeStatusChanged` audit record. Fix the node, then uncordon it.
 
 | | |
 |---|---|
@@ -5148,7 +5148,7 @@ curl -s -X POST "http://127.0.0.1:8700/v1.0/api/nodes/{id}/cordon" \
 
 #### `POST /v1.0/api/nodes/{id}/uncordon`
 
-Resume scheduling on a node.
+Resume scheduling on a node. Uncordoning also resets the node's `consecutiveRunFailures` to 0 and clears its `statusReason`.
 
 | | |
 |---|---|
@@ -6701,6 +6701,8 @@ Worker node (Post).
 | `maxResidentWaiters` | `int` | Most runs on the node that may wait on a delegated run at once, as reported; 0 means `maxConcurrentRuns`. The control plane never lets more than `maxConcurrentRuns + childReserveSlots - 1` wait. Minimum 0, maximum 1024. |
 | `containerized` | `bool` | Whether the worker reported that it runs in a container or pod (G-29). Harness profiles see it as `executor.containerized`; the built-in Codex profiles then default their sandbox to `danger-full-access`. False for a worker run on a host and for a node registered before the field existed. |
 | `activeRuns` | `int` | Runs currently held. |
+| `consecutiveRunFailures` | `int` | Runs in a row on this node that ended with outcome `WorkspaceFailed` or `InternalError`. At the cluster setting `Scheduling.NodeAutoCordonFailures` (default 5) the control plane cordons the node. Any other finished run except a cancelled one resets it to 0, and so does uncordoning the node. Read-only. |
+| `statusReason` | `string?` | Why the server set the node's current status, for example the run failures that cordoned it automatically. Null when an operator set the status. Read-only; cleared by the next status change. |
 | `credentialId` | `string?` | Credential the node authenticates with. |
 | `lastHeartbeatUtc` | `DateTime?` | Last heartbeat (UTC). |
 | `registeredUtc` | `DateTime?` | Last registration (UTC). |

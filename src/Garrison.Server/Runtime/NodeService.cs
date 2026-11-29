@@ -13,6 +13,7 @@ namespace Garrison.Server.Runtime
     using Garrison.Core.Security;
     using Garrison.Core.Services;
     using Garrison.Core.Telemetry;
+    using SyslogLogging;
 
     /// <summary>
     /// Worker node registration and heartbeats. Thread-safe.
@@ -41,6 +42,12 @@ namespace Garrison.Server.Runtime
         /// Tool probes workers fetch before they register, with their hash on every heartbeat (AD4.4). Null sends none.
         /// </summary>
         public ToolProbeCatalog? ToolProbes { get; set; } = null;
+
+        /// <summary>
+        /// Logging for node lifecycle lines, such as an automatic cordon. Null (the default) writes none; the runtime
+        /// module sets it.
+        /// </summary>
+        public LoggingModule? Logging { get; set; } = null;
 
         #endregion
 
@@ -245,9 +252,16 @@ namespace Garrison.Server.Runtime
             NodeHeartbeatResponse response = new NodeHeartbeatResponse();
             response.LeaseDurationMs = _Options.LeaseDurationMs;
             DateTime expires = DateTime.UtcNow.AddMilliseconds(_Options.LeaseDurationMs);
+            // One statement renews every reported lease, and one narrow read of what the node holds answers both which
+            // leases were lost and which runs to cancel, so the cost per heartbeat does not grow with the run count.
+            List<RunLeaseState> reported = request.ActiveRuns.Where(l => l != null && !String.IsNullOrEmpty(l.RunId)).Select(l => new RunLeaseState { RunId = l.RunId, LeaseEpoch = l.Epoch }).ToList();
+            if (reported.Count > 0) await _Database.Runs.ExtendLeasesAsync(node.Id, reported, expires, token).ConfigureAwait(false);
+            List<RunLeaseState> held = await _Database.Runs.ListLeaseStatesByNodeAsync(node.Id, token).ConfigureAwait(false);
+            HashSet<string> heldAtEpoch = new HashSet<string>(held.Select(h => h.RunId + "\n" + h.LeaseEpoch), StringComparer.Ordinal);
             foreach (NodeRunLease lease in request.ActiveRuns)
             {
-                if (!await _Database.Runs.ExtendLeaseAsync(lease.RunId, node.Id, lease.Epoch, expires, token).ConfigureAwait(false))
+                if (lease == null) continue;
+                if (String.IsNullOrEmpty(lease.RunId) || !heldAtEpoch.Contains(lease.RunId + "\n" + lease.Epoch))
                 {
                     response.LostRunIds.Add(lease.RunId);
                     GarrisonMetrics.Count(GarrisonMetricCatalog.LeaseRenewals, "result", "lost");
@@ -258,8 +272,7 @@ namespace Garrison.Server.Runtime
                 }
             }
 
-            List<Run> held = await _Database.Runs.ListActiveByNodeAsync(node.Id, token).ConfigureAwait(false);
-            response.CancelRunIds = held.Where(r => r.CancelRequested || r.Status == RunStatusEnum.Cancelling).Select(r => r.Id).ToList();
+            response.CancelRunIds = held.Where(r => r.CancelRequested || r.Status == RunStatusEnum.Cancelling).Select(r => r.RunId).ToList();
             response.Drain = node.Status == NodeStatusEnum.Draining;
             ToolProbeCatalog? probes = ToolProbes;
             if (probes != null) response.ToolProbeHash = (await probes.CurrentAsync(token).ConfigureAwait(false)).Hash;
@@ -293,13 +306,14 @@ namespace Garrison.Server.Runtime
                 {
                     token.ThrowIfCancellationRequested();
                     long version = subscription?.Signal.Version ?? 0;
-                    List<Run> held = await _Database.Runs.ListActiveByNodeAsync(node.Id, token).ConfigureAwait(false);
-                    response.CancelRunIds = held.Where(r => watched.Contains(r.Id) && (r.CancelRequested || r.Status == RunStatusEnum.Cancelling)).Select(r => r.Id).ToList();
+                    // Only the lease fields: this re-read runs on every wake and every recheck of every node's watch.
+                    List<RunLeaseState> held = await _Database.Runs.ListLeaseStatesByNodeAsync(node.Id, token).ConfigureAwait(false);
+                    response.CancelRunIds = held.Where(r => watched.Contains(r.RunId) && (r.CancelRequested || r.Status == RunStatusEnum.Cancelling)).Select(r => r.RunId).ToList();
                     if (request.RelayApprovals)
                     {
                         // Approvals of runs this node holds, in states the worker has not recorded (P12.3); the worker writes
                         // them into the run's event stream, since it is the only writer of a leased run's events.
-                        List<string> heldWatched = held.Where(r => watched.Contains(r.Id)).Select(r => r.Id).ToList();
+                        List<string> heldWatched = held.Where(r => watched.Contains(r.RunId)).Select(r => r.RunId).ToList();
                         List<Approval> approvals = heldWatched.Count == 0 ? new List<Approval>() : await _Database.Approvals.ListByRunsAsync(heldWatched, 500, token).ConfigureAwait(false);
                         response.Approvals = approvals.Where(a => !known.Contains(NodeApprovalNotice.KeyOf(a.Id, a.Status))).Select(Notice).ToList();
                     }
@@ -312,6 +326,45 @@ namespace Garrison.Server.Runtime
                     else await Task.Delay(wait, token).ConfigureAwait(false);
                 }
             }
+        }
+
+        /// <summary>
+        /// Count a finished run toward its node's failure streak and cordon the node automatically once the streak
+        /// reaches <see cref="RuntimeOptions.NodeAutoCordonFailures"/>. Outcomes WorkspaceFailed and InternalError add
+        /// to the streak; a cancelled run leaves it as it is; every other outcome resets it. The streak lives on the node
+        /// row and the cordon is a compare-and-set, so concurrent completions on several replicas cordon once and write
+        /// one audit record.
+        /// </summary>
+        /// <param name="nodeId">Node that ran the run.</param>
+        /// <param name="run">Finished run, with its final outcome.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>True when this call cordoned the node.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when run is null.</exception>
+        public async Task<bool> RecordRunOutcomeAsync(string nodeId, Run run, CancellationToken token = default)
+        {
+            if (run == null) throw new ArgumentNullException(nameof(run));
+            if (String.IsNullOrEmpty(nodeId)) return false;
+            int threshold = _Options.NodeAutoCordonFailures;
+            if (run.Outcome == RunOutcomeEnum.Cancelled || run.Outcome == RunOutcomeEnum.StaleLease) return false;
+            if (run.Outcome != RunOutcomeEnum.WorkspaceFailed && run.Outcome != RunOutcomeEnum.InternalError)
+            {
+                await _Database.Nodes.ResetRunFailuresAsync(nodeId, token).ConfigureAwait(false);
+                return false;
+            }
+
+            await _Database.Nodes.RecordRunFailureAsync(nodeId, run.DeploymentId, token).ConfigureAwait(false);
+            if (threshold == 0) return false;
+            bool distinct = _Options.NodeAutoCordonDistinctDeployments;
+            string reason = "Cordoned automatically after " + threshold + " or more runs in a row ended with outcome WorkspaceFailed or InternalError"
+                + (distinct ? " across more than one deployment" : String.Empty) + "; the last was run " + run.Id + " (" + run.Outcome + "). Fix the node, then uncordon it.";
+            if (!await _Database.Nodes.TryAutoCordonAsync(nodeId, threshold, distinct, reason, token).ConfigureAwait(false)) return false;
+
+            GarrisonMetrics.Count(GarrisonMetricCatalog.NodeTransitions, "status", NodeStatusEnum.Cordoned.ToString());
+            Node? node = await _Database.Nodes.ReadAsync(nodeId, token).ConfigureAwait(false);
+            string name = node?.Name ?? nodeId;
+            await _Audit.WriteAsync(null, AuditEventTypeEnum.NodeStatusChanged, "Node", nodeId, "Node " + name + " set to Cordoned automatically: " + reason, null, token).ConfigureAwait(false);
+            Logging?.Warn("[Nodes] node " + name + " cordoned automatically after " + (node?.ConsecutiveRunFailures ?? threshold) + " runs in a row ended with outcome WorkspaceFailed or InternalError (last run " + run.Id + ") " + GarrisonTracing.LogFields("node", name));
+            return true;
         }
 
         #endregion
