@@ -8130,7 +8130,7 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
   },
   "welcomeItemKeeper": "建立你第一個守護者：一個按排程醒嚟、朝住目標做嘢嘅代理程式。",
   "keeper": {
-   "body": "守護者會俾範例代理程式一個目標，再按排程叫醒佢；冇嘢變嘅時候會慢慢拉長間隔。佢用模擬 Harness，所以唔使錢。你可以喺守護者頁面暫停或者刪除佢。",
+   "body": "守護者會俾範例代理程式一個目標，再按排程叫醒佢；冇嘢變嘅時候會慢慢拉長間隔。佢用模擬 Harness，所以唔會真係使錢：每次執行顯示嘅 $0.0001 係模擬 Harness 報嘅示範費用，等成本統計同預算有嘢可以計。你可以喺守護者頁面暫停或者刪除佢。",
    "objectiveDefault": "間中檢查一下，報告一切風平浪靜。",
    "description": "由設定精靈建立。",
    "create": "建立守護者",
@@ -8836,7 +8836,7 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
   "summary": {
    "agents": "代理程式",
    "hops": "訊息跳轉",
-   "duration": "時長",
+   "duration": "由開始到結束",
    "tokens": "權杖",
    "cost": "成本",
    "failures": "失敗"
@@ -9777,7 +9777,7 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
    "contents_one": "載入會套用 {{count}} 個資源：",
    "contents_other": "載入會套用 {{count}} 個資源：",
    "checking": "睇緊套用會改到啲乜...",
-   "fake": "全部都係喺模擬 harness 上面行，所以唔使憑證，亦唔使錢。佢啲守護者幾秒之內就會開始醒。",
+   "fake": "全部都係喺模擬 harness 上面行，所以唔使憑證，亦唔會真係使錢（每次執行會顯示 $0.0001 嘅示範費用）。佢啲守護者幾秒之內就會開始醒。",
    "runsLater": "執行嗰幾步需要一次執行。套用之後幾秒，第一次守護者巡檢就會整一次出嚟。",
    "load": "載入範例",
    "loading": "載入緊...",
@@ -10744,6 +10744,41 @@ yueHant.explainers.secrets.p1 = "密鑰係一個加密嘅值，例如 API 金鑰
   },
   "chart": {
    "narrow": "數據只係覆蓋範圍好細一部分，全高圖表淨係會喺邊度見到一條幼線。短啲嘅範圍可以將數據攤開。"
+  }
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-007, 010, 012, 116, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+ "trail": {
+  "graphHint": "拖曳就可以喺圖入面移動。想縮放，可以用按鈕、雙指開合，或者撳住 Ctrl 或 Command 再捲動。",
+  "laterFailed_one": "之後有 {{count}} 個步驟失敗",
+  "laterFailed_other": "之後有 {{count}} 個步驟失敗",
+  "summary": {
+   "afterReply": "回覆成功之後"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "執行時間",
+   "runTimeValue": "執行 {{running}}，總共 {{total}}",
+   "telemetryToggleTotal": "耗時、權杖同費用（總共 {{total}}，{{cost}}）"
+  }
+ },
+ "resources": {
+  "runs": {
+   "filters": {
+    "harnessGeneric": "通用（模擬 harness 同自訂連線）"
+   }
   }
  }
 });

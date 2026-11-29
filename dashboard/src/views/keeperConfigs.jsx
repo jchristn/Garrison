@@ -170,7 +170,8 @@ export const keepersConfig = {
     const agentName = (r) => lookups?.agents?.[r.agentId] || r.agentId;
     const deploymentName = (r) => lookups?.deployments?.[r.deploymentId] || r.deploymentId;
     return [
-      col(t, 'name', (r) => <strong>{r.name}</strong>, { sortable: true, pinned: true }),
+      // A keeper name is a slug (`dependency-watch`): one line, never broken at or before its hyphen (UXP2-215).
+      col(t, 'name', (r) => <strong>{r.name}</strong>, { sortable: true, pinned: true, nowrap: true }),
       col(t, 'status', (r) => (
         <span className="inline-meta">
           <MandateStatusBadge status={r.status} t={t} />

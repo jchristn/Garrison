@@ -10,7 +10,8 @@ const INTERACTIVE = 'a, button, input, select, textarea, label, [role="menu"], [
 // sideways inside its frame instead. A column's `nowrap: true` or `wrap: true` overrides the guess from its key.
 const SHORT_KEY = /(Utc|Ms|Seconds|Bytes|Count|Percent|Usd|Number)$/;
 // Statuses and kinds are left out: their badges already keep one line, and a long translated status may need two words.
-const SHORT_KEYS = new Set(['version', 'method', 'statusCode', 'active', 'score', 'cost', 'costUsd', 'tokens', 'number', 'order', 'size', 'created', 'updated', 'started', 'lastRun', 'lastTick', 'nextFire', 'latency', 'ttft', 'day', 'month', 'interval', 'weight', 'revision', 'published', 'success', 'successRate', 'traffic', 'samples', 'runs', 'escalations', 'queued', 'leased', 'running', 'total']);
+// Agent names are slugs (`ticket-summarizer`): they stay on one line rather than break at the hyphen (UXP2-215).
+const SHORT_KEYS = new Set(['agentName', 'version', 'method', 'statusCode', 'active', 'score', 'cost', 'costUsd', 'tokens', 'number', 'order', 'size', 'created', 'updated', 'started', 'lastRun', 'lastTick', 'nextFire', 'latency', 'ttft', 'day', 'month', 'interval', 'weight', 'revision', 'published', 'success', 'successRate', 'traffic', 'samples', 'runs', 'escalations', 'queued', 'leased', 'running', 'total']);
 const TEXT_KEYS = new Set(['description', 'reason', 'summary', 'subject', 'title', 'question', 'note', 'notes', 'changeNote', 'mission', 'input', 'output', 'expected', 'answer', 'error', 'failure', 'preview', 'message', 'text', 'body', 'rollbackReason', 'liftReason', 'limits', 'classes', 'spend', 'scope', 'tags', 'checks', 'details', 'detail', 'path', 'url', 'target']);
 
 /** The width class for a column: `col-short`, `col-text`, or none. */

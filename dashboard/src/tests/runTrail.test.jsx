@@ -19,6 +19,7 @@ import OpenTrailLink from '../components/trail/OpenTrailLink';
 import { trailToFlow } from '../components/trail/TrailGraph';
 import { stepPath, trailPath } from '../components/trail/trailParts';
 import { runsConfig } from '../views/runConfigs';
+import { columnWidthClass } from '../components/DataTable';
 import { pathFor } from '../config/navConfig';
 import fixture from './fixtures/runTrail.json';
 import ApiClient from '../utils/api';
@@ -333,6 +334,36 @@ describe('RunTrailPanel', () => {
     expect(lastLocation.search).not.toContain('step=');
   });
 
+  it('writes the Trail tab with the step, so a copied step link opens the trail (UXP2-006)', async () => {
+    narrowScreen(false);
+    const apiClient = { getRunTrail: vi.fn(async () => fixture), getRun: vi.fn(async () => ({ id: 'run_c4', resultText: '' })) };
+    mount(<RunTrailPanel runId="run_b2" />, { apiClient, path: '/dashboard/runs/run_b2' });
+    await flush();
+    act(() => step('run_c4').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await flush();
+    expect(lastLocation.search).toContain('tab=trail');
+    expect(lastLocation.search).toContain('step=run_c4');
+  });
+
+  it('says on the reply and in the summary when work failed after a reply that succeeded (UXP2-116)', async () => {
+    narrowScreen(false);
+    const trail = {
+      originId: 'usr_1', focusRunId: 'run_1', truncation: 'None', hopCount: 0, nodeCount: 4,
+      nodes: [
+        { id: 'usr_1', kind: 'Caller', lane: 'caller', callerName: 'ops@example.com', startedUtc: '2026-01-01T00:00:00Z' },
+        { id: 'run_1', kind: 'Run', lane: 'agt_1', agentId: 'agt_1', agentName: 'lead', state: 'Succeeded', isFocus: true, startedUtc: '2026-01-01T00:00:01Z', endedUtc: '2026-01-01T00:00:02Z' },
+        { id: 'rep_run_1', kind: 'Reply', lane: 'caller', callerName: 'ops@example.com', state: 'Succeeded', startedUtc: '2026-01-01T00:00:02Z' },
+        { id: 'run_2', kind: 'Run', lane: 'agt_2', agentId: 'agt_2', agentName: 'member', state: 'Failed', startedUtc: '2026-01-01T00:00:03Z', endedUtc: '2026-01-01T00:00:04Z' }
+      ],
+      edges: [{ fromId: 'usr_1', toId: 'run_1', kind: 'Started' }, { fromId: 'run_1', toId: 'rep_run_1', kind: 'Replied' }, { fromId: 'run_1', toId: 'run_2', kind: 'Spawned' }]
+    };
+    mount(<RunTrailPanel runId="run_1" />, { apiClient: { getRunTrail: vi.fn(async () => trail) } });
+    await flush();
+    expect(q('[data-testid="trail-summary-failures"] dd').textContent).toBe('1');
+    expect(q('[data-testid="trail-summary-failures-note"]').textContent).toBe('after the reply succeeded');
+    expect(step('rep_run_1').getAttribute('aria-label')).toContain('Succeeded · 1 later step failed');
+  });
+
   it('names the cap in a banner when the trail was truncated', async () => {
     narrowScreen(false);
     const apiClient = { getRunTrail: vi.fn(async () => ({ ...fixture, truncation: 'HopCap', hopCount: 12 })) };
@@ -350,6 +381,10 @@ describe('RunTrailPanel', () => {
     await flush();
     expect(document.body.textContent).toContain('This run started nothing else');
     expect(qa('[data-testid="trail-step"]')).toHaveLength(3);
+    // A caption under the steps, not a headline above them (UXP2-008).
+    const note = q('[data-testid="trail-single-note"]');
+    expect(note.compareDocumentPosition(q('[data-testid="trail-sequence"]')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(q('.empty-state')).toBeNull();
   });
 
   it('shows a retry banner when the trail cannot load', async () => {
@@ -574,6 +609,21 @@ describe('LP5.5 trail fixes', () => {
     mounted = [];
     mount(<div>{kind.render({ id: 'run_y', kind: 'Invoke' })}</div>);
     expect(q('[data-run-hop]')).toBeNull();
+  });
+});
+
+describe('LP6.5 runs list fixes (UX pass 2)', () => {
+  it('cuts a long caller to one line, keeps agent names whole, and names the Generic harness (UXP2-201, 215, 012)', () => {
+    const cols = runsConfig.columns({ t, i18n, navigate: () => {} });
+    const caller = cols.find((c) => c.key === 'callerName');
+    mount(<div>{caller.render({ id: 'run_e', kind: 'Eval', callerName: 'eval:evr_mx16rztz_aM8CQbegcK54HLmGafJ' })}</div>);
+    const cut = q('.truncate-text.truncate-caller');
+    expect(cut).not.toBeNull();
+    expect(cut.textContent).toBe('eval:evr_mx16rztz_aM8CQbegcK54HLmGafJ');
+    expect(columnWidthClass({ key: 'agentName' })).toBe('col-short');
+    const harness = runsConfig.filters.find((f) => f.name === 'harnessType');
+    expect(harness.optionLabel('Generic', t)).toBe('Generic (fake harness and custom connections)');
+    expect(harness.optionLabel('ClaudeCode', t)).toBe('Claude Code');
   });
 });
 

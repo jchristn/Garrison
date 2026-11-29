@@ -69,6 +69,8 @@ test('opens the trail from the run menu, steps through it with the keyboard, and
   const drawer = page.getByTestId('trail-drawer');
   await expect(drawer).toHaveAttribute('data-step-id', 'msg_1');
   await expect(page).toHaveURL(/step=msg_1/);
+  // The step link names the Trail tab, so a copied or reloaded link opens the trail (UXP2-006).
+  await expect(page).toHaveURL(/tab=trail/);
   const body = drawer.locator('[data-testid="trail-agent-text"][data-text-key="body"]');
   await expect(body.locator('pre')).toHaveText(MARKUP);
   await expect(body.locator('[data-testid="trail-provenance"]')).toHaveText('Written by agent Incident lead in run run_a1');

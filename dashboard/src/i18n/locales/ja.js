@@ -8130,7 +8130,7 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   },
   "welcomeItemKeeper": "最初のキーパーを作成します。スケジュールに従って起動し、目的に向けて働くエージェントです。",
   "keeper": {
-   "body": "キーパーはサンプルエージェントに目的を与え、スケジュールに従って起動します。何も変化がない間は間隔を広げます。擬似ハーネスを使うので費用はかかりません。キーパーのページで一時停止や削除ができます。",
+   "body": "キーパーはサンプルエージェントに目的を与え、スケジュールに従って起動します。何も変化がない間は間隔を広げます。擬似ハーネスを使うので実際の費用はかかりません。各実行に表示される $0.0001 は、コスト集計と予算に数えるものがあるように擬似ハーネスが報告する仮の値です。キーパーのページで一時停止や削除ができます。",
    "objectiveDefault": "ときどき状況を確認し、すべて平穏であることを報告してください。",
    "description": "セットアップウィザードが作成しました。",
    "create": "キーパーを作成",
@@ -8836,7 +8836,7 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   "summary": {
    "agents": "エージェント",
    "hops": "メッセージホップ",
-   "duration": "所要時間",
+   "duration": "開始から終了まで",
    "tokens": "トークン",
    "cost": "コスト",
    "failures": "失敗"
@@ -9777,7 +9777,7 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
    "contents_one": "読み込むと {{count}} 件のリソースが適用されます:",
    "contents_other": "読み込むと {{count}} 件のリソースが適用されます:",
    "checking": "適用で何が変わるかを確認しています...",
-   "fake": "すべてフェイクハーネスで動くので、認証情報は不要で費用もかかりません。キーパーは数秒以内に起動し始めます。",
+   "fake": "すべてフェイクハーネスで動くので、認証情報は不要で実際の費用もかかりません (各実行には仮の費用 $0.0001 が表示されます)。キーパーは数秒以内に起動し始めます。",
    "runsLater": "実行のステップには実行が必要です。適用の数秒後、最初のキーパーのティックが実行を作ります。",
    "load": "サンプルを読み込む",
    "loading": "読み込み中...",
@@ -10744,6 +10744,41 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   },
   "chart": {
    "narrow": "データが期間のごく一部にしかないため、全高のグラフでは端に細い帯しか見えません。短い期間にすると広がって見えます。"
+  }
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-007, 010, 012, 116, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "trail": {
+  "graphHint": "ドラッグでグラフ内を移動します。ズームはボタン、ピンチ、または Ctrl か Command を押しながらスクロールします。",
+  "laterFailed_one": "後続の {{count}} ステップが失敗",
+  "laterFailed_other": "後続の {{count}} ステップが失敗",
+  "summary": {
+   "afterReply": "応答の成功後"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "実行時間",
+   "runTimeValue": "実行 {{running}}、合計 {{total}}",
+   "telemetryToggleTotal": "時間、トークン、コスト (合計 {{total}}、{{cost}})"
+  }
+ },
+ "resources": {
+  "runs": {
+   "filters": {
+    "harnessGeneric": "汎用 (フェイクハーネスと独自の接続)"
+   }
   }
  }
 });

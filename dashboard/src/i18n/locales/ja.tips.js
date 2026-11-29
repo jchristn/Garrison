@@ -4847,7 +4847,7 @@ tips.views.studio.discardPending = "確認後、この下書きを完全に削�
    "duration": "最初のステップの開始から最後のステップの終了までの時間です。",
    "tokens": "トレイル上のすべての実行の入力トークンと出力トークンの合計です。",
    "cost": "コストを報告したトレイル上のすべての実行の合計コスト (米ドル) です。",
-   "failures": "失敗、タイムアウト、期限切れ、拒否、または却下となったステップです。"
+   "failures": "失敗、タイムアウト、期限切れ、拒否、または却下となったステップです。応答は数えません。応答した実行の状態を繰り返すだけだからです。"
   },
   "filters": {
    "kind": "メッセージや実行など、1 種類のステップだけを表示します。",
@@ -5474,5 +5474,29 @@ tips.views.studio.discardPending = "確認後、この下書きを完全に削�
   "keeperUnit": "リードまたはメンバーとしてこのキーパーを持つ組織単位です。",
   "comparedRuns": "このトライアルのシャドー実行です。ソースの本番実行を候補がコピーしたもので、それぞれコピー元の本番実行にリンクしています。",
   "openComparedRuns": "このトライアルのシャドー実行で絞り込んだ「実行」を開きます。"
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-010, 116, K07, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "trail": {
+  "summary": {
+   "afterReply": "応答した実行が正常に終わったので、呼び出し元への応答は成功しました。これらのステップは、その実行が開始した作業の中で後から失敗しました。"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "実行: ハーネスがワーカー上で動いた時間です。合計: 実行がキューに入ってから終わるまでで、ワーカーを待つ時間とプロセスや Pod の起動が加わります。トレイルの「開始から終了まで」はリクエストのすべてのステップにわたります。",
+   "executor": "ハーネスが動いた場所です。プロセス: ワーカー上のプロセスで、ワーカーのユーザー、ファイル、ネットワークを共有します。Kubernetes Job: この実行のために起動し、終了後に削除される専用の Pod です。"
+  }
  }
 });

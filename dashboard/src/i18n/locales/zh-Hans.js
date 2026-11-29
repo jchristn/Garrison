@@ -8131,7 +8131,7 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
   },
   "welcomeItemKeeper": "创建您的第一个守护者：一个按计划唤醒并朝目标工作的智能体。",
   "keeper": {
-   "body": "守护者为示例智能体设定目标，并按计划唤醒它；在没有变化时会逐渐拉长间隔。它使用模拟 Harness，因此不产生费用。您可以在守护者页面暂停或删除它。",
+   "body": "守护者为示例智能体设定目标，并按计划唤醒它；在没有变化时会逐渐拉长间隔。它使用模拟 Harness，因此不会真正花钱：每次运行显示的 $0.0001 是模拟 Harness 报告的占位费用，让费用统计和预算有数可算。您可以在守护者页面暂停或删除它。",
    "objectiveDefault": "时不时检查一下，并报告一切平静。",
    "description": "由设置向导创建。",
    "create": "创建守护者",
@@ -8837,7 +8837,7 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
   "summary": {
    "agents": "智能体",
    "hops": "消息跳转",
-   "duration": "时长",
+   "duration": "从开始到结束",
    "tokens": "令牌",
    "cost": "成本",
    "failures": "失败"
@@ -9778,7 +9778,7 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
    "contents_one": "加载会应用 {{count}} 个资源：",
    "contents_other": "加载会应用 {{count}} 个资源：",
    "checking": "正在检查应用会改变什么...",
-   "fake": "一切都在模拟 harness 上运行，所以不需要凭据，也不产生费用。它的守护者几秒内就会开始唤醒。",
+   "fake": "一切都在模拟 harness 上运行，所以不需要凭据，也不会真正花钱（每次运行会显示 $0.0001 的占位费用）。它的守护者几秒内就会开始唤醒。",
    "runsLater": "运行相关的步骤需要一次运行。应用后几秒，第一次守护者巡检就会产生一次运行。",
    "load": "加载示例",
    "loading": "正在加载...",
@@ -10745,6 +10745,41 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
   },
   "chart": {
    "narrow": "数据只覆盖范围的一小部分，全高图表只会在边缘显示一条细线。更短的范围能把数据展开。"
+  }
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-007, 010, 012, 116, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+ "trail": {
+  "graphHint": "拖动可在图中移动。要缩放，请使用按钮、双指捏合，或按住 Ctrl 或 Command 再滚动。",
+  "laterFailed_one": "后续 {{count}} 个步骤失败",
+  "laterFailed_other": "后续 {{count}} 个步骤失败",
+  "summary": {
+   "afterReply": "回复成功之后"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "运行时间",
+   "runTimeValue": "运行 {{running}}，总计 {{total}}",
+   "telemetryToggleTotal": "耗时、令牌和费用（总计 {{total}}，{{cost}}）"
+  }
+ },
+ "resources": {
+  "runs": {
+   "filters": {
+    "harnessGeneric": "通用（模拟 harness 和自定义连接）"
+   }
   }
  }
 });

@@ -8182,7 +8182,7 @@ de.explainers.secrets.p1 = "Ein Geheimnis ist ein verschlüsselter Wert wie ein 
   },
   "welcomeItemKeeper": "Ihren ersten Wächter erstellen: einen Agenten, der nach Zeitplan aufwacht und auf ein Ziel hinarbeitet.",
   "keeper": {
-   "body": "Ein Wächter gibt dem Beispielagenten ein Ziel und weckt ihn nach Zeitplan auf, mit längeren Pausen, solange sich nichts ändert. Er nutzt die Test-Harness und kostet daher nichts. Auf der Seite Wächter können Sie ihn pausieren oder löschen.",
+   "body": "Ein Wächter gibt dem Beispielagenten ein Ziel und weckt ihn nach Zeitplan auf, mit längeren Pausen, solange sich nichts ändert. Er nutzt die Test-Harness und kostet daher kein Geld: Die 0,0001 $ pro Lauf sind ein Platzhalterwert der Test-Harness, damit Kostenerfassung und Budgets etwas zu zählen haben. Auf der Seite Wächter können Sie ihn pausieren oder löschen.",
    "objectiveDefault": "Ab und zu nachsehen und melden, dass alles ruhig ist.",
    "description": "Vom Einrichtungsassistenten erstellt.",
    "create": "Wächter erstellen",
@@ -8889,7 +8889,7 @@ de.explainers.secrets.p1 = "Ein Geheimnis ist ein verschlüsselter Wert wie ein 
   "summary": {
    "agents": "Agenten",
    "hops": "Nachrichtensprünge",
-   "duration": "Dauer",
+   "duration": "Anfang bis Ende",
    "tokens": "Token",
    "cost": "Kosten",
    "failures": "Fehler"
@@ -9810,7 +9810,7 @@ de.explainers.secrets.p1 = "Ein Geheimnis ist ein verschlüsselter Wert wie ein 
    "contents_one": "Beim Laden wird {{count}} Ressource angewendet:",
    "contents_other": "Beim Laden werden {{count}} Ressourcen angewendet:",
    "checking": "Es wird geprüft, was die Anwendung ändern würde...",
-   "fake": "Alles läuft auf dem Fake-Harness, braucht also keine Zugangsdaten und kostet nichts. Die Wächter wachen innerhalb von Sekunden auf.",
+   "fake": "Alles läuft auf dem Fake-Harness, braucht also keine Zugangsdaten und kostet kein Geld (jeder Lauf zeigt einen Platzhalterwert von 0,0001 $). Die Wächter wachen innerhalb von Sekunden auf.",
    "runsLater": "Die Schritte zum Lauf brauchen einen Lauf. Der erste Wächterzyklus erzeugt ihn wenige Sekunden nach der Anwendung.",
    "load": "Beispiel laden",
    "loading": "Wird geladen...",
@@ -10838,6 +10838,41 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
   },
   "chart": {
    "narrow": "Die Daten decken nur einen kleinen Teil des Zeitraums ab, ein Diagramm in voller Höhe zeigte nur einen schmalen Streifen am Rand. Ein kürzerer Zeitraum verteilt sie."
+  }
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-007, 010, 012, 116, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "trail": {
+  "graphHint": "Ziehen Sie, um sich im Graphen zu bewegen. Zum Zoomen nutzen Sie die Schaltflächen, eine Zwei-Finger-Geste, oder halten Sie beim Scrollen Strg oder Befehl gedrückt.",
+  "laterFailed_one": "{{count}} späterer Schritt fehlgeschlagen",
+  "laterFailed_other": "{{count}} spätere Schritte fehlgeschlagen",
+  "summary": {
+   "afterReply": "nach erfolgreicher Antwort"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "Laufzeit",
+   "runTimeValue": "{{running}} aktiv, {{total}} insgesamt",
+   "telemetryToggleTotal": "Zeiten, Tokens und Kosten ({{total}} insgesamt, {{cost}})"
+  }
+ },
+ "resources": {
+  "runs": {
+   "filters": {
+    "harnessGeneric": "Generisch (Fake-Harness und eigene Verbindungen)"
+   }
   }
  }
 });

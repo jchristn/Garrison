@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AutoRefreshSelect from '../AutoRefreshSelect';
-import { LoadingState, ErrorBanner, EmptyState } from '../States';
+import { LoadingState, ErrorBanner } from '../States';
 import { DownloadIcon, RefreshIcon } from '../Icons';
 import { tip } from '../Tooltip';
 import { useAuth } from '../../context/AuthContext';
@@ -13,7 +13,7 @@ import { errorMessage } from '../../utils/errors';
 import { downloadText, exportFileName } from '../../utils/exporters';
 import { formatNumber } from '../../i18n/formatters';
 import { formatMs, formatUsd } from '../../utils/telemetry';
-import { isSingleRunTrail, trailSummary } from '../../utils/trailLayout';
+import { isSingleRunTrail, markLaterFailures, trailSummary } from '../../utils/trailLayout';
 import TrailSequence from './TrailSequence';
 import TrailList from './TrailList';
 import TrailStepDrawer from './TrailStepDrawer';
@@ -45,11 +45,16 @@ function useNarrow() {
   return narrow;
 }
 
-function SummaryItem({ label, tipText, value, testId }) {
+function SummaryItem({ label, tipText, value, note, noteTip, testId }) {
   return (
     <div className="trail-summary-item" data-testid={testId}>
       <dt {...tip(tipText)}>{label}</dt>
       <dd>{value}</dd>
+      {note && (
+        <dd className="trail-summary-note" data-testid={`${testId}-note`} {...tip(noteTip)}>
+          {note}
+        </dd>
+      )}
     </div>
   );
 }
@@ -86,6 +91,8 @@ export default function RunTrailPanel({ runId }) {
   const writeStep = useCallback(
     (id) => {
       const next = new URLSearchParams(searchParams);
+      // The step lives on the Trail tab, so the link names both (UXP2-006, TRAILS.md: /runs/{id}?tab=trail&step=).
+      next.set('tab', 'trail');
       if (id) next.set('step', id);
       else next.delete('step');
       setSearchParams(next, { replace: true });
@@ -115,7 +122,10 @@ export default function RunTrailPanel({ runId }) {
   }, [openId, writeStep]);
 
   const summary = useMemo(() => trailSummary(trail), [trail]);
-  const openNode = trail?.nodes?.find((n) => n.id === openId) || null;
+  // The views draw the trail with each Reply marked when work it started failed further along (UXP2-116); Export JSON
+  // still saves the trail exactly as the server returned it.
+  const shown = useMemo(() => (trail ? markLaterFailures(trail) : trail), [trail]);
+  const openNode = shown?.nodes?.find((n) => n.id === openId) || null;
 
   if (!trail && error) {
     return (
@@ -166,7 +176,14 @@ export default function RunTrailPanel({ runId }) {
         <SummaryItem label={t('trail.summary.duration')} tipText={t('tips.trail.summary.duration')} value={formatMs(summary.durationMs, lng, na)} testId="trail-summary-duration" />
         <SummaryItem label={t('trail.summary.tokens')} tipText={t('tips.trail.summary.tokens')} value={t('trail.drawer.tokens', { input: formatNumber(summary.inputTokens, {}, lng), output: formatNumber(summary.outputTokens, {}, lng) })} testId="trail-summary-tokens" />
         <SummaryItem label={t('trail.summary.cost')} tipText={t('tips.trail.summary.cost')} value={formatUsd(summary.costUsd, lng, na)} testId="trail-summary-cost" />
-        <SummaryItem label={t('trail.summary.failures')} tipText={t('tips.trail.summary.failures')} value={<span className={summary.failures ? 'text-danger' : ''}>{formatNumber(summary.failures, {}, lng)}</span>} testId="trail-summary-failures" />
+        <SummaryItem
+          label={t('trail.summary.failures')}
+          tipText={t('tips.trail.summary.failures')}
+          value={<span className={summary.failures ? 'text-danger' : ''}>{formatNumber(summary.failures, {}, lng)}</span>}
+          note={summary.failedAfterReply ? t('trail.summary.afterReply') : ''}
+          noteTip={t('tips.trail.summary.afterReply')}
+          testId="trail-summary-failures"
+        />
       </dl>
 
       {error && <ErrorBanner message={errorMessage(t, error)} onRetry={reload} />}
@@ -190,21 +207,24 @@ export default function RunTrailPanel({ runId }) {
           {t('trail.redactedNote')}
         </p>
       )}
-      {isSingleRunTrail(trail) && (
-        <EmptyState title={t('trail.singleTitle')} body={t('trail.singleBody')} />
-      )}
-
       <div className={`trail-body view-${shownView} ${openNode ? 'has-drawer' : ''}`.trim()}>
         <div className="trail-views" data-tour="trail-steps">
-          {shownView === 'sequence' && <TrailSequence trail={trail} selectedId={selectedId} onSelect={setSelectedId} onOpen={open} />}
+          {shownView === 'sequence' && <TrailSequence trail={shown} selectedId={selectedId} onSelect={setSelectedId} onOpen={open} />}
           {shownView === 'graph' && (
             <Suspense fallback={<LoadingState />}>
-              <TrailGraph trail={trail} selectedId={selectedId} onSelect={setSelectedId} onOpen={open} />
+              <TrailGraph trail={shown} selectedId={selectedId} onSelect={setSelectedId} onOpen={open} />
             </Suspense>
           )}
-          {shownView === 'list' && <TrailList trail={trail} selectedId={selectedId} onOpen={open} onRefresh={reload} />}
+          {shownView === 'list' && <TrailList trail={shown} selectedId={selectedId} onOpen={open} onRefresh={reload} />}
+          {isSingleRunTrail(trail) && (
+            // A small caption under the steps, not a headline above them: a first trail of three steps is the point
+            // of the tab, and an empty-state headline read as if there were nothing to see (UXP2-008).
+            <p className="text-muted trail-single-note" data-testid="trail-single-note">
+              <strong>{t('trail.singleTitle')}</strong> {t('trail.singleBody')}
+            </p>
+          )}
         </div>
-        {openNode && <TrailStepDrawer trail={trail} node={openNode} onClose={close} />}
+        {openNode && <TrailStepDrawer trail={shown} node={openNode} onClose={close} />}
       </div>
     </div>
   );

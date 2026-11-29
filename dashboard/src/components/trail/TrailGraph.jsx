@@ -1,9 +1,9 @@
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { isRtl } from '../../utils/direction';
-import { graphFocusIds, graphLayers, stateTone } from '../../utils/trailLayout';
+import { graphFitWindow, graphFocusIds, graphLayers, stateTone } from '../../utils/trailLayout';
 import { ToneIcon, edgeLabel, stepAriaLabel, stepDetail, stepTitle } from './trailParts';
 
 /** Graph geometry: the width of a layer column, the height of a slot, and the size of a node card. */
@@ -84,15 +84,32 @@ export function trailToFlow(t, trail, { rtl = false, selectedId = null, lng = 'e
   return { nodes, edges };
 }
 
+/**
+ * Keys that turn the scroll wheel into zoom on the graph (UXP2-007). Without one the wheel scrolls the page, so a
+ * reader scrolling down past the graph does not shrink it to unreadable text on the way.
+ */
+export const TRAIL_GRAPH_ZOOM_KEYS = ['Meta', 'Control'];
+
 function TrailGraphCanvas({ trail, selectedId, onSelect, onOpen }) {
   const { t, i18n } = useTranslation();
   const rtl = isRtl();
+  const frameRef = useRef(null);
+  // null until measured; 0 when the canvas has no layout width (a test DOM), which keeps the default window.
+  const [canvasWidth, setCanvasWidth] = useState(null);
+  // The canvas is measured before React Flow fits its first view, so the view opens on as many layers as fit at a
+  // readable zoom, starting one layer behind the focus run (UXP2-210).
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    setCanvasWidth(el.clientWidth || 0);
+  }, []);
   const flow = useMemo(() => trailToFlow(t, trail, { rtl, selectedId, lng: i18n.language }), [t, trail, rtl, selectedId, i18n.language]);
   const big = flow.nodes.length > TRAIL_MINIMAP_THRESHOLD;
-  const fitIds = useMemo(() => graphFocusIds(trail), [trail]);
+  const fitIds = useMemo(() => graphFocusIds(trail, graphFitWindow(canvasWidth, { ...TRAIL_GRAPH_GEOMETRY, minZoom: TRAIL_GRAPH_FIT.minZoom, padding: TRAIL_GRAPH_FIT.padding })), [trail, canvasWidth]);
   const fitViewOptions = useMemo(() => ({ ...TRAIL_GRAPH_FIT, nodes: fitIds.map((id) => ({ id })) }), [fitIds]);
   return (
     <div
+      ref={frameRef}
       className="trail-graph"
       data-testid="trail-graph"
       role="group"
@@ -106,6 +123,7 @@ function TrailGraphCanvas({ trail, selectedId, onSelect, onOpen }) {
         onOpen?.(id);
       }}
     >
+      {canvasWidth !== null && (
       <ReactFlow
         nodes={flow.nodes}
         edges={flow.edges}
@@ -117,6 +135,9 @@ function TrailGraphCanvas({ trail, selectedId, onSelect, onOpen }) {
         fitViewOptions={fitViewOptions}
         minZoom={0.2}
         maxZoom={2}
+        zoomOnScroll={false}
+        zoomActivationKeyCode={TRAIL_GRAPH_ZOOM_KEYS}
+        preventScrolling={false}
         proOptions={{ hideAttribution: true }}
         onNodeClick={(_e, node) => {
           onSelect?.(node.id);
@@ -128,6 +149,7 @@ function TrailGraphCanvas({ trail, selectedId, onSelect, onOpen }) {
         <Controls showInteractive={false} />
         {big && <MiniMap pannable zoomable className="trail-graph-minimap" nodeClassName={(n) => `trail-minimap-node tone-${stateTone(n.data?.node?.state)}`} data-testid="trail-graph-minimap" />}
       </ReactFlow>
+      )}
     </div>
   );
 }
@@ -136,10 +158,15 @@ function TrailGraphCanvas({ trail, selectedId, onSelect, onOpen }) {
  * The graph view of an activity trail (LP2.4) on React Flow: each step one layer after what caused it, edges labeled
  * with their kind, cards styled like the sequence view's steps (state as an icon and a label). It opens on the focus
  * run at a readable zoom (TRAIL_GRAPH_FIT) and a minimap appears above 25 steps. React Flow's own keyboard support moves between nodes; Enter on a focused node opens the drawer.
+ * The wheel scrolls the page; the zoom buttons, a pinch, or the wheel with Ctrl or Command held zoom the graph.
  */
 export default function TrailGraph(props) {
+  const { t } = useTranslation();
   return (
     <ReactFlowProvider>
+      <p className="text-muted trail-graph-hint" data-testid="trail-graph-hint">
+        {t('trail.graphHint')}
+      </p>
       <TrailGraphCanvas {...props} />
     </ReactFlowProvider>
   );

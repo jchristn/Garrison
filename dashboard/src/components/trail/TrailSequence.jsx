@@ -159,6 +159,46 @@ export default function TrailSequence({ trail, selectedId, onSelect, onOpen }) {
         onPointerCancel={endDrag}
         data-testid="trail-sequence-scroll"
       >
+        {/*
+          The lane names stay at the top of the canvas while the steps scroll under them (UXP2-117), so a step far down
+          a long trail still shows whose lane it is in. This copy is for sighted readers; the drawing below names the
+          lanes for screen readers.
+        */}
+        <svg
+          className="trail-lane-heads"
+          width={layout.width * zoom}
+          height={g.headerHeight * zoom}
+          viewBox={`0 0 ${layout.width} ${g.headerHeight}`}
+          style={{ marginBlockEnd: -g.headerHeight * zoom }}
+          aria-hidden="true"
+          focusable="false"
+          data-testid="trail-lane-heads"
+        >
+          <rect x="0" y="0" width={layout.width} height={g.headerHeight} className="trail-lane-heads-bg" />
+          {layout.lanes.map((lane) => {
+            const marked = lane.runKinds.filter((k) => MARKED_RUN_KINDS.includes(k));
+            const name = laneName(t, lane);
+            return (
+              <g key={lane.id} className={`trail-lane-head ${lane.id === 'caller' ? 'is-caller' : ''}`.trim()}>
+                <rect x={lane.x + 4} y={g.pad} width={g.laneWidth - 8} height={g.headerHeight - g.pad - 2} rx="6" className="trail-lane-head-bg" />
+                <text x={lane.center} y={g.pad + 18} textAnchor="middle" className="trail-lane-name">
+                  <title>{[name, lane.unitName].filter(Boolean).join(', ')}</title>
+                  {short(name, laneChars)}
+                </text>
+                {lane.unitName && (
+                  <text x={lane.center} y={g.pad + 33} textAnchor="middle" className="trail-lane-unit">
+                    {short(lane.unitName, laneChars + 4)}
+                  </text>
+                )}
+                {marked.length > 0 && (
+                  <text x={lane.center} y={g.pad + 48} textAnchor="middle" className="trail-lane-badge">
+                    {marked.map((k) => enumLabel(t, 'runKind', k)).join(', ')}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
         <svg
           ref={svgRef}
           width={layout.width * zoom}

@@ -3,7 +3,7 @@
 // right-to-left mirroring, keyboard order, graph layers, and the summary strip.
 import { describe, it, expect } from 'vitest';
 import fixture from './fixtures/runTrail.json';
-import { CALLER_LANE, buildLanes, buildRows, filterTrailNodes, fitSequenceGeometry, graphFocusIds, graphLayers, pickHopRun, runHasHops, isSingleRunTrail, isTrailLive, layoutSequence, owningRunId, resultingRunId, stateTone, stepNeighbor, stepOrder, trailSummary } from '../utils/trailLayout';
+import { CALLER_LANE, buildLanes, buildRows, filterTrailNodes, fitSequenceGeometry, graphFitWindow, graphFocusIds, graphLayers, markLaterFailures, pickHopRun, runHasHops, isSingleRunTrail, isTrailLive, layoutSequence, owningRunId, resultingRunId, stateTone, stepNeighbor, stepOrder, trailSummary } from '../utils/trailLayout';
 
 const node = (id, lane, at, extra = {}) => ({ id, kind: 'Run', state: 'Succeeded', agentId: lane === 'caller' ? null : lane, agentName: lane, lane, startedUtc: at, endedUtc: null, ...extra });
 const edge = (fromId, toId, kind, atUtc = null) => ({ fromId, toId, kind, atUtc });
@@ -179,6 +179,36 @@ describe('LP5.5 layout fixes', () => {
     expect(ids.length).toBeLessThanOrEqual(fixture.nodes.length);
     const chain = { originId: 'n0', nodes: Array.from({ length: 200 }, (_, i) => ({ id: `n${i}`, kind: 'Run', startedUtc: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString() })), edges: Array.from({ length: 199 }, (_, i) => ({ fromId: `n${i}`, toId: `n${i + 1}`, kind: 'Started' })) };
     expect(graphFocusIds(chain)).toEqual(['n0', 'n1', 'n2', 'n3']);
+  });
+
+  it('counts a failed invoke once: the reply repeats its run and is not a failure of its own (UXP2-216)', () => {
+    const failed = { nodes: [{ id: 'c', kind: 'Caller' }, { id: 'r', kind: 'Run', state: 'Failed' }, { id: 'p', kind: 'Reply', state: 'Failed' }] };
+    expect(trailSummary(failed).failures).toBe(1);
+    expect(trailSummary(failed).failedAfterReply).toBe(0);
+    expect(markLaterFailures(failed)).toBe(failed);
+  });
+
+  it('marks a reply that succeeded while later work failed, in the summary and on the step (UXP2-116)', () => {
+    const later = { nodes: [{ id: 'c', kind: 'Caller' }, { id: 'r', kind: 'Run', state: 'Succeeded' }, { id: 'p', kind: 'Reply', state: 'Succeeded' }, { id: 'k', kind: 'Run', state: 'Failed' }, { id: 'k2', kind: 'Run', state: 'TimedOut' }] };
+    const s = trailSummary(later);
+    expect(s.failures).toBe(2);
+    expect(s.failedAfterReply).toBe(2);
+    const marked = markLaterFailures(later);
+    expect(marked.nodes.find((n) => n.id === 'p').laterFailures).toBe(2);
+    expect(marked.nodes.find((n) => n.id === 'p').state).toBe('Succeeded');
+    expect(later.nodes.find((n) => n.id === 'p').laterFailures).toBeUndefined();
+  });
+
+  it('opens the graph on as many layers as fit, keeping the one behind the focus run (UXP2-210)', () => {
+    expect(graphFitWindow(0)).toEqual({ before: 1, after: 3 });
+    expect(graphFitWindow(null)).toEqual({ before: 1, after: 3 });
+    // 686 pixels at zoom 0.8 with 15% padding hold three layers: the request, the focus run, and one after it.
+    expect(graphFitWindow(686)).toEqual({ before: 1, after: 1 });
+    expect(graphFitWindow(1040)).toEqual({ before: 1, after: 2 });
+    expect(graphFitWindow(2400)).toEqual({ before: 1, after: 3 });
+    expect(graphFitWindow(200)).toEqual({ before: 0, after: 0 });
+    const chain = { originId: 'n0', focusRunId: 'n2', nodes: Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, kind: 'Run', startedUtc: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString() })), edges: Array.from({ length: 7 }, (_, i) => ({ fromId: `n${i}`, toId: `n${i + 1}`, kind: 'Started' })) };
+    expect(graphFocusIds(chain, graphFitWindow(686))).toEqual(['n1', 'n2', 'n3']);
   });
 
   it('tells a hop of a longer request from a run that started on its own (UXP1-S001, S010)', () => {

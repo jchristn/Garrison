@@ -8200,7 +8200,7 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
   },
   "welcomeItemKeeper": "Crear tu primer guardián: un agente que despierta según un horario y trabaja hacia un objetivo.",
   "keeper": {
-   "body": "Un guardián da al agente de ejemplo un objetivo y lo despierta según un horario, espaciando los ciclos mientras nada cambia. Usa el harness simulado, así que no cuesta nada. Puedes pausarlo o eliminarlo en la página Guardianes.",
+   "body": "Un guardián da al agente de ejemplo un objetivo y lo despierta según un horario, espaciando los ciclos mientras nada cambia. Usa el harness simulado, así que no gasta dinero: los 0,0001 $ que muestra cada ejecución son un coste de relleno que informa el harness simulado, para que el seguimiento de costes y los presupuestos tengan algo que contar. Puedes pausarlo o eliminarlo en la página Guardianes.",
    "objectiveDefault": "Revisar de vez en cuando e informar de que todo está tranquilo.",
    "description": "Creado por el asistente de configuración.",
    "create": "Crear guardián",
@@ -8907,7 +8907,7 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
   "summary": {
    "agents": "Agentes",
    "hops": "Saltos de mensajes",
-   "duration": "Duración",
+   "duration": "De principio a fin",
    "tokens": "Tokens",
    "cost": "Coste",
    "failures": "Fallos"
@@ -9828,7 +9828,7 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
    "contents_one": "Al cargarlo se aplica {{count}} recurso:",
    "contents_other": "Al cargarlo se aplican {{count}} recursos:",
    "checking": "Comprobando qué cambiaría la aplicación...",
-   "fake": "Todo funciona con el arnés de prueba, así que no necesita credenciales y no cuesta nada. Sus guardianes empiezan a despertar en segundos.",
+   "fake": "Todo funciona con el arnés de prueba, así que no necesita credenciales y no gasta dinero (cada ejecución muestra un coste de relleno de 0,0001 $). Sus guardianes empiezan a despertar en segundos.",
    "runsLater": "Los pasos de la ejecución necesitan una ejecución. El primer ciclo de un guardián crea una pocos segundos después de aplicar.",
    "load": "Cargar el ejemplo",
    "loading": "Cargando...",
@@ -10795,6 +10795,41 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
   },
   "chart": {
    "narrow": "Los datos cubren solo una pequeña parte del periodo, así que un gráfico a toda altura mostraría una franja en un borde. Un periodo más corto los reparte."
+  }
+ }
+});
+
+// LP6.5 (UX pass 2): the trail and the Runs pages (UXP2-007, 010, 012, 116, K08).
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(es, {
+ "trail": {
+  "graphHint": "Arrastra para moverte por el grafo. Para hacer zoom, usa los botones, pellizca o mantén pulsado Ctrl o Comando mientras te desplazas.",
+  "laterFailed_one": "{{count}} paso posterior falló",
+  "laterFailed_other": "{{count}} pasos posteriores fallaron",
+  "summary": {
+   "afterReply": "tras una respuesta correcta"
+  }
+ },
+ "views": {
+  "runDetail": {
+   "runTime": "Tiempo de ejecución",
+   "runTimeValue": "{{running}} en marcha, {{total}} en total",
+   "telemetryToggleTotal": "Tiempos, tokens y coste ({{total}} en total, {{cost}})"
+  }
+ },
+ "resources": {
+  "runs": {
+   "filters": {
+    "harnessGeneric": "Genérico (arnés de prueba y conexiones propias)"
+   }
   }
  }
 });

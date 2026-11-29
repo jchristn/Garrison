@@ -67,6 +67,8 @@ export function stepDetail(t, node, lng) {
   // The caller lane says how the request came in (LP-013): Rest, Mcp, A2a, App, and so on.
   if (node.kind === 'Caller' && node.entrySurface) parts.push(entrySurfaceLabel(t, node.entrySurface));
   if (node.durationMs !== null && node.durationMs !== undefined && node.kind !== 'Message') parts.push(formatDuration(node.durationMs, lng));
+  // A reply that succeeded keeps its state, and says when work its run started failed further along (UXP2-116).
+  if (node.kind === 'Reply' && node.laterFailures > 0) parts.push(t('trail.laterFailed', { count: node.laterFailures }));
   return parts.join(' · ');
 }
 
