@@ -2,7 +2,7 @@
 
 A support lead runs three units that keep customers answered: triage watches the queue and the response-time target, tier two handles the hard cases, and knowledge finds the questions the help center cannot answer. A memory curator keeps the lead unit's shared memory tidy. Triage and knowledge have a peer line, so a run of repeat questions becomes a help article instead of more tickets.
 
-It is one of the templates on Organizations > New from template, and you can apply it from here too. The guides behind it are [organizations](../../../docs/ORGANIZATIONS.md), [executives](../../../docs/EXECUTIVES.md), [messaging](../../../docs/MESSAGING.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). The [site-reliability organization](../site-reliability-org/README.md) is the fuller walkthrough, with change rules and an eval-gated hire.
+It is one of the templates on the dashboard's Build > New page, and you can apply it from here too. The guides behind it are [organizations](../../../docs/ORGANIZATIONS.md), [executives](../../../docs/EXECUTIVES.md), [messaging](../../../docs/MESSAGING.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). The [site-reliability organization](../site-reliability-org/README.md) is the fuller walkthrough, with change rules and an eval-gated hire.
 
 ## The chart
 

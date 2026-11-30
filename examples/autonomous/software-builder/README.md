@@ -2,7 +2,7 @@
 
 Garrison builds a new piece of software from your product brief and keeps working on it until it meets your acceptance criteria. A CEO leads the organization, and its first job is to design it. It starts with a worker that stands the project up in your empty repository (layout, build, tests, and a first deployment), then hires the rest of the loop: deploy, test, validate against your criteria, fix, update, and deploy again. It hires through studio drafts and gives each worker the credentials its job needs from the secrets you granted the organization. You deal only with the board and the CEO.
 
-It is one of the templates on Organizations > New from template, and you can apply it from here too. The guides behind it are [executives](../../../docs/EXECUTIVES.md) (including credential grants), [organizations](../../../docs/ORGANIZATIONS.md), [the board](../../../docs/BOARD.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). [The software-steward organization](../software-steward/README.md) is the same organization for software that already exists.
+It is one of the templates on the dashboard's Build > New page, and you can apply it from here too. The guides behind it are [executives](../../../docs/EXECUTIVES.md) (including credential grants), [organizations](../../../docs/ORGANIZATIONS.md), [the board](../../../docs/BOARD.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). [The software-steward organization](../software-steward/README.md) is the same organization for software that already exists.
 
 ## The chart
 

@@ -2,7 +2,7 @@
 
 A finance operations lead runs three units that keep an eye on money: cloud spend looks for cost anomalies, payables checks invoices for duplicates and due dates, and variance compares actuals with the budget. Cloud spend and variance have a peer line, so a spike in spend shows up in the variance report the same day. Nothing in this organization pays, approves, or moves money. Every payment decision goes to a person.
 
-It is one of the templates on Organizations > New from template, and you can apply it from here too. The guides behind it are [organizations](../../../docs/ORGANIZATIONS.md), [executives](../../../docs/EXECUTIVES.md), [messaging](../../../docs/MESSAGING.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). The [site-reliability organization](../site-reliability-org/README.md) is the fuller walkthrough, with change rules and an eval-gated hire.
+It is one of the templates on the dashboard's Build > New page, and you can apply it from here too. The guides behind it are [organizations](../../../docs/ORGANIZATIONS.md), [executives](../../../docs/EXECUTIVES.md), [messaging](../../../docs/MESSAGING.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). The [site-reliability organization](../site-reliability-org/README.md) is the fuller walkthrough, with change rules and an eval-gated hire.
 
 ## The chart
 

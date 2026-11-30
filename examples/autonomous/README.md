@@ -2,7 +2,7 @@
 
 Examples of agents with standing jobs. Every one runs on the scripted fake harness with no model and no credentials. The gerbil, the site-reliability organization, the software steward, and the software builder also have a Claude Code variant for a real run.
 
-The gerbil, the site-reliability organization, and the nine organizations below them are also the templates on Organizations > New from template in the dashboard, which applies the same manifests. Every name in an organization template starts with its own prefix, so you can apply several of them into one tenant.
+The gerbil, the site-reliability organization, and the nine organizations below them are also the templates on the dashboard's Build > New page, which previews each one as a network diagram and starts a draft from the same manifests. Every name in an organization template starts with its own prefix, so you can apply several of them into one tenant.
 
 | Example | What it shows |
 |---|---|

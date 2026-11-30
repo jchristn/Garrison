@@ -2,7 +2,7 @@
 
 Garrison takes over a piece of software that already exists and keeps working on it until it meets your acceptance criteria. A CEO leads the organization, and its first job is to design it: which units the work needs, which workers sit in them, and how they hand work to each other. It hires those workers through studio drafts, gives each one the credentials its job needs from the secrets you granted the organization, and then runs a loop: deploy, test, validate against your criteria, fix, update, and deploy again. You deal only with the board and the CEO.
 
-It is one of the templates on Organizations > New from template, and you can apply it from here too. The guides behind it are [executives](../../../docs/EXECUTIVES.md) (including credential grants), [organizations](../../../docs/ORGANIZATIONS.md), [the board](../../../docs/BOARD.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). [The software-builder organization](../software-builder/README.md) is the same organization for software that does not exist yet.
+It is one of the templates on the dashboard's Build > New page, and you can apply it from here too. The guides behind it are [executives](../../../docs/EXECUTIVES.md) (including credential grants), [organizations](../../../docs/ORGANIZATIONS.md), [the board](../../../docs/BOARD.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). [The software-builder organization](../software-builder/README.md) is the same organization for software that does not exist yet.
 
 ## The chart
 

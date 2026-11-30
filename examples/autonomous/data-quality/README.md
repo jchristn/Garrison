@@ -2,7 +2,7 @@
 
 A data platform lead runs three units that keep the warehouse trustworthy: freshness checks that every pipeline landed on time, schema watches upstream sources for changes, and quality checks the numbers themselves, such as null rates and row counts. Freshness and quality have a peer line, so a late load warns the quality keeper before it reports a false drop in row counts.
 
-It is one of the templates on Organizations > New from template, and you can apply it from here too. The guides behind it are [organizations](../../../docs/ORGANIZATIONS.md), [executives](../../../docs/EXECUTIVES.md), [messaging](../../../docs/MESSAGING.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). The [site-reliability organization](../site-reliability-org/README.md) is the fuller walkthrough, with change rules and an eval-gated hire.
+It is one of the templates on the dashboard's Build > New page, and you can apply it from here too. The guides behind it are [organizations](../../../docs/ORGANIZATIONS.md), [executives](../../../docs/EXECUTIVES.md), [messaging](../../../docs/MESSAGING.md), [reports](../../../docs/REPORTS.md), and [escalations](../../../docs/ESCALATIONS.md). The [site-reliability organization](../site-reliability-org/README.md) is the fuller walkthrough, with change rules and an eval-gated hire.
 
 ## The chart
 
