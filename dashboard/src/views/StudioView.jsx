@@ -7,7 +7,7 @@ import TableFrame from '../components/TableFrame';
 import ConfirmModal from '../components/ConfirmModal';
 import { LoadingState, EmptyState, ErrorBanner } from '../components/States';
 import { Badge } from '../components/StatusBadge';
-import { PlusIcon, RefreshIcon, TrashIcon } from '../components/Icons';
+import { BuildIcon, PlusIcon, RefreshIcon, TrashIcon } from '../components/Icons';
 import { tip } from '../components/Tooltip';
 import StudioNewDraftModal from '../components/studio/StudioNewDraftModal';
 import { useAuth } from '../context/AuthContext';
@@ -24,7 +24,7 @@ import { formatDateTime, formatNumber, formatRelativeTime } from '../i18n/format
 import { DRAFT_STATUSES, draftStatusTone, filterDrafts, studioPermissions } from '../utils/studio';
 
 /**
- * Agents > Studio (AD7.10): the studio drafts of the tenant, or only the caller's own (the default), with the title
+ * Build > Drafts (AD7.10, BH-001): the studio drafts of the tenant, or only the caller's own (the default), with the title
  * search (sent to the server), status chips (applied in the browser, since the server has no status filter), a new
  * draft (empty or from an existing app), and discard. A draft opens its workspace at /dashboard/studio/{id}. Actions the
  * caller lacks the permission for stay visible but disabled, with the missing permission in the tooltip.
@@ -130,10 +130,16 @@ export default function StudioView() {
 
   const openDraft = (draft) => navigate(pathFor('studio', draft.id));
   const when = (v) => (v ? <span {...tip(formatDateTime(v, lng))}>{formatRelativeTime(v, lng)}</span> : '-');
+  // BH-001: Build > New is the primary way to start; New draft stays for an empty draft or one from an existing app.
+  const galleryButton = (testId) => (
+    <button type="button" className="button-primary" onClick={() => navigate(pathFor('buildNew'))} data-testid={testId} {...tip(t('tips.build.drafts.fromTemplate'))}>
+      <BuildIcon size={16} /> {t('build.drafts.fromTemplate')}
+    </button>
+  );
   const newButton = (testId) => (
     <button
       type="button"
-      className="button-primary"
+      className="button-secondary"
       onClick={() => !denied.create && setCreating(true)}
       aria-disabled={denied.create ? 'true' : undefined}
       data-denied={denied.create ? 'true' : undefined}
@@ -155,6 +161,7 @@ export default function StudioView() {
               <RefreshIcon /> {t('views.studio.refresh')}
             </button>
             {newButton('add-button')}
+            {galleryButton('studio-from-template')}
           </>
         }
       />
@@ -208,7 +215,7 @@ export default function StudioView() {
         {rows === null ? (
           <LoadingState />
         ) : shown.length === 0 ? (
-          <EmptyState title={t('views.studio.emptyTitle')} body={rows.length ? t('views.studio.emptyFiltered') : t('views.studio.emptyBody')} action={rows.length ? null : newButton('studio-empty-new')} />
+          <EmptyState title={t('views.studio.emptyTitle')} body={rows.length ? t('views.studio.emptyFiltered') : t('views.studio.emptyBody')} action={rows.length ? null : <div className="flex gap-sm state-actions">{newButton('studio-empty-new')}{galleryButton('studio-empty-template')}</div>} />
         ) : (
           <TableFrame
             tableId="studio-drafts"

@@ -11364,3 +11364,298 @@ fr.explainers.secrets.p1 = "Un secret est une valeur chiffrée, comme une clé d
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+ "nav": {
+  "hubs": {
+   "build": {
+    "label": "Créer",
+    "tip": "Démarrer un agent, une équipe d'agents ou une organisation à partir d'un modèle"
+   }
+  },
+  "items": {
+   "buildNew": {
+    "label": "Nouveau",
+    "tip": "Des modèles pour un agent, une équipe d'agents ou une organisation, chacun montré sous forme de diagramme avant toute création."
+   },
+   "studio": {
+    "label": "Brouillons",
+    "tip": "Brouillons d'atelier : ce que vous construisez avec l'architecte d'agents, avec son diagramme, sa comparaison, le bac à sable et l'application."
+   }
+  }
+ },
+ "build": {
+  "gallery": {
+   "subtitle": "Choisissez un modèle pour commencer un brouillon. Vous le voyez d'abord sous forme de diagramme, et rien ne change avant que le brouillon soit approuvé et appliqué.",
+   "contains": "Ce qu'il contient",
+   "filterLabel": "Afficher les modèles pour",
+   "tags": {
+    "wizard": "Guidé",
+    "blank": "Brouillon vide",
+    "blankOrganization": "Nom au choix"
+   }
+  },
+  "categories": {
+   "all": "Tous",
+   "agent": {
+    "name": "Agent",
+    "body": "Un agent, conçu avec l'architecte d'agents ou à partir de zéro."
+   },
+   "team": {
+    "name": "Équipe d'agents",
+    "body": "Des agents qui s'appellent entre eux derrière une application, prêts à essayer dans le bac à sable."
+   },
+   "organization": {
+    "name": "Organisation",
+    "body": "Des unités avec responsables, membres et gardiens qui se mettent au travail d'eux-mêmes."
+   }
+  },
+  "templates": {
+   "architect": {
+    "name": "Le décrire à l'architecte",
+    "body": "Dites ce que l'agent doit faire. L'assistant d'agents configure l'accès au modèle, le conçoit avec l'architecte et l'accompagne jusqu'à la vérification, l'approbation et une première conversation."
+   },
+   "blankAgent": {
+    "name": "Agent vierge",
+    "body": "Un brouillon vide. Ajoutez vous-même des éléments ou demandez à l'architecte dans le chat du brouillon."
+   },
+   "researchOverview": {
+    "name": "Synthèse de recherche",
+    "body": "Un orchestrateur répartit le travail entre deux chercheurs, un rédacteur écrit le rapport et le convertisseur de documents le transforme en PDF."
+   },
+   "supportTriage": {
+    "name": "Tri du support",
+    "body": "Un guichet de support qui demande la file à un classificateur et l'article à une recherche documentaire, puis répond avec les deux."
+   },
+   "docConverter": {
+    "name": "Convertisseur de documents",
+    "body": "Un agent qui convertit du Markdown en Word ou en PDF, et du Word en PDF, mis en forme selon un document de référence."
+   },
+   "multiAgent": {
+    "name": "Planificateur, codeur et écho",
+    "body": "Trois agents sur trois harnesses : un planificateur sur Claude Code qui peut confier du travail à un codeur sur Codex et à un écho sur le harness factice."
+   },
+   "fanOut": {
+    "name": "Répartir et rassembler",
+    "body": "Un orchestrateur lance trois membres en un seul appel et rassemble leurs réponses. Il tourne sur le harness factice et ne demande aucun identifiant."
+   },
+   "blankOrganization": {
+    "name": "Organisation vierge",
+    "body": "Une organisation vide portant le nom de votre choix. Ajoutez unités, responsables et membres dans son onglet Conception une fois appliquée."
+   }
+  },
+  "kinds": {
+   "Organization": "Organisations",
+   "AgenticApp": "Applications",
+   "Pipeline": "Pipelines d'agents",
+   "Agent": "Agents",
+   "Mandate": "Gardiens",
+   "Deployment": "Déploiements",
+   "Trigger": "Déclencheurs",
+   "PromptTemplate": "Modèles de prompt",
+   "HarnessProfile": "Profils de harness",
+   "McpServer": "Serveurs MCP",
+   "WorkspaceTemplate": "Espaces de travail",
+   "AgentAsset": "Ressources d'agent",
+   "NotificationEndpoint": "Destinations de notification"
+  },
+  "preview": {
+   "secrets": "Ses déploiements se connectent avec des secrets que le modèle omet : {{secrets}}. Créez-les avant d'appliquer le brouillon.",
+   "secretsLink": "Ouvrir les secrets",
+   "tools": "Ses exécutions ont besoin d'un worker disposant de ces outils : {{tools}}. Tant qu'aucun worker ne les signale, les exécutions attendent.",
+   "keepers": "Ce modèle contient des gardiens. Leurs cycles commencent dès que le brouillon est appliqué, et chaque cycle est une exécution.",
+   "loading": "Dessin du diagramme...",
+   "organizationName": "Nom de l'organisation",
+   "organizationNameHint": "Lettres minuscules, chiffres et tirets.",
+   "organizationNameAs": "Enregistrée sous {{name}}.",
+   "organizationDescription": "Description",
+   "draftTitle": "Titre du brouillon",
+   "creating": "Création du brouillon...",
+   "explain": {
+    "wizard": "L'assistant vous guide en six étapes : l'objectif, l'accès au modèle, la conception avec l'architecte, la vérification, l'approbation et une première conversation. Son travail est gardé dans un brouillon d'atelier que vous pouvez ouvrir à tout moment.",
+    "blank": "Vous obtenez un brouillon d'atelier vide. Son chat avec l'architecte d'agents s'ouvre d'abord ; les éléments, le canevas et le bac à sable sont à un onglet.",
+    "blankOrganization": "Vous obtenez un brouillon d'atelier contenant une organisation encore sans unités. Appliquez-le, puis construisez l'organigramme dans l'onglet Conception de l'organisation."
+   },
+   "after": {
+    "wizard": "Ouvre l'assistant d'agents.",
+    "blank": "Crée le brouillon et l'ouvre. Rien n'est mis en production avant l'approbation du brouillon.",
+    "manifest": "Crée un brouillon d'atelier avec tout ce qui précède et l'ouvre sur son onglet Diagramme. Rien n'est mis en production avant l'approbation du brouillon."
+   },
+   "use": {
+    "wizard": "Lancer l'assistant d'agents",
+    "blank": "Créer le brouillon",
+    "manifest": "Utiliser ce modèle"
+   }
+  },
+  "entry": {
+   "agent": "Créer un agent",
+   "team": "Créer une équipe",
+   "organization": "Créer une organisation"
+  },
+  "drafts": {
+   "fromTemplate": "Partir d'un modèle"
+  },
+  "diagram": {
+   "kinds": {
+    "Organization": "Organisation",
+    "OrgUnit": "Unité",
+    "AgenticApp": "Application",
+    "Agent": "Agent",
+    "Pipeline": "Pipeline d'agents",
+    "Keeper": "Gardien",
+    "Stage": "Étape",
+    "Group": "Agents"
+   },
+   "entry": "Entrée",
+   "lead": "Responsable",
+   "live": "En production",
+   "deleted": "Retiré",
+   "review": "Vérification",
+   "fanOut": "en parallèle",
+   "noUnits": "Pas encore d'unités",
+   "noAgents": "Pas encore d'agents",
+   "noMembers": "Pas encore de membres",
+   "appElsewhere": "Les membres figurent dans leurs unités : {{agents}}",
+   "groupTitle": "Agents isolés",
+   "counts": {
+    "Organization": "Organisations : {{value}}",
+    "OrgUnit": "Unités : {{value}}",
+    "AgenticApp": "Applications : {{value}}",
+    "Agent": "Agents : {{value}}",
+    "Pipeline": "Pipelines d'agents : {{value}}",
+    "Keeper": "Gardiens : {{value}}"
+   },
+   "label": "Diagramme de réseau",
+   "hint": "Cliquez sur un cadre ou une carte pour voir les détails. Maintenez Ctrl ou Commande et faites défiler pour zoomer.",
+   "toolbar": "Commandes du diagramme",
+   "fit": "Ajuster",
+   "zoomIn": "Zoom avant",
+   "zoomOut": "Zoom arrière",
+   "showList": "Afficher en liste",
+   "showDiagram": "Afficher en diagramme",
+   "empty": "Rien à dessiner pour l'instant. Les agents, applications, organisations, pipelines et gardiens apparaissent ici.",
+   "aria": {
+    "stage": "Étape {{index}} de {{pipeline}} : {{agent}}"
+   },
+   "status": {
+    "deleted": "Retiré par ce brouillon",
+    "inDraft": "Dans ce brouillon",
+    "live": "En production, non modifié par ce brouillon"
+   },
+   "summary": {
+    "label": "Détails de {{name}}",
+    "close": "Fermer les détails",
+    "reviewYes": "Une personne vérifie cette étape avant le début de la suivante",
+    "reviewNo": "Aucune",
+    "leads": "{{unit}} (responsable)",
+    "entryOf": "{{app}} (entrée)",
+    "stageOf": "{{pipeline}}, étape {{index}}",
+    "topUnit": "Sommet de l'organigramme",
+    "noLead": "Sans responsable",
+    "rows": {
+     "status": "État",
+     "units": "Unités",
+     "apps": "Applications",
+     "pipelines": "Pipelines d'agents",
+     "keepers": "Gardiens",
+     "capabilities": "Capacités",
+     "organization": "Organisation",
+     "reportsTo": "Rattachée à",
+     "lead": "Responsable",
+     "members": "Membres",
+     "entry": "Agent d'entrée",
+     "stages": "Étapes",
+     "agent": "Agent",
+     "pipeline": "Pipeline d'agents",
+     "stage": "Étape",
+     "review": "Point de vérification",
+     "agents": "Agents"
+    }
+   },
+   "legend": {
+    "title": "Légende",
+    "organization": "Organisation",
+    "unit": "Unité",
+    "app": "Application",
+    "agent": "Agent",
+    "entry": "Agent d'entrée",
+    "lead": "Responsable d'unité",
+    "pipeline": "Pipeline d'agents",
+    "stage": "Étape",
+    "review": "Étape avec point de vérification",
+    "keeper": "Gardien",
+    "live": "En production, hors de ce brouillon",
+    "deleted": "Retiré par ce brouillon",
+    "lines": {
+     "Report": "Rattachée à",
+     "Peer": "Lien entre pairs",
+     "Call": "Appelle",
+     "FanOut": "Appelle en parallèle",
+     "Stage": "Étape suivante",
+     "Keeps": "Veille sur"
+    }
+   },
+   "list": {
+    "lead": "Responsable : {{agent}}",
+    "members": "Membres : {{agents}}",
+    "keepers": "Gardiens : {{keepers}}",
+    "peers": "Liens entre pairs : {{lines}}",
+    "organization": "Organisation {{name}}",
+    "app": "Application {{name}}",
+    "entry": "Agent d'entrée : {{agent}}",
+    "call": "{{from}} appelle {{to}}",
+    "fanOutCall": "{{from}} appelle {{to}} en parallèle",
+    "pipeline": "Pipeline d'agents {{name}}",
+    "noStages": "Pas encore d'étapes",
+    "keepersHeading": "Gardiens",
+    "keeps": "{{keeper}} veille sur {{agent}}"
+   }
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "Diagramme",
+    "graph": "Modifier le canevas"
+   },
+   "diagramIntro": "Ce que construit ce brouillon, dessiné à partir de ses éléments. Modifiez-le dans le chat avec l'architecte ou sur le canevas.",
+   "diagramArchitect": "Demander à l'architecte",
+   "diagramEdit": "Modifier le canevas",
+   "diagramEmpty": "Ce brouillon n'a encore rien à dessiner. Demandez un agent à l'architecte ou ajoutez des éléments.",
+   "back": "Retour à Créer"
+  },
+  "agentWizard": {
+   "backToBuild": "Retour à Créer"
+  },
+  "home": {
+   "openStudio": "Ouvrir Créer"
+  }
+ },
+ "components": {
+  "studio": {
+   "diff": {
+    "openOrganization": "Ouvrir {{name}} dans Conception",
+    "openOrganizations": "Ouvrir les organisations"
+   }
+  }
+ },
+ "common": {
+  "states": {
+   "studioHint": "Ou commencez dans Créer : choisissez un agent, une équipe ou une organisation à partir d'un modèle et voyez son diagramme avant toute création."
+  }
+ },
+ "wizard": {
+  "studioBuild": "Une fois l'architecte configuré, Créer > Nouveau démarre chaque agent, équipe et organisation à partir d'un modèle ou d'une description."
+ }
+});

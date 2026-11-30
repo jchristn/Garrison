@@ -200,6 +200,24 @@ namespace Garrison.Sdk.Clients
         }
 
         /// <summary>
+        /// Draw a manifest bundle as a graph without creating a draft or anything else. The graph has the same shape as
+        /// <see cref="GetGraphAsync"/>, with an empty DraftId, Version 0, and every node InDraft. Needs Read on StudioDraft.
+        /// </summary>
+        /// <param name="manifest">Multi-document YAML or JSON manifest.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The graph.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when manifest is null or empty.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the response is empty.</exception>
+        /// <exception cref="GarrisonException">Thrown on 400 ValidationFailed for field manifest (InvalidDocument, UnsupportedKind, SecretsNotAllowed, DuplicateDocument).</exception>
+        public async Task<StudioGraph> PreviewGraphAsync(string manifest, CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(manifest)) throw new ArgumentNullException(nameof(manifest));
+            StudioGraphPreviewRequest request = new StudioGraphPreviewRequest();
+            request.Manifest = manifest;
+            return await Transport.SendAsync<StudioGraph>(HttpMethod.Post, TenantPath("/studio/graph-preview"), request, token: token).ConfigureAwait(false) ?? throw new InvalidOperationException("Empty response.");
+        }
+
+        /// <summary>
         /// Apply one graph operation. Member and edge operations rewrite the draft's AgenticApp item; MoveNode changes only the
         /// layout.
         /// </summary>

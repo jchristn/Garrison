@@ -76,14 +76,21 @@ test.beforeEach(async ({ page }) => {
   await installMocks(page);
 });
 
-test('the Agents tabs stay consistent before and after opening all drafts through the wizard', async ({ page }, testInfo) => {
+test('the Build tabs stay consistent before and after opening all drafts through the wizard (BH-001, BH-008)', async ({ page }, testInfo) => {
   await login(page);
   await page.goto('/dashboard/agents');
   await expect(page.getByRole('tab', { name: 'Agents', exact: true })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Agent Studio', exact: true })).toBeVisible();
-  const agentTabs = await page.getByRole('tab').allTextContents();
-  await page.getByTestId('open-agent-wizard').click();
+  await expect(page.getByRole('tab', { name: 'Agent Studio', exact: true })).toHaveCount(0);
+  // The Agents page leads with Build > New on the agent cards, whose first card is the agent wizard.
+  await page.getByTestId('open-build').click();
+  await expect(page).toHaveURL('/dashboard/build?category=agent');
+  await expect(page.getByRole('tab', { name: 'Drafts', exact: true })).toBeVisible();
+  const buildTabs = await page.getByRole('tab').allTextContents();
+  expect(buildTabs).toEqual(['New', 'Drafts']);
+  await expect(page.getByTestId('build-preview')).toHaveAttribute('data-template', 'architect');
+  await page.getByTestId('build-use').click();
   await expect(page).toHaveURL(/\/dashboard\/agent-wizard\/new$/);
+  await expect(page.getByTestId('wizard-back-to-build')).toHaveAttribute('href', '/dashboard/build?category=agent');
   await expect(page.getByTestId('wizard-panel-goal')).toBeVisible();
   await expect(page.getByTestId('wizard-step-access')).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByTestId('wizard-resume')).toBeVisible();
@@ -100,15 +107,15 @@ test('the Agents tabs stay consistent before and after opening all drafts throug
   await page.getByTestId('wizard-resume').screenshot({ path: testInfo.outputPath('draft-picker-mobile.png') });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByTestId('wizard-all-drafts').click();
-  await expect(page).toHaveURL('/dashboard/agents?tab=studio');
-  await expect(page.getByRole('tab', { name: 'Agent Studio', exact: true })).toHaveAttribute('aria-selected', 'true');
-  expect(await page.getByRole('tab').allTextContents()).toEqual(agentTabs);
-  for (const name of agentTabs) {
+  await expect(page).toHaveURL('/dashboard/build?tab=studio');
+  await expect(page.getByRole('tab', { name: 'Drafts', exact: true })).toHaveAttribute('aria-selected', 'true');
+  expect(await page.getByRole('tab').allTextContents()).toEqual(buildTabs);
+  for (const name of buildTabs) {
     await page.getByRole('tab', { name, exact: true }).click();
     await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
-    expect(await page.getByRole('tab').allTextContents()).toEqual(agentTabs);
+    expect(await page.getByRole('tab').allTextContents()).toEqual(buildTabs);
   }
-  await page.screenshot({ path: testInfo.outputPath('agents-consistent-tabs.png') });
+  await page.screenshot({ path: testInfo.outputPath('build-consistent-tabs.png') });
 });
 
 test('end to end: goal, credential, architect, design, review, approve with dev deployments, and a first conversation', async ({ page }, testInfo) => {

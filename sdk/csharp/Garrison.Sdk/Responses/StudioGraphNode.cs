@@ -4,14 +4,16 @@ namespace Garrison.Sdk.Responses
     using System.Collections.Generic;
 
     /// <summary>
-    /// One app or agent in a studio draft's graph. Not thread-safe.
+    /// One node in a studio draft's graph: an agent, an app, an organization, an org unit, a pipeline, or a keeper.
+    /// Not thread-safe.
     /// </summary>
     public class StudioGraphNode
     {
         #region Public-Members
 
         /// <summary>
-        /// Node key, kind and name joined by a slash (for example AgenticApp/research). Never null.
+        /// Node key: Agent/{name}, AgenticApp/{name}, Organization/{name}, OrgUnit/{organization}/{unit}, Pipeline/{name},
+        /// or Mandate/{name} for a keeper. Never null.
         /// </summary>
         public string Key
         {
@@ -26,7 +28,7 @@ namespace Garrison.Sdk.Responses
         }
 
         /// <summary>
-        /// AgenticApp or Agent. Never null.
+        /// Agent, AgenticApp, Organization, OrgUnit, Pipeline, or Keeper (one per Mandate item). Never null.
         /// </summary>
         public string Kind
         {
@@ -120,6 +122,41 @@ namespace Garrison.Sdk.Responses
         /// </summary>
         public double? Y { get; set; } = null;
 
+        /// <summary>
+        /// For an OrgUnit node, its organization; otherwise null.
+        /// </summary>
+        public string? Organization { get; set; } = null;
+
+        /// <summary>
+        /// For an OrgUnit node, its parent unit's name, or null for the root unit and for other kinds.
+        /// </summary>
+        public string? ParentUnit { get; set; } = null;
+
+        /// <summary>
+        /// For an OrgUnit node, its lead agent's name, or null.
+        /// </summary>
+        public string? Lead { get; set; } = null;
+
+        /// <summary>
+        /// For an Agent node, the units it leads or works in, as organization/unit. Never null.
+        /// </summary>
+        public List<string> UnitOf
+        {
+            get
+            {
+                return _UnitOf;
+            }
+            set
+            {
+                _UnitOf = value ?? new List<string>();
+            }
+        }
+
+        /// <summary>
+        /// For a Keeper node, the agent its mandate keeps, or null when the mandate names none; null for other kinds.
+        /// </summary>
+        public string? Agent { get; set; } = null;
+
         #endregion
 
         #region Private-Members
@@ -130,6 +167,7 @@ namespace Garrison.Sdk.Responses
         private List<string> _EntryOf = new List<string>();
         private List<string> _MemberOf = new List<string>();
         private List<string> _Capabilities = new List<string>();
+        private List<string> _UnitOf = new List<string>();
 
         #endregion
     }

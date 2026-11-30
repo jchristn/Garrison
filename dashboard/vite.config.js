@@ -74,7 +74,10 @@ export default defineConfig({
           // The organization designer (LP3) shares the canvas; Organization detail and the Organizations page load it by
           // dynamic import, so the views chunk does not carry React Flow or the template manifests.
           if (id.includes('/src/components/orgDesigner/') || /\/src\/utils\/(orgCanvasSource|orgTemplates|orgTemplateManifests)\.js$/.test(id)) return 'canvas';
-          if (id.includes('/src/components/studio/') || id.endsWith('/src/utils/studio.js') || id.endsWith('/src/hooks/useStudioDraftChannel.js') || id.endsWith('/src/hooks/useChatTranscript.js')) return 'studio';
+          // Build (BH-001): the gallery, the network diagram, their layout, and the team template manifests load by
+          // dynamic import from Build > New, the draft's Diagram tab, and the apply result. They use the canvas chunk.
+          if (id.includes('/src/components/build/') || /\/src\/utils\/(networkLayout|buildTemplates|teamTemplateManifests)\.js$/.test(id)) return 'build';
+          if (id.includes('/src/components/studio/') || id.endsWith('/src/utils/studio.js') || id.endsWith('/src/utils/manifestResults.js') || id.endsWith('/src/hooks/useStudioDraftChannel.js') || id.endsWith('/src/hooks/useChatTranscript.js')) return 'studio';
           if (id.includes('/src/views/')) return 'views';
           return undefined;
         }

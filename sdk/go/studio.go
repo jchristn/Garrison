@@ -2,6 +2,7 @@ package garrison
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -119,10 +120,14 @@ type StudioDraftDiff struct {
 	AppliesByRule bool                  `json:"appliesByRule"`
 }
 
-// StudioGraphNode is an app or agent in a draft's graph. Key is Kind/Name. InDraft is true when the draft holds the
-// resource, Deleted when the draft deletes it. EntryOf and MemberOf name the apps the agent is the entry of or belongs
-// to. Capabilities lists, for an agent the draft holds, the capabilities its document names (host tools such as
-// pandoc). X and Y are nil until the node is placed.
+// StudioGraphNode is a node of a draft's graph. Kind is Agent, AgenticApp, Organization, OrgUnit, Pipeline, or Keeper
+// (one per Mandate item); Key is "Agent/{name}", "AgenticApp/{name}", "Organization/{name}",
+// "OrgUnit/{organization}/{unit}", "Pipeline/{name}", or "Mandate/{name}" for a keeper. InDraft is true when the draft
+// holds the resource, Deleted when the draft deletes it. EntryOf and MemberOf name the apps the agent is the entry of or
+// belongs to. Capabilities lists, for an agent the draft holds, the capabilities its document names (host tools such as
+// pandoc). X and Y are nil until the node is placed. An OrgUnit node carries Organization, ParentUnit (nil for the
+// root), and Lead; an Agent node lists the units it leads or works in as organization/unit in UnitOf. A Keeper node
+// names the agent its mandate keeps in Agent (nil when it names none, and for other kinds).
 type StudioGraphNode struct {
 	Key          string   `json:"key"`
 	Kind         string   `json:"kind"`
@@ -134,16 +139,31 @@ type StudioGraphNode struct {
 	Capabilities []string `json:"capabilities"`
 	X            *float64 `json:"x,omitempty"`
 	Y            *float64 `json:"y,omitempty"`
+	Organization *string  `json:"organization,omitempty"`
+	ParentUnit   *string  `json:"parentUnit,omitempty"`
+	Lead         *string  `json:"lead,omitempty"`
+	UnitOf       []string `json:"unitOf,omitempty"`
+	Agent        *string  `json:"agent,omitempty"`
 }
 
-// StudioGraphEdge is a call one member of App may make to another, by agent name. Depth is the delegation depth the
-// edge needs: one plus the longest chain of calls below the called member (minimum 1).
+// StudioGraphEdge is an edge of a draft's graph. Kind is Call (an app edge: App names the app, From and To name
+// agents; an empty Kind from an older server means Call), Peer (a peer line between two units of Organization), Stage
+// (one step of Pipeline: for Index 1, From is the pipeline name and To stage 1's agent; otherwise From is the previous
+// stage's agent and To the agent of stage Index; RequiresReview is that stage's review flag), or Keeps (From is the
+// Mandate name, To the agent it keeps). Depth is, for a Call edge, the delegation depth the edge needs: one plus the
+// longest chain of calls below the called member (minimum 1); Peer, Stage, and Keeps edges carry Depth 0 and FanOut
+// false. Pipeline, Index, and RequiresReview are nil except on Stage edges.
 type StudioGraphEdge struct {
-	App    string `json:"app"`
-	From   string `json:"from"`
-	To     string `json:"to"`
-	FanOut bool   `json:"fanOut"`
-	Depth  int    `json:"depth"`
+	App            string  `json:"app"`
+	From           string  `json:"from"`
+	To             string  `json:"to"`
+	FanOut         bool    `json:"fanOut"`
+	Depth          int     `json:"depth"`
+	Kind           string  `json:"kind,omitempty"`
+	Organization   *string `json:"organization,omitempty"`
+	Pipeline       *string `json:"pipeline,omitempty"`
+	Index          *int    `json:"index,omitempty"`
+	RequiresReview *bool   `json:"requiresReview,omitempty"`
 }
 
 // StudioGraph is a draft's apps drawn as nodes and call edges, at the draft's Version.
@@ -254,8 +274,13 @@ type ArchitectRequest struct {
 }
 
 type studioDraftCreateRequest struct {
-	Title   string `json:"title,omitempty"`
-	FromApp string `json:"fromApp,omitempty"`
+	Title    string `json:"title,omitempty"`
+	FromApp  string `json:"fromApp,omitempty"`
+	Manifest string `json:"manifest,omitempty"`
+}
+
+type studioGraphPreviewRequest struct {
+	Manifest string `json:"manifest"`
 }
 
 type studioDraftItemRequest struct {
@@ -309,6 +334,21 @@ func (s *StudioDraftsClient) List(ctx context.Context, mine bool, opts *ListOpti
 func (s *StudioDraftsClient) Create(ctx context.Context, title, fromApp string) (*StudioDraft, error) {
 	var out StudioDraft
 	if err := s.c.Do(ctx, http.MethodPost, s.base(), nil, studioDraftCreateRequest{Title: title, FromApp: fromApp}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// CreateFromManifest starts a draft seeded from a manifest bundle (multi-document YAML or JSON): one item per document,
+// created with the draft in one call. title may be empty; when the manifest holds exactly one AgenticApp, the draft
+// targets that app and the default title is its name. It fails with 400 field codes UnsupportedKind,
+// SecretsNotAllowed, InvalidDocument, or DuplicateDocument, and a refused document creates nothing.
+func (s *StudioDraftsClient) CreateFromManifest(ctx context.Context, title, manifest string) (*StudioDraft, error) {
+	if manifest == "" {
+		return nil, errors.New("garrison: manifest is required")
+	}
+	var out StudioDraft
+	if err := s.c.Do(ctx, http.MethodPost, s.base(), nil, studioDraftCreateRequest{Title: title, Manifest: manifest}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -384,6 +424,21 @@ func (s *StudioDraftsClient) RequestApply(ctx context.Context, id string, versio
 func (s *StudioDraftsClient) Graph(ctx context.Context, id string) (*StudioGraph, error) {
 	var out StudioGraph
 	if err := s.c.Do(ctx, http.MethodGet, s.item(id)+"/graph", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// PreviewGraph draws a manifest bundle (multi-document YAML or JSON) as a graph without creating a draft or anything
+// else. The graph has the shape of Graph, with DraftID "" and Version 0, and every node InDraft. It needs Read on
+// StudioDraft and fails with 400 ValidationFailed for field manifest (InvalidDocument, UnsupportedKind,
+// SecretsNotAllowed, DuplicateDocument).
+func (s *StudioDraftsClient) PreviewGraph(ctx context.Context, manifest string) (*StudioGraph, error) {
+	if manifest == "" {
+		return nil, errors.New("garrison: manifest is required")
+	}
+	var out StudioGraph
+	if err := s.c.Do(ctx, http.MethodPost, s.c.TenantPath("/studio/graph-preview"), nil, studioGraphPreviewRequest{Manifest: manifest}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

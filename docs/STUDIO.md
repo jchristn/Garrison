@@ -38,6 +38,15 @@ Every change to a draft (an item, a graph operation, the layout, a status change
 
 `POST .../studio/drafts` with `fromApp` exports the app with everything it references (members, their deployments, prompt templates, assets, and so on) and makes one item per document. Each item records a hash of the live document it started from. That hash is how the studio notices when live configuration changes under a draft.
 
+### Starting from a manifest
+
+`POST .../studio/drafts` with `manifest` instead seeds the draft with a manifest bundle, which is how a Build template starts a draft. Each document becomes one item, and the draft and all its items are created in one call. Each item is checked like a PUT item and based on the live record of the same kind and name, if there is one. If any document is refused, nothing is created: a `Secret` answers 400 `SecretsNotAllowed`, another kind a draft cannot hold `UnsupportedKind`, an empty or malformed manifest or a document without a name `InvalidDocument`, and a kind and name that appear twice `DuplicateDocument`. `fromApp` and `manifest` cannot be combined (400 `ConflictingSeed`). When the bundle holds exactly one `AgenticApp`, it becomes the draft's target app and, without a `title`, its title.
+
+```bash
+curl -s -X POST $B/studio/drafts -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Publishing desk","manifest":"kind: Agent\nmetadata: { name: writer }\nspec: {}\n"}'
+```
+
 ## Diff and validation
 
 `GET .../diff` compares each item with live configuration:
@@ -70,9 +79,15 @@ A run can never decide a draft approval: 403, whatever its permissions.
 
 ## The graph
 
-`GET .../graph` draws a draft's apps and organizations: a node per app and per agent (agents the draft holds, plus members its apps refer to), each app's call edges, the apps each agent belongs to or is the entry of, the capabilities each drafted agent names, and canvas positions. Each edge carries its fan-out flag and the delegation depth it needs: one plus the longest chain of calls below the called member.
+`GET .../graph` draws a draft's apps, organizations, pipelines, and keepers: a node per app and per agent (agents the draft holds, plus members its apps refer to), each app's call edges, the apps each agent belongs to or is the entry of, the capabilities each drafted agent names, and canvas positions. Each edge carries its fan-out flag and the delegation depth it needs: one plus the longest chain of calls below the called member.
 
 For each `Organization` item the graph adds an `Organization` node and an `OrgUnit` node per unit, keyed `OrgUnit/{organization}/{unit}`, with its `organization`, `parentUnit` (none for the root), and `lead`. Agents list the units they lead or work in under `unitOf`, as `organization/unit`. A peer line is an edge with `kind` `Peer`, its `organization`, and unit names in `from` and `to`; app call edges have `kind` `Call`. Reporting lines follow from `parentUnit`, so a canvas can draw each unit below its parent.
+
+Each `Pipeline` item adds a `Pipeline` node, keyed `Pipeline/{name}`, and one edge with `kind` `Stage` per stage that names an agent. The first goes from the pipeline to stage 1's agent, and each later one from the previous stage's agent to the next. A stage edge carries `pipeline`, `index` (the 1-based stage it leads to), and `requiresReview` (whether a person reviews that stage). Each `Mandate` item adds a `Keeper` node, keyed `Mandate/{name}`, whose `agent` names the agent it keeps, and an edge with `kind` `Keeps` from the mandate to that agent. The new fields are null on every other node and edge and are left out of the JSON, so clients that do not know them see the graph as before. Stage and keeps edges have `fanOut` false and `depth` 0, like peer lines.
+
+### Previewing a graph
+
+`POST .../studio/graph-preview` with `{"manifest": "..."}` draws a manifest bundle the same way without creating a draft. It needs Read on `StudioDraft` and changes nothing. It also reads nothing live, so every node it draws is `inDraft`, `draftId` is empty, and `version` is 0. It refuses documents with the same codes as a seeded create. The Build gallery uses it to show a template's diagram before you pick it. Its body limit is `Rest.MaxRequestBodyBytes`, the same as a manifest apply.
 
 `POST .../graph-operations` changes the graph with one operation at a time:
 
@@ -95,7 +110,7 @@ For each `Organization` item the graph adds an `Organization` node and an `OrgUn
 
 ## Canvas
 
-The Graph tab of a draft in the dashboard is a canvas you edit directly. It shows one app at a time (a picker appears when the draft holds more than one): agents as boxes, calls as arrows labelled with their delegation depth, a solid arrow for a call that may fan out and a dashed one for a call made one at a time. The entry agent carries an Entry tag, agents whose document the draft holds say In draft, and the capabilities a drafted agent names sit in italics under its name. Every marker is a word, so nothing depends on color.
+The Edit canvas tab of a draft in the dashboard (it was called Graph) is a canvas you edit directly. The draft opens on its read-only Diagram tab instead, described under [Build](#build). It shows one app at a time (a picker appears when the draft holds more than one): agents as boxes, calls as arrows labelled with their delegation depth, a solid arrow for a call that may fan out and a dashed one for a call made one at a time. The entry agent carries an Entry tag, agents whose document the draft holds say In draft, and the capabilities a drafted agent names sit in italics under its name. Every marker is a word, so nothing depends on color.
 
 ![The research app from the fake-harness example on the canvas, with the writer selected and its properties open](images/studio-canvas.png)
 
@@ -223,7 +238,7 @@ All paths are under `/v1.0/api/tenants/{tenantId}/studio/drafts`:
 | Method and path suffix | Permission | Result |
 |---|---|---|
 | `GET` | Read on `StudioDraft` | `EnumerationResult<StudioDraft>`; `mine=true` for your own, `status` (`Open`, `PendingApproval`, `Applied`, `Discarded`) to filter. A run token always gets only the drafts it may use: its person's drafts, and for an executive only its own proposals |
-| `POST` | Create on `StudioDraft` (and Read on `AgenticApp` with `fromApp`) | `StudioDraft`, 201 |
+| `POST` | Create on `StudioDraft` (and Read on `AgenticApp` with `fromApp`) | `StudioDraft`, 201. Body `{title, fromApp, manifest, conversationId}`; `fromApp` and `manifest` are exclusive |
 | `GET /{id}` | Read on `StudioDraft` | `StudioDraft` |
 | `DELETE /{id}` | Delete on `StudioDraft` | 204 |
 | `PUT /{id}/items/{kind}/{name}` | Update on `StudioDraft` | `StudioDraft`. Body `{version, operation, document}` |
@@ -232,6 +247,8 @@ All paths are under `/v1.0/api/tenants/{tenantId}/studio/drafts`:
 | `POST /{id}/request-apply` | Update on `StudioDraft` | `Approval`, 201. Body `{version}` |
 | `GET /{id}/graph` | Read on `StudioDraft` | `StudioGraph` |
 | `POST /{id}/graph-operations` | Update on `StudioDraft` | `StudioGraph` |
+
+`POST /v1.0/api/tenants/{tenantId}/studio/graph-preview` needs Read on `StudioDraft` and answers a `StudioGraph`. Body `{manifest}`.
 
 Architects and architect prompts, under `/v1.0/api/tenants/{tenantId}/studio`. `{deploymentId}` takes the architect's deployment ID or name:
 
@@ -246,13 +263,13 @@ Architects and architect prompts, under `/v1.0/api/tenants/{tenantId}/studio`. `
 | `GET /architects/{deploymentId}/prompt` | Read on `Deployment` | `ArchitectPromptSelection` |
 | `PUT /architects/{deploymentId}/prompt` | Update on `Deployment` | `ArchitectPromptSelection`; 400 `NotAnArchitectDeployment`, `InvalidArchitectPrompt` |
 
-A run token that may not use a draft gets 404 for it on every route. Errors: 400 `ValidationFailed` with codes `UnsupportedKind`, `InvalidDocument`, `DocumentMismatch`, `DeleteNotSupported`, `NotAMember`, `SelfEdge`, `NoSuchEdge`, `AppDeleted`, and 400 `DraftStale`, `DraftInvalid`, `DraftEmpty` on request-apply (an executive's `DraftInvalid` names each hard limit as `OutsideSubtree`, `SelfModification`, `ForbiddenKind`, `BudgetIncrease`, or `AuthorityChange`); 403 `NotAnExecutive` when an `OrgSubtree` run whose agent leads no live unit creates a draft; 409 `DraftVersionConflict`, `DraftNotOpen`; on decide, 403 `ApproverLacksPermission`, 409 `DraftStale`, `DraftInvalid`.
+A run token that may not use a draft gets 404 for it on every route. Errors: 400 `ValidationFailed` with codes `UnsupportedKind`, `SecretsNotAllowed`, `DuplicateDocument`, `ConflictingSeed`, `InvalidDocument`, `DocumentMismatch`, `DeleteNotSupported`, `NotAMember`, `SelfEdge`, `NoSuchEdge`, `AppDeleted`, and 400 `DraftStale`, `DraftInvalid`, `DraftEmpty` on request-apply (an executive's `DraftInvalid` names each hard limit as `OutsideSubtree`, `SelfModification`, `ForbiddenKind`, `BudgetIncrease`, or `AuthorityChange`); 403 `NotAnExecutive` when an `OrgSubtree` run whose agent leads no live unit creates a draft; 409 `DraftVersionConflict`, `DraftNotOpen`; on decide, 403 `ApproverLacksPermission`, 409 `DraftStale`, `DraftInvalid`.
 
 The MCP tools are in [MCP_API.md](../MCP_API.md#studio-drafts).
 
 ## Delete several drafts
 
-In Agents > Agent Studio, select drafts using their row checkboxes or select all drafts in the current filtered list. **Delete Multiple** appears when at least one draft is selected. Confirmation lists the selected drafts and explains that pending apply approvals are cancelled; published agents and deployments remain intact. Draft records are permanently deleted. Changing filters clears selections that are no longer visible. Successful deletions are removed from the list; failed drafts stay selected with their individual errors so they can be retried. Selection and deletion require Delete permission on StudioDraft.
+In Build > Drafts, select drafts using their row checkboxes or select all drafts in the current filtered list. **Delete Multiple** appears when at least one draft is selected. Confirmation lists the selected drafts and explains that pending apply approvals are cancelled; published agents and deployments remain intact. Draft records are permanently deleted. Changing filters clears selections that are no longer visible. Successful deletions are removed from the list; failed drafts stay selected with their individual errors so they can be retried. Selection and deletion require Delete permission on StudioDraft.
 
 ## Architect chat workspace
 
@@ -260,4 +277,52 @@ Draft metadata appears in a compact row above the workspace tabs. The architect 
 
 ## Finding drafts
 
-Agent Studio is a permanent tab under Agents. The same tab bar appears across the Agents workspace, including when arriving through Agent Wizard > All drafts. Individual draft workspaces remain available through their existing links.
+The drafts list is Build > Drafts. The old address, `/dashboard/studio`, opens it, and so does Agent wizard > All drafts. Each draft keeps its workspace at `/dashboard/studio/<id>`, shown under Build in the sidebar, and its back link returns to Build > Drafts.
+
+## Build
+
+Build is the dashboard's one place to start something: an agent, a team of agents, or an organization of agents. It sits first under Operate, after Home, and has two tabs. **New** is a gallery of templates. **Drafts** is the drafts list above. Whatever you start, you get a studio draft, so a template never applies anything by itself. The draft has the same diff, validation, playground, and approval as one the architect wrote.
+
+![Build > New with the site reliability organization selected and its network diagram in the preview](../artifacts/build-hub/gallery-organization-light.png)
+
+### The gallery
+
+The cards come in three groups. The filter chips at the top, or `?category=agent`, `team`, or `organization` in the address, show one group.
+
+| Group | Cards |
+|---|---|
+| Agent | **Describe it to the architect** opens the agent wizard, the guided path from a description to a working agent. **Blank agent** creates an empty draft and opens its chat with the architect. |
+| Team of agents | The agentic app examples under `examples/agentic-apps` (Research overview, Support triage, Document converter) and `examples/multi-agent.yaml` and `examples/fan-out.yaml`. |
+| Organization | **Blank organization** and the eleven organization templates under `examples/autonomous`. |
+
+Each card names what it holds by kind. Selecting one shows its network diagram in the preview beside the cards. The diagram comes from `POST .../studio/graph-preview`, which draws the template without creating anything. The preview also says what the template needs from you. Planner, coder, and echo signs in with two secrets (`claude-credential` and `codex-credential`) that the template leaves out, since drafts never hold secrets, so create them before you apply. Research overview and Document converter need a worker with pandoc and LibreOffice, and their runs wait until one reports both. A template with keepers warns that their ticks start once the draft is applied.
+
+**Use this template** creates the draft with `POST .../studio/drafts` and the template as its `manifest`, then opens it on its Diagram tab. The title defaults to the template's name. Blank organization asks for the organization's name first.
+
+The team templates are copies of the example files, because the dashboard image is built from `dashboard/` alone. `dashboard/scripts/sync-org-templates.mjs` writes them, keeping only the kinds a draft can hold and naming what it left out. Run it after changing one of those examples. A test fails while a copy and its example differ.
+
+### The network diagram
+
+A draft opens on its **Diagram** tab, a read-only picture of what the draft builds, drawn from `GET .../graph`. A draft with no items yet opens on the Architect tab instead. The same diagram is the gallery's preview and the apply result on Diff and apply.
+
+![A seeded draft's Diagram tab, with the latency keeper selected and its details open](../artifacts/build-hub/draft-diagram-light.png)
+
+- **Organizations** are boxes holding their units, top-down by reporting line. A unit is a box of its agents, lead first and marked Lead. Peer lines are dashed.
+- **Agents in no unit** sit in the box of their app, in columns by how many calls they are from the entry agent, which is marked Entry. Calls are arrows, and a call that may fan out says so.
+- **Pipelines** run left to right: the pipeline, then a numbered card per stage. A stage with a review gate is marked Review.
+- **Keepers** are small badges under the agent they keep.
+- Agents in none of these share a box of their own.
+
+Each kind has its own shape, and every marker is a word as well as a color, so the diagram reads the same in light and dark themes and without color. The legend under it lists only what this diagram draws. Click a box or a card, or focus it and press Enter, to open a summary of it: its kind and name, its description when it has one, and where it belongs (units, apps, pipeline stages, keepers, capabilities). Escape closes the summary. Fit shows the whole diagram, and the zoom buttons step in and out. The scroll wheel zooms only with Ctrl or Command held, so scrolling the page does not shrink the diagram. A diagram too big to read when fitted opens at a readable zoom from its top corner, with a minimap. **Show as list** gives the same content as nested lists, and is where the diagram starts on screens narrower than 768 pixels.
+
+To change what the diagram shows, ask the architect or open **Edit canvas**. Once the draft is applied, Diff and apply shows the diagram of what it built, and for each organization it created a link to that organization's Design tab.
+
+### Ways in
+
+The older entry points lead into Build:
+
+- On Agents and Deployments, **Build an agent** opens the Agent cards. On Apps, **Build a team** opens the team templates. The Add buttons stay beside them for editing records directly.
+- On Organizations, **New from template** opens the Organization cards.
+- Home's getting-started card links to Build, and the setup wizard's architect step points there.
+- The agent wizard keeps its address, `/dashboard/agent-wizard`, and its back link returns to Build.
+

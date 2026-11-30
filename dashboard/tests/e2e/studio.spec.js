@@ -16,7 +16,7 @@ import { installMocks, studioDraft, studioDiff, ARCHITECT, ARCHITECT_DEPLOYMENT,
 import { installStudioFlow, FLOW_DRAFT_ID } from './studioFlowMocks.js';
 
 const json = (status, body) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const STUDIO = '/dashboard/agents?tab=studio';
+const STUDIO = '/dashboard/build?tab=studio';
 const DRAFT = '/dashboard/studio/drf_0001';
 
 async function login(page) {
@@ -58,7 +58,7 @@ test('lists drafts with mine and all, search, and status chips, and creates a dr
   });
   await login(page);
   await page.goto(STUDIO);
-  await expect(page.getByRole('tab', { name: 'Studio' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Drafts' })).toHaveAttribute('aria-selected', 'true');
   const rows = page.locator('[data-testid="studio-drafts"] tbody tr');
   await expect(rows).toHaveCount(3);
   expect(queries[0].mine).toBe('true');
@@ -248,7 +248,7 @@ test('the architect chat starts a conversation that names the draft and shows th
     route.fulfill(json(200, { objects: [studioRun('run_arch_1', { kind: 'Invoke', status: finished ? 'Succeeded' : 'Running', conversationId: 'cnv_arch', inputText: invokes[0]?.input, resultText: finished ? 'I added a **writer** to the draft.' : undefined })], totalRecords: 1 }))
   );
   await login(page);
-  await page.goto(DRAFT);
+  await page.goto(`${DRAFT}?tab=architect`);
   await expect(page.getByTestId('studio-architect')).toHaveValue('dep_arch');
   await page.getByTestId('studio-chat-message').fill('Add a writer that turns notes into a report.');
   await page.getByTestId('studio-chat-send').click();
@@ -309,7 +309,7 @@ test('New architect creates an architect with the chosen architect prompt', asyn
     return route.fulfill(json(201, { ...ARCHITECT, id: 'dep_arch_2', name: 'architect-2' }));
   });
   await login(page);
-  await page.goto(DRAFT);
+  await page.goto(`${DRAFT}?tab=architect`);
   await expect(page.getByTestId('studio-no-architect')).toBeVisible();
   await page.getByTestId('studio-new-architect').click();
   const dialog = page.getByTestId('new-architect');

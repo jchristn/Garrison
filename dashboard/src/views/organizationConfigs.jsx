@@ -2,10 +2,9 @@
 // peer lines, and budgets, versioned by org revisions. Re-exported by resourceConfigs.jsx so the configuration-wide
 // tests (tooltips, i18n keys, enum labels) cover it.
 
-import { Suspense, lazy } from 'react';
 import CopyableId from '../components/CopyableId';
 import { OrganizationStatusBadge } from '../components/OrganizationBadges';
-import { WandIcon } from '../components/Icons';
+import { BuildIcon } from '../components/Icons';
 import { tip } from '../components/Tooltip';
 import { ORGANIZATION_LIMITS } from '../utils/constants';
 import { pathFor } from '../config/navConfig';
@@ -16,9 +15,6 @@ import { credentialGrantFields, organizationFormErrors, organizationFormToBody, 
 import { deniedReasonFor, permissionsLookup } from '../utils/permissions';
 
 const ID = 'organizations';
-
-// The template picker carries the example manifests and the YAML library, so it loads when opened (LP3.8).
-const OrgTemplateModal = lazy(() => import('../components/orgDesigner/OrgTemplateModal'));
 
 function col(t, key, render, extra = {}) {
   return { key, label: t(`resources.${ID}.columns.${key}`), tip: resourceTip(t, ID, key), render, ...extra };
@@ -77,26 +73,20 @@ export const organizationsConfig = {
   afterCreate: (created, ctx) => {
     if (created?.id) ctx.navigate(pathFor('organizations', created.id));
   },
-  // LP3.8: start from Blank, Gerbil, or Site reliability.
-  headerActions: ({ t, setExtraModal, lookups }) => {
+  // LP3.8, BH-008: New from template opens Build > New on the Organization cards (Blank and the examples under
+  // examples/autonomous), which seed a studio draft; the draft's apply result links to the new organization's Design tab.
+  headerActions: ({ t, navigate, lookups }) => {
     const denied = deniedReasonFor('Organization')('create', null, { t, lookups });
     return (
       <button
         type="button"
         className="button-secondary"
         aria-disabled={denied ? 'true' : undefined}
-        onClick={() =>
-          !denied &&
-          setExtraModal(
-            <Suspense fallback={null}>
-              <OrgTemplateModal onClose={() => setExtraModal(null)} />
-            </Suspense>
-          )
-        }
+        onClick={() => !denied && navigate(pathFor('buildNew', null, { category: 'organization' }))}
         data-testid="org-open-templates"
         {...tip(denied || t('tips.orgDesigner.templates.open'))}
       >
-        <WandIcon /> {t('components.orgDesigner.templates.open')}
+        <BuildIcon size={16} /> {t('components.orgDesigner.templates.open')}
       </button>
     );
   },

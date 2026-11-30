@@ -123,9 +123,11 @@ Most errors cannot reach the working tree in the first place, because the unit r
 
 ### Templates
 
-New from template on the Organizations page starts an organization three ways. Blank asks for a name and creates an empty organization. Gerbil applies [examples/autonomous/gerbil](../examples/autonomous/gerbil) with a one-unit organization, `gerbil-org`, whose lead is the gerbil keeper. Site reliability applies [examples/autonomous/site-reliability-org](../examples/autonomous/site-reliability-org): the reliability lead, three keepers, a memory curator, budgets, and peer lines. Both examples run on the fake harness, so they need no credentials.
+New from template on the Organizations page, and the same button on an empty Design tab, open Build > New on its Organization cards ([Build](STUDIO.md#build)). There are twelve: Blank organization, and the eleven examples under [examples/autonomous](../examples/autonomous), from Gerbil (one keeper in a one-unit organization, `gerbil-org`) and Site reliability (a lead, three keepers, a memory curator, budgets, and peer lines) to the software steward and software builder. Every example runs on the fake harness, so none needs credentials.
 
-The two example templates go through the manifest apply route, the same as the setup wizard's sample. The dialog first runs the manifest as a dry run and lists every resource it would create or change, and Apply stays off until that preview comes back clean. The keepers in a template start waking within seconds of the apply. The site reliability example's change rules and eval set are not part of the template, since manifests have no kind for them. Add rules afterwards on the Rules tab. The new organization opens on its Design tab.
+Picking a card draws the organization as a network diagram before anything is created: the unit tree top-down, each lead marked, peer lines dashed, and each keeper as a badge under its agent. Use this template creates a studio draft holding the example's documents, so the organization goes through the same diff, validation, and approval as any other draft. Blank organization asks for a name and seeds a draft with an organization that has no units yet. The keepers in a template start waking within seconds of the draft being applied. The site reliability example's change rules and eval set are not part of the template, since manifests have no kind for them. Add rules afterwards on the Rules tab. Once the draft is applied, its Diff and apply tab links to the new organization's Design tab.
+
+The Add form on the Organizations page still creates an empty organization directly, for anyone who wants to skip the draft.
 
 ### The chart as a canvas
 

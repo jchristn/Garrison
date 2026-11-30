@@ -391,7 +391,7 @@ test('every interactive and labeled element has a useful tooltip', async ({ page
   await page.getByTestId('studio-item-add-confirm').click();
   await expect(page.getByTestId('studio-item-editor')).toBeVisible();
   await audit(page, 'studio item editor');
-  await page.goto('/dashboard/studio/drf_0001');
+  await page.goto('/dashboard/studio/drf_0001?tab=architect');
   await settle(page);
   await page.getByTestId('studio-new-architect').click();
   await expect(page.getByTestId('new-architect')).toBeVisible();

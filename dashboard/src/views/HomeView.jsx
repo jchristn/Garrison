@@ -176,7 +176,7 @@ export default function HomeView() {
       {overview?.partial && <div className="warning-banner">{t('views.home.partial')}</div>}
       <BlockedRunsBanner count={Number(overview?.blockedRuns) || 0} />
       {/* UXP1-S011: one first-run card. A tenant with no agents of its own gets setup as the one primary action, with the
-          agent wizard and Learn beside it; the Learn card only shows once the tenant has agents. */}
+          Build gallery and Learn beside it; the Learn card only shows once the tenant has agents. */}
       {noAgents ? (
         <div className="callout" data-testid="setup-callout">
           <div>
@@ -187,7 +187,7 @@ export default function HomeView() {
             <button type="button" className="button-ghost" onClick={() => navigate(pathFor('learn'))} data-testid="setup-callout-learn" {...tip(t('tips.tours.homeCardOpen'))}>
               {t('tours.homeCard.open')}
             </button>
-            <button type="button" className="button-secondary" onClick={() => navigate(pathFor('agentWizard', 'new'))} data-testid="setup-callout-studio" {...tip(t('tips.views.home.openStudio'))}>
+            <button type="button" className="button-secondary" onClick={() => navigate(pathFor('buildNew'))} data-testid="setup-callout-studio" {...tip(t('tips.views.home.openStudio'))}>
               {t('views.home.openStudio')}
             </button>
             <button type="button" className="button-primary" onClick={() => setWizardOpen(true)} data-testid="setup-callout-run" {...tip(t('tips.nav.setup'))}>

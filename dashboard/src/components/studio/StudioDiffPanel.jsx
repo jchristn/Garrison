@@ -4,6 +4,7 @@ import { Badge } from '../StatusBadge';
 import { RefreshIcon } from '../Icons';
 import { tip } from '../Tooltip';
 import StudioLink from './StudioLink';
+import LazyNetworkDiagram from '../LazyNetworkDiagram';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
@@ -14,6 +15,7 @@ import { enumLabel } from '../../utils/enums';
 import { enumTip } from '../../utils/tips';
 import { formatNumber } from '../../i18n/formatters';
 import { DIFF_CHANGES, diffChangeTone, diffCounts, isDraftOpen, itemKey } from '../../utils/studio';
+import { appliedOrganizationId } from '../../utils/manifestResults';
 import { EmptyNote } from '../States';
 
 /**
@@ -107,11 +109,62 @@ function ApprovalCard({ approvalId, initial, deniedDecide, onDecided }) {
 }
 
 /**
+ * What an applied draft built (BH-007, BH-008): its network diagram, and for each organization the draft held a link to
+ * that organization's Design tab, found from the manifest apply's Organization item (appliedOrganizationId).
+ */
+function AppliedResult({ draft, graph }) {
+  const { t } = useTranslation();
+  const { apiClient } = useAuth();
+  const { tenantId } = useApp();
+  const [result, setResult] = useState(null);
+  const organizations = (draft.items || []).filter((i) => i.kind === 'Organization' && i.operation !== 'Delete').map((i) => i.name);
+  const wanted = organizations.length > 0 && !!draft.manifestApplyId;
+
+  useEffect(() => {
+    if (!wanted || !apiClient?.getManifestApply) return;
+    apiClient
+      .getManifestApply(tenantId, draft.manifestApplyId)
+      .then(setResult)
+      .catch(() => setResult({ items: [] }));
+  }, [apiClient, tenantId, draft.manifestApplyId, wanted]);
+
+  return (
+    <div className="studio-applied-result" data-testid="studio-applied-result">
+      <div className="info-banner" role="status" data-testid="studio-applied">
+        {t('components.studio.diff.applied', { id: draft.manifestApplyId || '-' })}
+      </div>
+      {organizations.length > 0 && (
+        <ul className="studio-applied-links">
+          {organizations.map((name) => {
+            const id = result ? appliedOrganizationId(result, name) : null;
+            return (
+              <li key={name}>
+                {id ? (
+                  <StudioLink to={pathFor('organizations', id, { tab: 'design' })} className="button button-primary button-sm" testId={`studio-applied-org-${name}`} tipText={t('tips.studio.diff.openOrganization')}>
+                    {t('components.studio.diff.openOrganization', { name })}
+                  </StudioLink>
+                ) : (
+                  <StudioLink to={pathFor('organizations')} className="button button-secondary button-sm" testId={`studio-applied-org-${name}`} tipText={t('tips.studio.diff.openOrganizations')}>
+                    {t('components.studio.diff.openOrganizations')}
+                  </StudioLink>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {graph && (graph.nodes || []).length > 0 && <LazyNetworkDiagram graph={graph} height="clamp(320px, 50vh, 560px)" testId="studio-applied-diagram" />}
+    </div>
+  );
+}
+
+/**
  * Diff, validation, and apply for a draft (AD7.10): each item against live configuration (Create, Update, Delete,
  * Unchanged, or Failed, with field changes, the failure, and a stale marker), Validate (a manifest dry run), Request
- * apply with the version read (an approval of kind DraftApply), and the approval with its decision inline.
+ * apply with the version read (an approval of kind DraftApply), and the approval with its decision inline. Once the
+ * draft applies, the result shows what it built as a network diagram, with links to the organizations it created.
  */
-export default function StudioDiffPanel({ draft, diff, onDiff, onReload, blocked = '', deniedDecide = '' }) {
+export default function StudioDiffPanel({ draft, diff, graph = null, onDiff, onReload, blocked = '', deniedDecide = '' }) {
   const { t, i18n } = useTranslation();
   const { apiClient } = useAuth();
   const { tenantId } = useApp();
@@ -256,11 +309,7 @@ export default function StudioDiffPanel({ draft, diff, onDiff, onReload, blocked
           </table>
         </div>
       )}
-      {!open && draft.status === 'Applied' && (
-        <div className="info-banner" role="status" data-testid="studio-applied">
-          {t('components.studio.diff.applied', { id: draft.manifestApplyId || '-' })}
-        </div>
-      )}
+      {!open && draft.status === 'Applied' && <AppliedResult draft={draft} graph={graph} />}
       {approvalId && <ApprovalCard key={approvalId} approvalId={approvalId} initial={requested} deniedDecide={deniedDecide} onDecided={onReload} />}
     </section>
   );

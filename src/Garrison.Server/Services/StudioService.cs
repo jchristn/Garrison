@@ -5,6 +5,7 @@ namespace Garrison.Server.Services
     using System.Linq;
     using System.Security.Cryptography;
     using System.Text;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Garrison.Core.Enumeration;
@@ -81,18 +82,25 @@ namespace Garrison.Server.Services
         #region Public-Methods
 
         /// <summary>
-        /// Start a draft, empty or from an export of an existing app with everything it references.
+        /// Start a draft, empty, from an export of an existing app with everything it references, or seeded with a manifest
+        /// bundle (BH-005). A seeded draft and all its items are created in one call, or nothing is created.
         /// </summary>
         /// <param name="ctx">Caller; the draft belongs to them (or, for a run token, to the person who started the run).</param>
         /// <param name="tenantId">Tenant identifier.</param>
-        /// <param name="request">Title, optional app, optional conversation.</param>
+        /// <param name="request">Title, optional app or manifest, optional conversation.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The draft.</returns>
         /// <exception cref="NotFoundException">Thrown when fromApp names no app.</exception>
+        /// <exception cref="ValidationException">Thrown with ConflictingSeed when fromApp and manifest are both set, or with the
+        /// item codes of <see cref="ItemsFromManifest"/> when a manifest document is refused.</exception>
         public async Task<StudioDraft> CreateAsync(RequestContext ctx, string tenantId, StudioDraftCreateRequest request, CancellationToken token)
         {
             if (ctx == null) throw new ArgumentNullException(nameof(ctx));
             if (request == null) throw new ArgumentNullException(nameof(request));
+            bool seeded = !String.IsNullOrWhiteSpace(request.Manifest);
+            if (seeded && !String.IsNullOrWhiteSpace(request.FromApp)) throw Invalid("manifest", "ConflictingSeed", "Start a draft from an app or from a manifest, not both.");
+            // Every document is checked before anything is written, so a refused one leaves no half-created draft.
+            List<StudioDraftItem> seedItems = seeded ? ItemsFromManifest(request.Manifest, "manifest") : new List<StudioDraftItem>();
             StudioDraft draft = new StudioDraft { TenantId = tenantId, ConversationId = String.IsNullOrWhiteSpace(request.ConversationId) ? null : request.ConversationId };
             Owner(ctx, out string? ownerId, out string? ownerName);
             draft.OwnerUserId = ownerId;
@@ -127,6 +135,14 @@ namespace Garrison.Server.Services
                     draft.Items.Add(new StudioDraftItem { Kind = document.Kind, Name = document.Metadata.Name, Document = text, BaseHash = Hash(text) });
                 }
             }
+            foreach (StudioDraftItem seed in seedItems)
+            {
+                token.ThrowIfCancellationRequested();
+                seed.BaseHash = await LiveHashAsync(tenantId, seed.Kind, seed.Name, token).ConfigureAwait(false);
+                draft.Items.Add(seed);
+            }
+            List<StudioDraftItem> seededApps = seedItems.Where(i => i.Kind == "AgenticApp").ToList();
+            if (seededApps.Count == 1) draft.TargetApp = seededApps[0].Name;
             string title = String.IsNullOrWhiteSpace(request.Title) ? (draft.TargetApp ?? (executive != null ? "Proposal for " + executive.UnitName : "Untitled draft")) : request.Title.Trim();
             draft.Title = title.Length > 256 ? title.Substring(0, 256) : title;
             await _Server.Database.StudioDrafts.CreateAsync(draft, token).ConfigureAwait(false);
@@ -243,8 +259,80 @@ namespace Garrison.Server.Services
         }
 
         /// <summary>
-        /// Draw a draft as a graph (AD7.5): a node per agent and app the draft holds or its apps refer to, the call edges of
-        /// every app in the draft, and the saved positions.
+        /// Turn a manifest bundle into draft items (BH-004, BH-005), with the kind rules of PUT items: every document must be
+        /// a kind a draft holds and have a name, and each kind and name appears once. Pure; nothing is read or written.
+        /// </summary>
+        /// <param name="manifest">Multi-document YAML or JSON.</param>
+        /// <param name="field">Request field named in validation errors, for example manifest.</param>
+        /// <returns>One Upsert item per document, in document order, with normalized documents and no base hash.</returns>
+        /// <exception cref="ValidationException">Thrown with InvalidDocument when the manifest is empty, does not parse, or a
+        /// document has no name; SecretsNotAllowed for a Secret document; UnsupportedKind for another kind a draft cannot
+        /// hold; DuplicateDocument when a kind and name appear twice.</exception>
+        public static List<StudioDraftItem> ItemsFromManifest(string? manifest, string field)
+        {
+            if (String.IsNullOrWhiteSpace(field)) field = "manifest";
+            if (String.IsNullOrWhiteSpace(manifest)) throw Invalid(field, "InvalidDocument", field + " is required: one or more manifest documents.");
+            List<ManifestDocument> documents;
+            try
+            {
+                documents = ManifestParser.Parse(manifest);
+            }
+            catch (Exception e) when (e is ValidationException || e is FormatException || e is InvalidOperationException || e is ArgumentException)
+            {
+                throw Invalid(field, "InvalidDocument", "The manifest does not parse: " + e.Message);
+            }
+            if (documents.Count == 0) throw Invalid(field, "InvalidDocument", "The manifest holds no documents.");
+            List<StudioDraftItem> items = new List<StudioDraftItem>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ManifestDocument document in documents)
+            {
+                string position = "Document " + (document.Index + 1);
+                if (String.Equals(document.Kind, "Secret", StringComparison.OrdinalIgnoreCase))
+                    throw Invalid(field, "SecretsNotAllowed", position + " is a Secret. Drafts never carry secret values; create secrets on the Secrets page and refer to them by name.");
+                string canonicalKind = DraftKinds.FirstOrDefault(k => String.Equals(k, document.Kind, StringComparison.OrdinalIgnoreCase))
+                    ?? throw Invalid(field, "UnsupportedKind", position + " is kind '" + document.Kind + "'. Drafts hold " + String.Join(", ", DraftKinds) + ".");
+                if (String.IsNullOrWhiteSpace(document.Metadata.Name)) throw Invalid(field, "InvalidDocument", position + " (" + canonicalKind + ") has no metadata.name.");
+                string name = document.Metadata.Name.Trim();
+                if (!seen.Add(canonicalKind + "/" + name)) throw Invalid(field, "DuplicateDocument", canonicalKind + "/" + name + " appears more than once.");
+                document.Kind = canonicalKind;
+                document.Metadata.Name = name;
+                items.Add(new StudioDraftItem { Kind = canonicalKind, Name = name, Operation = StudioDraftOperationEnum.Upsert, Document = Normalize(document) });
+            }
+            return items;
+        }
+
+        /// <summary>
+        /// Draw a manifest bundle as a graph without creating anything (BH-004): the same <see cref="Graph"/> over an
+        /// in-memory draft holding one item per document, so every node it holds is marked inDraft. Resolves no live
+        /// resources.
+        /// </summary>
+        /// <param name="manifest">Multi-document YAML or JSON.</param>
+        /// <returns>Graph with an empty draft identifier and version 0.</returns>
+        /// <exception cref="ValidationException">Thrown with the codes of <see cref="ItemsFromManifest"/>, or InvalidDocument
+        /// when a document's spec cannot be read.</exception>
+        public static StudioGraph PreviewGraph(string? manifest)
+        {
+            StudioDraft draft = new StudioDraft { Version = 0 };
+            // Items in kind and name order, as a stored draft reads them back, so the preview draws like the seeded draft.
+            draft.Items.AddRange(ItemsFromManifest(manifest, "manifest").OrderBy(i => i.Kind, StringComparer.Ordinal).ThenBy(i => i.Name, StringComparer.Ordinal));
+            StudioGraph graph;
+            try
+            {
+                graph = Graph(draft);
+            }
+            catch (Exception e) when (e is JsonException || e is ValidationException || e is FormatException || e is InvalidOperationException || e is NotSupportedException)
+            {
+                throw Invalid("manifest", "InvalidDocument", "A document's spec could not be read: " + e.Message);
+            }
+            graph.DraftId = String.Empty;
+            graph.Version = 0;
+            return graph;
+        }
+
+        /// <summary>
+        /// Draw a draft as a graph (AD7.5, BH-006): a node per agent and app the draft holds or its apps refer to, per
+        /// organization and unit, per pipeline, and per keeper (Mandate); the call edges of every app, peer lines between
+        /// units, stage edges of every pipeline, and keeps edges from each keeper to its agent; and the saved positions.
         /// </summary>
         /// <param name="draft">Draft.</param>
         /// <returns>Graph.</returns>
@@ -324,6 +412,42 @@ namespace Garrison.Server.Services
                 }
                 Walk(spec.Units ?? new List<OrgUnitSpec>(), null);
             }
+            foreach (StudioDraftItem item in draft.Items.Where(i => i.Kind == "Pipeline"))
+            {
+                StudioGraphNode pipelineNode = NodeFor("Pipeline", item.Name);
+                pipelineNode.InDraft = true;
+                pipelineNode.Deleted = item.Operation == StudioDraftOperationEnum.Delete;
+                if (item.Operation != StudioDraftOperationEnum.Upsert) continue;
+                PipelineSpec? pipeline = ReadSpec<PipelineSpec>(item.Document);
+                if (pipeline == null) continue;
+                string previous = item.Name;
+                for (int i = 0; i < pipeline.Stages.Count; i++)
+                {
+                    PipelineStageSpec stage = pipeline.Stages[i];
+                    if (stage == null || String.IsNullOrWhiteSpace(stage.Agent)) continue;
+                    string agent = stage.Agent.Trim();
+                    NodeFor("Agent", agent);
+                    graph.Edges.Add(new StudioGraphEdge { Kind = "Stage", Pipeline = item.Name, From = previous, To = agent, Index = i + 1, RequiresReview = stage.RequiresReview ?? false, FanOut = false, Depth = 0 });
+                    previous = agent;
+                }
+            }
+            foreach (StudioDraftItem item in draft.Items.Where(i => i.Kind == "Mandate"))
+            {
+                string key = "Mandate/" + item.Name;
+                if (!nodes.TryGetValue(key, out StudioGraphNode? keeper))
+                {
+                    keeper = new StudioGraphNode { Key = key, Kind = "Keeper", Name = item.Name };
+                    nodes[key] = keeper;
+                }
+                keeper.InDraft = true;
+                keeper.Deleted = item.Operation == StudioDraftOperationEnum.Delete;
+                if (item.Operation != StudioDraftOperationEnum.Upsert) continue;
+                MandateSpec? mandate = ReadSpec<MandateSpec>(item.Document);
+                if (mandate == null || String.IsNullOrWhiteSpace(mandate.Agent)) continue;
+                keeper.Agent = mandate.Agent.Trim();
+                NodeFor("Agent", keeper.Agent);
+                graph.Edges.Add(new StudioGraphEdge { Kind = "Keeps", From = item.Name, To = keeper.Agent, FanOut = false, Depth = 0 });
+            }
             foreach (StudioDraftNode position in draft.Layout)
             {
                 if (nodes.TryGetValue(position.NodeKey, out StudioGraphNode? node))
@@ -332,7 +456,7 @@ namespace Garrison.Server.Services
                     node.Y = position.Y;
                 }
             }
-            graph.Nodes = nodes.Values.OrderBy(n => n.Kind == "Organization" ? 0 : n.Kind == "OrgUnit" ? 1 : n.Kind == "AgenticApp" ? 2 : 3).ThenBy(n => n.Name, StringComparer.Ordinal).ToList();
+            graph.Nodes = nodes.Values.OrderBy(n => NodeOrder(n.Kind)).ThenBy(n => n.Name, StringComparer.Ordinal).ToList();
             return graph;
         }
 
@@ -1167,6 +1291,34 @@ namespace Garrison.Server.Services
             }
             if (unit.Units != null && unit.Units.Count > 0) row["units"] = unit.Units.Select(c => (object?)UnitTree(c)).ToList();
             return row;
+        }
+
+        private static int NodeOrder(string kind)
+        {
+            switch (kind)
+            {
+                case "Organization": return 0;
+                case "OrgUnit": return 1;
+                case "AgenticApp": return 2;
+                case "Pipeline": return 3;
+                case "Keeper": return 5;
+                default: return 4;
+            }
+        }
+
+        private static T? ReadSpec<T>(string documentText) where T : class
+        {
+            // The graph draws what it can read: a pipeline or mandate whose spec does not deserialize is drawn without edges,
+            // and the draft's validation reports the problem.
+            try
+            {
+                List<ManifestDocument> documents = ManifestParser.Parse(documentText);
+                return documents.Count == 0 ? null : Serializer.Deserialize<T>(TemplateValues.ToJson(documents[0].Spec));
+            }
+            catch (Exception e) when (e is JsonException || e is ValidationException || e is FormatException || e is InvalidOperationException || e is NotSupportedException)
+            {
+                return null;
+            }
         }
 
         private static AgenticAppSpec AppSpec(string documentText)

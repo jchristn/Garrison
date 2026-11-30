@@ -255,10 +255,10 @@ describe('API client', () => {
 });
 
 describe('studio page', () => {
-  it('is a visible tab under Agents with a draft workspace at /dashboard/studio/{id}', () => {
-    expect(findPage('studio')).toMatchObject({ hub: 'agents', tab: 'studio', detail: true });
+  it('is the Drafts tab of Build with a draft workspace at /dashboard/studio/{id} (BH-001)', () => {
+    expect(findPage('studio')).toMatchObject({ hub: 'build', tab: 'studio', detail: true });
     expect(findPage('studio').hidden).not.toBe(true);
-    expect(pathFor('studio')).toBe('/dashboard/agents?tab=studio');
+    expect(pathFor('studio')).toBe('/dashboard/build?tab=studio');
     expect(pathFor('studio', 'drf_0001')).toBe('/dashboard/studio/drf_0001');
     expect(PAGE_VIEWS.studio).toBeTruthy();
     expect(DETAIL_VIEWS.studio).toBeTruthy();

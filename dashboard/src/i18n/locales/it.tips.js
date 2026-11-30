@@ -5674,3 +5674,96 @@ tips.views.studio.discardPending = "Elimina definitivamente questa bozza dopo la
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "nav": {
+  "hubs": {
+   "build": "Un unico posto per avviare un agente, un team di agenti o un'organizzazione: scegli un modello, guarda il suo diagramma e ottieni una bozza dello studio da rifinire e applicare."
+  },
+  "tabs": {
+   "buildNew": "La galleria dei modelli: agenti, team di agenti e organizzazioni, ciascuno mostrato come diagramma di rete prima di creare una bozza.",
+   "studio": "Le tue bozze dello studio: ciò che costruisci con l'architetto di agenti, con diagramma, confronto, area di prova e applicazione."
+  }
+ },
+ "build": {
+  "cards": {
+   "wizard": "Mostra cosa fa la procedura guidata agenti. Avviala dall'anteprima.",
+   "blank": "Mostra la bozza vuota che crea questa scheda. Creala dall'anteprima.",
+   "blankOrganization": "Mostra l'organizzazione vuota che crea questa scheda. Dalle un nome nell'anteprima.",
+   "manifest": "Mostra il diagramma di rete e il contenuto di questo modello. Non viene creato nulla finché non lo usi."
+  },
+  "categories": {
+   "all": "Mostra tutti i modelli: prima gli agenti, poi i team, poi le organizzazioni.",
+   "agent": "Mostra i modi per avviare un singolo agente: la procedura guidata o una bozza vuota.",
+   "team": "Mostra i modelli di team: agenti che si chiamano a vicenda dietro un'applicazione.",
+   "organization": "Mostra i modelli di organizzazione: unità, responsabili, membri e custodi."
+  },
+  "preview": {
+   "secretsLink": "Apre Configurazione > Segreti, dove aggiungi i segreti con cui accedono le distribuzioni del modello.",
+   "organizationName": "Il nome di registro della nuova organizzazione, scritto in minuscolo con trattini quando crei la bozza.",
+   "organizationDescription": "Facoltativa. Una frase su a cosa serve l'organizzazione, mostrata nella pagina Organizzazioni.",
+   "draftTitle": "Il titolo della bozza in Crea > Bozze. Lascialo vuoto per usare il nome del modello.",
+   "nameFirst": "Inserisci prima il nome dell'organizzazione, poi crea la bozza.",
+   "use": {
+    "wizard": "Apre la procedura guidata agenti al primo passo, dove descrivi cosa deve fare l'agente.",
+    "blank": "Crea la bozza dello studio e la apre. Puoi scartarla in qualsiasi momento.",
+    "manifest": "Crea una bozza dello studio con tutti i documenti del modello e ne apre il diagramma. Nulla va in produzione finché la bozza non viene approvata e applicata."
+   }
+  },
+  "entry": {
+   "agent": "Apre Crea > Nuovo sulle schede degli agenti: la procedura guidata o un agente vuoto. Il modulo Aggiungi resta disponibile per la modifica diretta.",
+   "team": "Apre Crea > Nuovo sui modelli di team, ciascuno mostrato prima come diagramma. Il modulo Aggiungi resta disponibile per la modifica diretta.",
+   "organization": "Apre Crea > Nuovo sui modelli di organizzazione, ciascuno mostrato prima come diagramma."
+  },
+  "drafts": {
+   "fromTemplate": "Apre Crea > Nuovo, dove un modello riempie la bozza e ne mostra prima il diagramma."
+  },
+  "diagram": {
+   "fit": "Esegue zoom e spostamento in modo che l'intero diagramma stia nella vista.",
+   "zoomIn": "Ingrandisce di un passo. Anche scorrere tenendo premuto Ctrl o Comando esegue lo zoom.",
+   "zoomOut": "Riduce di un passo. Anche scorrere tenendo premuto Ctrl o Comando esegue lo zoom.",
+   "showList": "Mostra le stesse organizzazioni, applicazioni, pipeline e custodi come elenchi annidati.",
+   "showDiagram": "Mostra di nuovo il diagramma di rete al posto degli elenchi.",
+   "closeSummary": "Chiude il pannello dei dettagli. Esc fa lo stesso."
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "Ciò che costruisce la bozza, come diagramma di rete in sola lettura: organizzazioni e unità, applicazioni e le loro chiamate, pipeline e custodi.",
+    "graph": "L'area di disegno modificabile: aggiungi membri e chiamate, modifica unità e proprietà e imposta il runtime per ogni ambiente."
+   },
+   "diagramArchitect": "Apre la chat con l'architetto di agenti, che modifica la bozza per te.",
+   "diagramEdit": "Apre l'area di disegno, dove modifichi tu membri, chiamate, unità e proprietà.",
+   "back": "Torna a Crea > Bozze, l'elenco delle bozze dello studio."
+  },
+  "agentWizard": {
+   "backToBuild": "Torna a Crea > Nuovo, dove la procedura guidata agenti è uno dei modi per iniziare."
+  },
+  "home": {
+   "openStudio": "Apre Crea > Nuovo: scegli un agente, un team o un'organizzazione e guardalo come diagramma prima di creare una bozza."
+  }
+ },
+ "studio": {
+  "diff": {
+   "openOrganization": "Apre l'organizzazione creata da questa bozza nella scheda Progettazione, dove dai forma all'organigramma.",
+   "openOrganizations": "Apre la pagina Organizzazioni. Il risultato dell'applicazione non indicava l'ID dell'organizzazione."
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "open": "Apre Crea > Nuovo sui modelli di organizzazione. Ciascuno riempie una bozza dello studio che verifichi e applichi."
+  }
+ }
+});

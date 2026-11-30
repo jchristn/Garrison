@@ -11411,3 +11411,298 @@ de.trail.entrySurfaces.Eval = 'Evaluierung';
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(de, {
+ "nav": {
+  "hubs": {
+   "build": {
+    "label": "Erstellen",
+    "tip": "Einen Agenten, ein Agententeam oder eine Organisation aus einer Vorlage beginnen"
+   }
+  },
+  "items": {
+   "buildNew": {
+    "label": "Neu",
+    "tip": "Vorlagen für einen Agenten, ein Agententeam oder eine Organisation, jede als Diagramm gezeigt, bevor etwas angelegt wird."
+   },
+   "studio": {
+    "label": "Entwürfe",
+    "tip": "Studio-Entwürfe: was Sie mit dem Agentenarchitekten bauen, mit Diagramm, Vergleich, Testbereich und Anwenden."
+   }
+  }
+ },
+ "build": {
+  "gallery": {
+   "subtitle": "Wählen Sie eine Vorlage, um einen Entwurf zu beginnen. Sie sehen ihn zuerst als Diagramm, und nichts ändert sich, bevor der Entwurf genehmigt und angewendet ist.",
+   "contains": "Was sie enthält",
+   "filterLabel": "Vorlagen zeigen für",
+   "tags": {
+    "wizard": "Geführt",
+    "blank": "Leerer Entwurf",
+    "blankOrganization": "Name nach Wahl"
+   }
+  },
+  "categories": {
+   "all": "Alle",
+   "agent": {
+    "name": "Agent",
+    "body": "Ein Agent, mit dem Agentenarchitekten entworfen oder von Grund auf."
+   },
+   "team": {
+    "name": "Agententeam",
+    "body": "Agenten, die einander hinter einer App aufrufen, bereit zum Ausprobieren im Testbereich."
+   },
+   "organization": {
+    "name": "Organisation",
+    "body": "Einheiten mit Leitungen, Mitgliedern und Wächtern, die von sich aus mit der Arbeit beginnen."
+   }
+  },
+  "templates": {
+   "architect": {
+    "name": "Dem Architekten beschreiben",
+    "body": "Sagen Sie, was der Agent tun soll. Der Agenten-Assistent richtet den Modellzugang ein, entwirft den Agenten mit dem Architekten und führt ihn durch Prüfung, Genehmigung und ein erstes Gespräch."
+   },
+   "blankAgent": {
+    "name": "Leerer Agent",
+    "body": "Ein leerer Entwurf. Fügen Sie selbst Elemente hinzu oder fragen Sie den Architekten im Chat des Entwurfs."
+   },
+   "researchOverview": {
+    "name": "Rechercheüberblick",
+    "body": "Ein Orchestrator verteilt die Arbeit an zwei Rechercheure, ein Autor entwirft den Bericht, und der Dokumentkonverter macht daraus ein PDF."
+   },
+   "supportTriage": {
+    "name": "Support-Triage",
+    "body": "Ein Support-Desk, der einen Klassifikator nach der Warteschlange und eine Wissenssuche nach dem Artikel fragt und dann mit beidem antwortet."
+   },
+   "docConverter": {
+    "name": "Dokumentkonverter",
+    "body": "Ein Agent, der Markdown in Word oder PDF und Word in PDF umwandelt, gestaltet nach einem Referenzdokument."
+   },
+   "multiAgent": {
+    "name": "Planer, Programmierer und Echo",
+    "body": "Drei Agenten auf drei Harnesses: ein Planer auf Claude Code, der Arbeit an einen Programmierer auf Codex und an ein Echo auf dem Fake-Harness abgeben darf."
+   },
+   "fanOut": {
+    "name": "Verteilen und einsammeln",
+    "body": "Ein Orchestrator startet drei Mitglieder mit einem Aufruf und sammelt ihre Antworten ein. Läuft auf dem Fake-Harness und braucht keine Zugangsdaten."
+   },
+   "blankOrganization": {
+    "name": "Leere Organisation",
+    "body": "Eine leere Organisation mit dem Namen Ihrer Wahl. Fügen Sie nach dem Anwenden auf dem Tab Entwurf Einheiten, Leitungen und Mitglieder hinzu."
+   }
+  },
+  "kinds": {
+   "Organization": "Organisationen",
+   "AgenticApp": "Apps",
+   "Pipeline": "Pipelines",
+   "Agent": "Agenten",
+   "Mandate": "Wächter",
+   "Deployment": "Bereitstellungen",
+   "Trigger": "Auslöser",
+   "PromptTemplate": "Prompt-Vorlagen",
+   "HarnessProfile": "Harness-Profile",
+   "McpServer": "MCP-Server",
+   "WorkspaceTemplate": "Arbeitsbereiche",
+   "AgentAsset": "Agenten-Assets",
+   "NotificationEndpoint": "Benachrichtigungsziele"
+  },
+  "preview": {
+   "secrets": "Ihre Bereitstellungen melden sich mit Geheimnissen an, die die Vorlage weglässt: {{secrets}}. Legen Sie sie an, bevor Sie den Entwurf anwenden.",
+   "secretsLink": "Geheimnisse öffnen",
+   "tools": "Ihre Läufe brauchen einen Worker mit diesen Werkzeugen: {{tools}}. Bis ein Worker sie meldet, warten die Läufe.",
+   "keepers": "Diese Vorlage enthält Wächter. Ihre Ticks beginnen, sobald der Entwurf angewendet ist, und jeder Tick ist ein Lauf.",
+   "loading": "Diagramm wird gezeichnet...",
+   "organizationName": "Name der Organisation",
+   "organizationNameHint": "Kleinbuchstaben, Ziffern und Bindestriche.",
+   "organizationNameAs": "Gespeichert als {{name}}.",
+   "organizationDescription": "Beschreibung",
+   "draftTitle": "Titel des Entwurfs",
+   "creating": "Entwurf wird angelegt...",
+   "explain": {
+    "wizard": "Der Assistent führt Sie durch sechs Schritte: Ziel, Modellzugang, Entwurf mit dem Architekten, Prüfung, Genehmigung und ein erstes Gespräch. Seine Arbeit liegt in einem Studio-Entwurf, den Sie jederzeit öffnen können.",
+    "blank": "Sie erhalten einen leeren Studio-Entwurf. Zuerst öffnet sich sein Chat mit dem Agentenarchitekten; Elemente, Zeichenfläche und Testbereich sind einen Tab entfernt.",
+    "blankOrganization": "Sie erhalten einen Studio-Entwurf mit einer Organisation ohne Einheiten. Wenden Sie ihn an und bauen Sie das Organigramm dann auf dem Tab Entwurf der Organisation."
+   },
+   "after": {
+    "wizard": "Öffnet den Agenten-Assistenten.",
+    "blank": "Legt den Entwurf an und öffnet ihn. Nichts geht live, bevor der Entwurf genehmigt ist.",
+    "manifest": "Legt einen Studio-Entwurf mit allem oben Genannten an und öffnet ihn auf dem Tab Diagramm. Nichts geht live, bevor der Entwurf genehmigt ist."
+   },
+   "use": {
+    "wizard": "Agenten-Assistent starten",
+    "blank": "Entwurf anlegen",
+    "manifest": "Diese Vorlage verwenden"
+   }
+  },
+  "entry": {
+   "agent": "Agent erstellen",
+   "team": "Team erstellen",
+   "organization": "Organisation erstellen"
+  },
+  "drafts": {
+   "fromTemplate": "Mit einer Vorlage beginnen"
+  },
+  "diagram": {
+   "kinds": {
+    "Organization": "Organisation",
+    "OrgUnit": "Einheit",
+    "AgenticApp": "App",
+    "Agent": "Agent",
+    "Pipeline": "Pipeline",
+    "Keeper": "Wächter",
+    "Stage": "Stufe",
+    "Group": "Agenten"
+   },
+   "entry": "Einstieg",
+   "lead": "Leitung",
+   "live": "Live",
+   "deleted": "Entfernt",
+   "review": "Prüfung",
+   "fanOut": "verteilt",
+   "noUnits": "Noch keine Einheiten",
+   "noAgents": "Noch keine Agenten",
+   "noMembers": "Noch keine Mitglieder",
+   "appElsewhere": "Die Mitglieder stehen in ihren Einheiten: {{agents}}",
+   "groupTitle": "Agenten ohne Zuordnung",
+   "counts": {
+    "Organization": "Organisationen: {{value}}",
+    "OrgUnit": "Einheiten: {{value}}",
+    "AgenticApp": "Anzahl Apps: {{value}}",
+    "Agent": "Agenten: {{value}}",
+    "Pipeline": "Anzahl Pipelines: {{value}}",
+    "Keeper": "Wächter: {{value}}"
+   },
+   "label": "Netzwerkdiagramm",
+   "hint": "Klicken Sie auf einen Kasten oder eine Karte für Details. Mit gedrückter Strg- oder Befehlstaste scrollen, um zu zoomen.",
+   "toolbar": "Diagrammsteuerung",
+   "fit": "Einpassen",
+   "zoomIn": "Vergrößern",
+   "zoomOut": "Verkleinern",
+   "showList": "Als Liste zeigen",
+   "showDiagram": "Als Diagramm zeigen",
+   "empty": "Noch nichts zu zeichnen. Agenten, Apps, Organisationen, Pipelines und Wächter erscheinen hier.",
+   "aria": {
+    "stage": "Stufe {{index}} von {{pipeline}}: {{agent}}"
+   },
+   "status": {
+    "deleted": "Von diesem Entwurf entfernt",
+    "inDraft": "In diesem Entwurf",
+    "live": "Live, von diesem Entwurf nicht geändert"
+   },
+   "summary": {
+    "label": "Details zu {{name}}",
+    "close": "Details schließen",
+    "reviewYes": "Ein Mensch prüft diese Stufe, bevor die nächste beginnt",
+    "reviewNo": "Keine",
+    "leads": "{{unit}} (Leitung)",
+    "entryOf": "{{app}} (Einstieg)",
+    "stageOf": "{{pipeline}}, Stufe {{index}}",
+    "topUnit": "Spitze des Organigramms",
+    "noLead": "Keine Leitung",
+    "rows": {
+     "status": "Zustand",
+     "units": "Einheiten",
+     "apps": "Apps",
+     "pipelines": "Pipelines",
+     "keepers": "Wächter",
+     "capabilities": "Fähigkeiten",
+     "organization": "Organisation",
+     "reportsTo": "Berichtet an",
+     "lead": "Leitung",
+     "members": "Mitglieder",
+     "entry": "Einstiegsagent",
+     "stages": "Stufen",
+     "agent": "Agent",
+     "pipeline": "Pipeline",
+     "stage": "Stufe",
+     "review": "Prüfschritt",
+     "agents": "Agenten"
+    }
+   },
+   "legend": {
+    "title": "Legende",
+    "organization": "Organisation",
+    "unit": "Einheit",
+    "app": "App",
+    "agent": "Agent",
+    "entry": "Einstiegsagent",
+    "lead": "Leitung einer Einheit",
+    "pipeline": "Pipeline",
+    "stage": "Stufe",
+    "review": "Stufe mit Prüfschritt",
+    "keeper": "Wächter",
+    "live": "Live, nicht in diesem Entwurf",
+    "deleted": "Von diesem Entwurf entfernt",
+    "lines": {
+     "Report": "Berichtet an",
+     "Peer": "Querverbindung",
+     "Call": "Ruft auf",
+     "FanOut": "Ruft verteilt auf",
+     "Stage": "Nächste Stufe",
+     "Keeps": "Betreut"
+    }
+   },
+   "list": {
+    "lead": "Leitung: {{agent}}",
+    "members": "Mitglieder: {{agents}}",
+    "keepers": "Wächter: {{keepers}}",
+    "peers": "Querverbindungen: {{lines}}",
+    "organization": "Organisation {{name}}",
+    "app": "App „{{name}}“",
+    "entry": "Einstiegsagent: {{agent}}",
+    "call": "{{from}} ruft {{to}} auf",
+    "fanOutCall": "{{from}} ruft {{to}} verteilt auf",
+    "pipeline": "Pipeline „{{name}}“",
+    "noStages": "Noch keine Stufen",
+    "keepersHeading": "Wächter",
+    "keeps": "{{keeper}} betreut {{agent}}"
+   }
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "Diagramm",
+    "graph": "Zeichenfläche bearbeiten"
+   },
+   "diagramIntro": "Was dieser Entwurf baut, aus seinen Elementen gezeichnet. Ändern Sie es im Chat mit dem Architekten oder auf der Zeichenfläche.",
+   "diagramArchitect": "Den Architekten fragen",
+   "diagramEdit": "Zeichenfläche bearbeiten",
+   "diagramEmpty": "Dieser Entwurf hat noch nichts zu zeichnen. Bitten Sie den Architekten um einen Agenten, oder fügen Sie Elemente hinzu.",
+   "back": "Zurück zu Erstellen"
+  },
+  "agentWizard": {
+   "backToBuild": "Zurück zu Erstellen"
+  },
+  "home": {
+   "openStudio": "Erstellen öffnen"
+  }
+ },
+ "components": {
+  "studio": {
+   "diff": {
+    "openOrganization": "{{name}} auf dem Tab Entwurf öffnen",
+    "openOrganizations": "Organisationen öffnen"
+   }
+  }
+ },
+ "common": {
+  "states": {
+   "studioHint": "Oder beginnen Sie unter Erstellen: Wählen Sie einen Agenten, ein Team oder eine Organisation aus einer Vorlage und sehen Sie das Diagramm, bevor etwas angelegt wird."
+  }
+ },
+ "wizard": {
+  "studioBuild": "Sobald der Architekt eingerichtet ist, beginnt Erstellen > Neu jeden Agenten, jedes Team und jede Organisation aus einer Vorlage oder einer Beschreibung."
+ }
+});

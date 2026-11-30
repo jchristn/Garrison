@@ -11318,3 +11318,298 @@ zhHant.explainers.secrets.p1 = "密鑰是一個加密的值，例如 API 金鑰�
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+ "nav": {
+  "hubs": {
+   "build": {
+    "label": "建置",
+    "tip": "從範本開始一個代理程式、一組代理程式團隊或一個組織"
+   }
+  },
+  "items": {
+   "buildNew": {
+    "label": "新增",
+    "tip": "代理程式、代理程式團隊和組織的範本，建立任何內容之前都會先以圖呈現。"
+   },
+   "studio": {
+    "label": "草稿",
+    "tip": "工作室草稿：你和代理程式架構師正在建置的內容，含圖、差異、試驗場和套用。"
+   }
+  }
+ },
+ "build": {
+  "gallery": {
+   "subtitle": "選擇一個範本來開始草稿。你會先看到它的圖，草稿獲准並套用之前什麼都不會改變。",
+   "contains": "包含內容",
+   "filterLabel": "顯示以下範本",
+   "tags": {
+    "wizard": "引導式",
+    "blank": "空白草稿",
+    "blankOrganization": "自行命名"
+   }
+  },
+  "categories": {
+   "all": "全部",
+   "agent": {
+    "name": "代理程式",
+    "body": "一個代理程式，可以和代理程式架構師一起設計，也可以從頭開始。"
+   },
+   "team": {
+    "name": "代理程式團隊",
+    "body": "在一個應用程式背後互相呼叫的代理程式，可以直接在試驗場中試用。"
+   },
+   "organization": {
+    "name": "組織",
+    "body": "由負責人、成員和守護者組成的單位，它們會自行開始工作。"
+   }
+  },
+  "templates": {
+   "architect": {
+    "name": "向架構師描述",
+    "body": "說明代理程式要做什麼。代理程式精靈會設定模型存取，與架構師一起設計，並帶你完成檢查、核准和第一次對話。"
+   },
+   "blankAgent": {
+    "name": "空白代理程式",
+    "body": "一份空白草稿。你可以自己新增項目，也可以在草稿的聊天中請架構師處理。"
+   },
+   "researchOverview": {
+    "name": "研究概覽",
+    "body": "協調者把工作分給兩位研究員，撰稿者起草報告，文件轉換器把它轉成 PDF。"
+   },
+   "supportTriage": {
+    "name": "支援分流",
+    "body": "一個支援服務台：向分類器詢問佇列，向知識搜尋詢問文章，再結合兩者回答。"
+   },
+   "docConverter": {
+    "name": "文件轉換器",
+    "body": "一個把 Markdown 轉成 Word 或 PDF、把 Word 轉成 PDF 的代理程式，樣式取自參考文件。"
+   },
+   "multiAgent": {
+    "name": "規劃者、程式設計者和回聲",
+    "body": "三個 harness 上的三個代理程式：Claude Code 上的規劃者可以把工作交給 Codex 上的程式設計者和模擬 harness 上的回聲。"
+   },
+   "fanOut": {
+    "name": "分派與彙整",
+    "body": "協調者一次呼叫就啟動三個成員並彙整它們的回答。它在模擬 harness 上執行，不需要憑證。"
+   },
+   "blankOrganization": {
+    "name": "空白組織",
+    "body": "一個使用你所選名稱的空白組織。套用後在它的設計分頁中新增單位、負責人和成員。"
+   }
+  },
+  "kinds": {
+   "Organization": "組織",
+   "AgenticApp": "應用程式",
+   "Pipeline": "管線",
+   "Agent": "代理程式",
+   "Mandate": "守護者",
+   "Deployment": "部署",
+   "Trigger": "觸發器",
+   "PromptTemplate": "提示範本",
+   "HarnessProfile": "Harness 設定檔",
+   "McpServer": "MCP 伺服器",
+   "WorkspaceTemplate": "工作區",
+   "AgentAsset": "代理程式資產",
+   "NotificationEndpoint": "通知目的地"
+  },
+  "preview": {
+   "secrets": "它的部署使用範本未包含的祕密登入：{{secrets}}。請在套用草稿之前建立它們。",
+   "secretsLink": "開啟祕密",
+   "tools": "它的執行需要具備以下工具的工作節點：{{tools}}。在有工作節點回報這些工具之前，執行會一直等待。",
+   "keepers": "此範本包含守護者。草稿套用後它們的週期就會開始，每個週期都是一次執行。",
+   "loading": "正在繪製圖...",
+   "organizationName": "組織名稱",
+   "organizationNameHint": "小寫字母、數字和連字號。",
+   "organizationNameAs": "將儲存為 {{name}}。",
+   "organizationDescription": "說明",
+   "draftTitle": "草稿標題",
+   "creating": "正在建立草稿...",
+   "explain": {
+    "wizard": "精靈分六個步驟帶你完成：目標、模型存取、與架構師設計、檢查、核准和第一次對話。它的工作保存在一份工作室草稿中，你隨時可以開啟。",
+    "blank": "你會得到一份空白的工作室草稿。最先開啟的是它與代理程式架構師的聊天，項目、畫布和試驗場都在其他分頁。",
+    "blankOrganization": "你會得到一份工作室草稿，其中只有一個還沒有單位的組織。套用它，然後在組織的設計分頁中建立組織圖。"
+   },
+   "after": {
+    "wizard": "開啟代理程式精靈。",
+    "blank": "建立草稿並開啟。草稿獲准之前不會上線任何內容。",
+    "manifest": "建立一份包含以上所有內容的工作室草稿，並在圖分頁中開啟。草稿獲准之前不會上線任何內容。"
+   },
+   "use": {
+    "wizard": "啟動代理程式精靈",
+    "blank": "建立草稿",
+    "manifest": "使用此範本"
+   }
+  },
+  "entry": {
+   "agent": "建置代理程式",
+   "team": "建置團隊",
+   "organization": "建置組織"
+  },
+  "drafts": {
+   "fromTemplate": "從範本開始"
+  },
+  "diagram": {
+   "kinds": {
+    "Organization": "組織",
+    "OrgUnit": "單位",
+    "AgenticApp": "應用程式",
+    "Agent": "代理程式",
+    "Pipeline": "管線",
+    "Keeper": "守護者",
+    "Stage": "階段",
+    "Group": "代理程式清單"
+   },
+   "entry": "入口",
+   "lead": "負責人",
+   "live": "已上線",
+   "deleted": "已移除",
+   "review": "審核",
+   "fanOut": "分派",
+   "noUnits": "尚無單位",
+   "noAgents": "尚無代理程式",
+   "noMembers": "尚無成員",
+   "appElsewhere": "成員畫在各自的單位中：{{agents}}",
+   "groupTitle": "未歸屬的代理程式",
+   "counts": {
+    "Organization": "組織：{{value}}",
+    "OrgUnit": "單位：{{value}}",
+    "AgenticApp": "應用程式：{{value}}",
+    "Agent": "代理程式：{{value}}",
+    "Pipeline": "管線：{{value}}",
+    "Keeper": "守護者：{{value}}"
+   },
+   "label": "網路圖",
+   "hint": "點選方框或卡片查看詳細資料。按住 Ctrl 或 Command 並捲動即可縮放。",
+   "toolbar": "圖的控制項",
+   "fit": "符合視窗",
+   "zoomIn": "放大",
+   "zoomOut": "縮小",
+   "showList": "以清單顯示",
+   "showDiagram": "以圖顯示",
+   "empty": "還沒有可繪製的內容。代理程式、應用程式、組織、管線和守護者會顯示在這裡。",
+   "aria": {
+    "stage": "{{pipeline}} 的第 {{index}} 階段：{{agent}}"
+   },
+   "status": {
+    "deleted": "被此草稿移除",
+    "inDraft": "在此草稿中",
+    "live": "已上線，此草稿未變更"
+   },
+   "summary": {
+    "label": "{{name}} 的詳細資料",
+    "close": "關閉詳細資料",
+    "reviewYes": "下一個階段開始之前，由人審核此階段",
+    "reviewNo": "無",
+    "leads": "{{unit}}（負責人）",
+    "entryOf": "{{app}}（入口）",
+    "stageOf": "{{pipeline}}，第 {{index}} 階段",
+    "topUnit": "組織圖頂層",
+    "noLead": "沒有負責人",
+    "rows": {
+     "status": "狀態",
+     "units": "單位",
+     "apps": "應用程式",
+     "pipelines": "管線",
+     "keepers": "守護者",
+     "capabilities": "能力",
+     "organization": "組織",
+     "reportsTo": "向誰匯報",
+     "lead": "負責人",
+     "members": "成員",
+     "entry": "入口代理程式",
+     "stages": "階段",
+     "agent": "代理程式",
+     "pipeline": "管線",
+     "stage": "階段",
+     "review": "審核關卡",
+     "agents": "代理程式"
+    }
+   },
+   "legend": {
+    "title": "圖例",
+    "organization": "組織",
+    "unit": "單位",
+    "app": "應用程式",
+    "agent": "代理程式",
+    "entry": "入口代理程式",
+    "lead": "單位負責人",
+    "pipeline": "管線",
+    "stage": "階段",
+    "review": "有審核關卡的階段",
+    "keeper": "守護者",
+    "live": "已上線，不在此草稿中",
+    "deleted": "被此草稿移除",
+    "lines": {
+     "Report": "向上匯報",
+     "Peer": "同級連線",
+     "Call": "呼叫",
+     "FanOut": "分派呼叫",
+     "Stage": "下一階段",
+     "Keeps": "守護"
+    }
+   },
+   "list": {
+    "lead": "負責人：{{agent}}",
+    "members": "成員：{{agents}}",
+    "keepers": "守護者：{{keepers}}",
+    "peers": "同級連線：{{lines}}",
+    "organization": "組織 {{name}}",
+    "app": "應用程式 {{name}}",
+    "entry": "入口代理程式：{{agent}}",
+    "call": "{{from}} 呼叫 {{to}}",
+    "fanOutCall": "{{from}} 分派呼叫 {{to}}",
+    "pipeline": "管線 {{name}}",
+    "noStages": "尚無階段",
+    "keepersHeading": "守護者清單",
+    "keeps": "{{keeper}} 守護 {{agent}}"
+   }
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "圖",
+    "graph": "編輯畫布"
+   },
+   "diagramIntro": "此草稿要建置的內容，依它的項目繪製。可以在與架構師的聊天中或編輯畫布上修改。",
+   "diagramArchitect": "詢問架構師",
+   "diagramEdit": "編輯畫布",
+   "diagramEmpty": "此草稿還沒有可繪製的內容。請架構師新增一個代理程式，或自行新增項目。",
+   "back": "返回建置"
+  },
+  "agentWizard": {
+   "backToBuild": "返回建置"
+  },
+  "home": {
+   "openStudio": "開啟建置"
+  }
+ },
+ "components": {
+  "studio": {
+   "diff": {
+    "openOrganization": "在設計中開啟 {{name}}",
+    "openOrganizations": "開啟組織"
+   }
+  }
+ },
+ "common": {
+  "states": {
+   "studioHint": "或者從建置開始：從範本選擇一個代理程式、團隊或組織，建立任何內容之前先看到它的圖。"
+  }
+ },
+ "wizard": {
+  "studioBuild": "架構師設定好之後，建置 > 新增 可以從範本或描述開始任何代理程式、團隊和組織。"
+ }
+});

@@ -294,6 +294,24 @@ export function BotIcon({ size = 18 }) {
   );
 }
 
+/** Build (BH-001): blocks stacked into a structure, for the Build hub. */
+export function BuildIcon({ size = 18 }) {
+  return (
+    <svg {...base(size)}>
+      <rect x="3" y="13" width="8" height="8" rx="1.5" /><rect x="13" y="13" width="8" height="8" rx="1.5" /><rect x="8" y="3" width="8" height="8" rx="1.5" />
+    </svg>
+  );
+}
+
+/** A network of linked nodes, for diagrams (BH-007). */
+export function NetworkIcon({ size = 18 }) {
+  return (
+    <svg {...base(size)}>
+      <circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="19" r="2.5" /><circle cx="19" cy="19" r="2.5" /><path d="M10.8 7.2 6.2 16.8M13.2 7.2l4.6 9.6M7.5 19h9" />
+    </svg>
+  );
+}
+
 export function BoxIcon({ size = 18 }) {
   return (
     <svg {...base(size)}>

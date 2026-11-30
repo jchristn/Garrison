@@ -10965,7 +10965,7 @@
                 "drafts"
               ]
             },
-            "description": "An empty draft. Nothing changes live until a person approves applying it.\n\n`POST /v1.0/api/tenants/{tenantId}/studio/drafts`: Start a studio draft, empty or from an existing app with everything it references. Needs Create on `StudioDraft`. Body: `StudioDraftCreateRequest`. Success: 201 with `StudioDraft`. Errors: 400 when the body fails validation, 401 without a valid token, 403 without the permission.",
+            "description": "An empty draft. Nothing changes live until a person approves applying it.\n\n`POST /v1.0/api/tenants/{tenantId}/studio/drafts`: Start a studio draft, empty, from an existing app with everything it references (`fromApp`), or seeded with a manifest bundle (`manifest`). Needs Create on `StudioDraft`. Body: `StudioDraftCreateRequest`. Success: 201 with `StudioDraft`. Errors: 400 when the body fails validation (`ConflictingSeed` for `fromApp` with `manifest`; `UnsupportedKind`, `SecretsNotAllowed`, `InvalidDocument`, `DuplicateDocument` for a refused document, which creates nothing), 401 without a valid token, 403 without the permission.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Postman draft {{suffix}}\"\n}",
@@ -11322,6 +11322,227 @@
                   "var json = {}; try { json = pm.response.json(); } catch (e) { }",
                   "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('entry', function () { pm.expect(json.nodes.some(function (n) { return n.entryOf && n.entryOf.length === 1; })).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview a graph",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/api/tenants/{{tenantId}}/studio/graph-preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "studio",
+                "graph-preview"
+              ]
+            },
+            "description": "Draws a manifest bundle (here two agents and a two-stage pipeline) as a graph without creating anything, for the Build gallery's preview.\n\n`POST /v1.0/api/tenants/{tenantId}/studio/graph-preview`: Draw a manifest bundle as a studio graph without creating anything (draft kinds only; no secrets). Needs Read on `StudioDraft`. Body: `StudioGraphPreviewRequest`. Success: 200 with `StudioGraph` (`draftId` empty, `version` 0, every node `inDraft`). Errors: 400 when the body fails validation (`UnsupportedKind`, `SecretsNotAllowed`, `InvalidDocument`, `DuplicateDocument` on `manifest`), 401 without a valid token, 403 without the permission.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"manifest\": \"apiVersion: garrison/v1\\nkind: Agent\\nmetadata: { name: pm-writer-{{suffix}} }\\nspec: { displayName: Writer }\\n---\\napiVersion: garrison/v1\\nkind: Agent\\nmetadata: { name: pm-editor-{{suffix}} }\\nspec: { displayName: Editor }\\n---\\napiVersion: garrison/v1\\nkind: Pipeline\\nmetadata: { name: pm-publish-{{suffix}} }\\nspec:\\n  stages:\\n    - { name: draft, agent: pm-writer-{{suffix}} }\\n    - { name: edit, agent: pm-editor-{{suffix}}, requiresReview: true }\\n\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = {}; try { json = pm.response.json(); } catch (e) { }",
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('preview', function () { pm.expect(json.draftId).to.eql(''); pm.expect(json.version).to.eql(0); pm.expect(json.nodes.every(function (n) { return n.inDraft; })).to.eql(true); pm.expect(json.nodes.some(function (n) { return n.kind === 'Pipeline'; })).to.eql(true); });",
+                  "pm.test('stages', function () { var stages = json.edges.filter(function (e) { return e.kind === 'Stage'; }); pm.expect(stages.length).to.eql(2); pm.expect(stages[0].index).to.eql(1); pm.expect(stages[1].requiresReview).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview with a secret is refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/api/tenants/{{tenantId}}/studio/graph-preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "studio",
+                "graph-preview"
+              ]
+            },
+            "description": "A Secret document is refused: drafts and previews never carry secret values.\n\n`POST /v1.0/api/tenants/{tenantId}/studio/graph-preview`: Needs Read on `StudioDraft`. Errors: 400 `SecretsNotAllowed`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"manifest\": \"apiVersion: garrison/v1\\nkind: Secret\\nmetadata: { name: pm-key }\\nspec: { value: not-a-real-value }\\n\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = {}; try { json = pm.response.json(); } catch (e) { }",
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('SecretsNotAllowed', function () { pm.expect(JSON.stringify(json)).to.include('SecretsNotAllowed'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a seeded draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/api/tenants/{{tenantId}}/studio/drafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "studio",
+                "drafts"
+              ]
+            },
+            "description": "Starts a draft with every document of a manifest as an item, in one call, the way a Build template does.\n\n`POST /v1.0/api/tenants/{tenantId}/studio/drafts`: Start a studio draft seeded with a manifest bundle. Needs Create on `StudioDraft`. Body: `StudioDraftCreateRequest` with `manifest`. Success: 201 with `StudioDraft`. Errors: 400 `ConflictingSeed` with `fromApp`, or `UnsupportedKind`, `SecretsNotAllowed`, `InvalidDocument`, `DuplicateDocument` for a refused document (nothing is created), 401 without a valid token, 403 without the permission.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman seeded draft {{suffix}}\",\n  \"manifest\": \"apiVersion: garrison/v1\\nkind: Agent\\nmetadata: { name: pm-writer-{{suffix}} }\\nspec: { displayName: Writer }\\n---\\napiVersion: garrison/v1\\nkind: Agent\\nmetadata: { name: pm-editor-{{suffix}} }\\nspec: { displayName: Editor }\\n---\\napiVersion: garrison/v1\\nkind: Pipeline\\nmetadata: { name: pm-publish-{{suffix}} }\\nspec:\\n  stages:\\n    - { name: draft, agent: pm-writer-{{suffix}} }\\n    - { name: edit, agent: pm-editor-{{suffix}}, requiresReview: true }\\n\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = {}; try { json = pm.response.json(); } catch (e) { }",
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('seeded', function () { pm.expect(json.version).to.eql(1); pm.expect(json.items.length).to.eql(3); });",
+                  "if (json.id !== undefined && json.id !== null) { pm.collectionVariables.set('seededDraftId', json.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the seeded draft graph",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/api/tenants/{{tenantId}}/studio/drafts/{{seededDraftId}}/graph",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "studio",
+                "drafts",
+                "{{seededDraftId}}",
+                "graph"
+              ]
+            },
+            "description": "The seeded draft draws like its preview: a pipeline node with a stage edge per stage.\n\n`GET /v1.0/api/tenants/{tenantId}/studio/drafts/{id}/graph`: Needs Read on `StudioDraft`. Success: 200 with `StudioGraph`. Errors: 401 without a valid token, 403 without the permission, 404 when the `id` is unknown or in another tenant."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = {}; try { json = pm.response.json(); } catch (e) { }",
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('stages', function () { pm.expect(json.edges.filter(function (e) { return e.kind === 'Stage'; }).length).to.eql(2); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Discard the seeded draft",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/api/tenants/{{tenantId}}/studio/drafts/{{seededDraftId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "studio",
+                "drafts",
+                "{{seededDraftId}}"
+              ]
+            },
+            "description": "Discards the seeded draft; nothing it holds was ever applied.\n\n`DELETE /v1.0/api/tenants/{tenantId}/studio/drafts/{id}`: Needs Delete on `StudioDraft`. Success: 204. Errors: 401 without a valid token, 403 without the permission, 404 when the `id` is unknown or in another tenant."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = {}; try { json = pm.response.json(); } catch (e) { }",
+                  "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
                 ]
               }
             }
@@ -34511,6 +34732,11 @@
       "key": "providerApiProfileId",
       "value": "hrn_builtin_provider_api",
       "description": "Identifier of the built-in provider API harness profile, read by Inference endpoint examples and used by the optional provider smoke deployment. Used by 2 requests in Optional provider API smoke (explicit opt-in), Inference endpoint examples (v0.2.0)."
+    },
+    {
+      "key": "seededDraftId",
+      "value": "",
+      "description": "Set from the `id` of the response to Studio Drafts > Create a seeded draft. Used by 2 requests in Studio Drafts."
     }
   ]
 }

@@ -155,17 +155,19 @@ describe('agent wizard state', () => {
 });
 
 describe('agent wizard navigation', () => {
-  it('keeps the wizard as a detail route and Studio visible in the Agents tab bar', () => {
-    expect(findPage('agentWizard')).toMatchObject({ hub: 'agents', detail: true, hidden: true });
+  it('keeps the wizard as a detail route of Build, with the drafts beside the gallery (BH-001)', () => {
+    expect(findPage('agentWizard')).toMatchObject({ hub: 'build', detail: true, hidden: true });
     expect(pathFor('agentWizard', 'new')).toBe('/dashboard/agent-wizard/new');
     expect(pathFor('agentWizard', 'sdr_1', { step: 'access' })).toBe('/dashboard/agent-wizard/sdr_1?step=access');
     expect(DETAIL_VIEWS.agentWizard).toBeTruthy();
-    expect(findHub('agents').tabs.filter((p) => !p.hidden).map((p) => p.id)).toContain('studio');
+    expect(findHub('build').tabs.filter((p) => !p.hidden).map((p) => p.id)).toEqual(['buildNew', 'studio']);
+    expect(findHub('agents').tabs.map((p) => p.id)).not.toContain('studio');
   });
 
-  it('puts an Agent wizard button on the Agents page', () => {
-    const html = renderToStaticMarkup(<MemoryRouter>{agentsConfig.headerActions({ t, navigate: () => {} })}</MemoryRouter>);
-    expect(html).toContain('data-testid="open-agent-wizard"');
-    expect(html).toContain('Agent wizard');
+  it('leads the Agents page with Build > New on the agent cards instead of its own wizard button (BH-008)', () => {
+    expect(agentsConfig.buildCategory).toBe('agent');
+    expect(agentsConfig.headerActions).toBeUndefined();
+    expect(pathFor('buildNew', null, { category: agentsConfig.buildCategory })).toBe('/dashboard/build?category=agent');
+    expect(renderToStaticMarkup(<MemoryRouter><span>{t('build.entry.agent')}</span></MemoryRouter>)).toContain('Build an agent');
   });
 });

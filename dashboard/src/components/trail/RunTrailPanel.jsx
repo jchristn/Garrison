@@ -158,7 +158,7 @@ export default function RunTrailPanel({ runId }) {
             <RefreshIcon /> {t('trail.refresh')}
           </button>
           <button type="button" className="button-secondary button-sm" onClick={exportJson} data-testid="trail-export-json" {...tip(t('tips.trail.exportJson'))}>
-            <DownloadIcon /> {t('trail.exportJson')}
+            <DownloadIcon size={14} /> {t('trail.exportJson')}
           </button>
         </div>
       </div>

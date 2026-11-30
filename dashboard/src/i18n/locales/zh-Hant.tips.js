@@ -5671,3 +5671,96 @@ tips.views.studio.discardPending = "確認後永久刪除此草稿，並取消�
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "nav": {
+  "hubs": {
+   "build": "開始代理程式、代理程式團隊或組織的地方：選擇範本，查看它的圖，得到一份可以修飾並套用的工作室草稿。"
+  },
+  "tabs": {
+   "buildNew": "範本庫：代理程式、代理程式團隊和組織，建立草稿之前每個都以網路圖預覽。",
+   "studio": "你的工作室草稿：你和代理程式架構師正在建置的內容，含圖、差異、試驗場和套用。"
+  }
+ },
+ "build": {
+  "cards": {
+   "wizard": "顯示代理程式精靈會做什麼。可以從預覽中啟動它。",
+   "blank": "顯示此卡片會建立的空白草稿。可以從預覽中建立它。",
+   "blankOrganization": "顯示此卡片會建立的空白組織。在預覽中為它命名。",
+   "manifest": "顯示此範本的網路圖和內容。在你使用它之前不會建立任何內容。"
+  },
+  "categories": {
+   "all": "顯示所有範本：先是代理程式，接著是團隊，最後是組織。",
+   "agent": "顯示開始單一代理程式的方式：引導式精靈或空白草稿。",
+   "team": "顯示團隊範本：在一個應用程式背後互相呼叫的代理程式。",
+   "organization": "顯示組織範本：單位、負責人、成員和守護者。"
+  },
+  "preview": {
+   "secretsLink": "開啟 設定 > 祕密，在那裡新增範本中的部署登入所用的祕密。",
+   "organizationName": "新組織的記錄名稱，建立草稿時會寫成帶連字號的小寫形式。",
+   "organizationDescription": "選填。用一句話說明組織的用途，顯示在組織頁面上。",
+   "draftTitle": "草稿在 建置 > 草稿 中的標題。留空則使用範本名稱。",
+   "nameFirst": "請先輸入組織名稱，再建立草稿。",
+   "use": {
+    "wizard": "在第一個步驟開啟代理程式精靈，你在那裡描述代理程式要做什麼。",
+    "blank": "建立工作室草稿並開啟。你可以隨時捨棄它。",
+    "manifest": "建立一份包含範本所有文件的工作室草稿並開啟它的圖。草稿獲准並套用之前不會上線任何內容。"
+   }
+  },
+  "entry": {
+   "agent": "在代理程式卡片上開啟 建置 > 新增：代理程式精靈或空白代理程式。新增表單仍可用於直接編輯。",
+   "team": "在團隊範本上開啟 建置 > 新增，每個範本都會先以圖顯示。新增表單仍可用於直接編輯。",
+   "organization": "在組織範本上開啟 建置 > 新增，每個範本都會先以圖顯示。"
+  },
+  "drafts": {
+   "fromTemplate": "開啟 建置 > 新增，範本會填入草稿並先顯示它的圖。"
+  },
+  "diagram": {
+   "fit": "縮放並平移，讓整張圖都顯示在畫面中。",
+   "zoomIn": "放大一級。按住 Ctrl 或 Command 捲動也可以縮放。",
+   "zoomOut": "縮小一級。按住 Ctrl 或 Command 捲動也可以縮放。",
+   "showList": "以巢狀清單顯示同樣的組織、應用程式、管線和守護者。",
+   "showDiagram": "不再顯示清單，重新顯示網路圖。",
+   "closeSummary": "關閉詳細資料面板。按 Escape 鍵也一樣。"
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "以唯讀網路圖顯示草稿要建置的內容：組織和單位、應用程式及其呼叫、管線和守護者。",
+    "graph": "可編輯的畫布：新增成員和呼叫，編輯單位和屬性，並為每個環境設定執行階段。"
+   },
+   "diagramArchitect": "開啟與代理程式架構師的聊天，由它為你修改草稿。",
+   "diagramEdit": "開啟編輯畫布，你可以在那裡親自修改成員、呼叫、單位和屬性。",
+   "back": "返回 建置 > 草稿，也就是工作室草稿清單。"
+  },
+  "agentWizard": {
+   "backToBuild": "返回 建置 > 新增，代理程式精靈是開始的方式之一。"
+  },
+  "home": {
+   "openStudio": "開啟 建置 > 新增：選擇一個代理程式、團隊或組織，在建立草稿之前先看到它的圖。"
+  }
+ },
+ "studio": {
+  "diff": {
+   "openOrganization": "在設計分頁中開啟此草稿建立的組織，在那裡調整組織圖。",
+   "openOrganizations": "開啟組織頁面。套用結果中沒有提供組織的 ID。"
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "open": "在組織範本上開啟 建置 > 新增。每個範本都會填入一份工作室草稿，由你檢查並套用。"
+  }
+ }
+});

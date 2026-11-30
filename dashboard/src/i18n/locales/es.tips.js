@@ -5674,3 +5674,96 @@ tips.views.studio.discardPending = "Elimina permanentemente este borrador tras c
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "nav": {
+  "hubs": {
+   "build": "Un solo lugar para empezar un agente, un equipo de agentes o una organización: elige una plantilla, mira su diagrama y obtén un borrador del estudio para pulir y aplicar."
+  },
+  "tabs": {
+   "buildNew": "La galería de plantillas: agentes, equipos de agentes y organizaciones, cada una con su diagrama de red antes de crear un borrador.",
+   "studio": "Tus borradores del estudio: lo que construyes con el arquitecto de agentes, con su diagrama, comparación, zona de pruebas y aplicación."
+  }
+ },
+ "build": {
+  "cards": {
+   "wizard": "Muestra qué hace el asistente de agentes. Inícialo desde la vista previa.",
+   "blank": "Muestra el borrador vacío que crea esta tarjeta. Créalo desde la vista previa.",
+   "blankOrganization": "Muestra la organización vacía que crea esta tarjeta. Ponle nombre en la vista previa.",
+   "manifest": "Muestra el diagrama de red y el contenido de esta plantilla. No se crea nada hasta que la usas."
+  },
+  "categories": {
+   "all": "Mostrar todas las plantillas: primero agentes, luego equipos y luego organizaciones.",
+   "agent": "Mostrar las formas de empezar un solo agente: el asistente guiado o un borrador vacío.",
+   "team": "Mostrar las plantillas de equipo: agentes que se llaman entre sí detrás de una aplicación.",
+   "organization": "Mostrar las plantillas de organización: unidades, responsables, miembros y guardianes."
+  },
+  "preview": {
+   "secretsLink": "Abre Configuración > Secretos, donde añades los secretos con los que inician sesión los despliegues de la plantilla.",
+   "organizationName": "El nombre de registro de la nueva organización, escrito en minúsculas con guiones al crear el borrador.",
+   "organizationDescription": "Opcional. Una frase sobre para qué sirve la organización, que se muestra en la página Organizaciones.",
+   "draftTitle": "El título del borrador en Crear > Borradores. Déjalo vacío para usar el nombre de la plantilla.",
+   "nameFirst": "Escribe primero el nombre de la organización y luego crea el borrador.",
+   "use": {
+    "wizard": "Abre el asistente de agentes en su primer paso, donde describes qué debe hacer el agente.",
+    "blank": "Crea el borrador del estudio y lo abre. Puedes descartarlo cuando quieras.",
+    "manifest": "Crea un borrador del estudio con todos los documentos de la plantilla y abre su diagrama. Nada entra en producción hasta que el borrador se aprueba y se aplica."
+   }
+  },
+  "entry": {
+   "agent": "Abre Crear > Nuevo en las tarjetas de agente: el asistente de agentes o un agente en blanco. El formulario Añadir sigue disponible para editar directamente.",
+   "team": "Abre Crear > Nuevo en las plantillas de equipo, cada una mostrada primero como diagrama. El formulario Añadir sigue disponible para editar directamente.",
+   "organization": "Abre Crear > Nuevo en las plantillas de organización, cada una mostrada primero como diagrama."
+  },
+  "drafts": {
+   "fromTemplate": "Abre Crear > Nuevo, donde una plantilla rellena el borrador y muestra primero su diagrama."
+  },
+  "diagram": {
+   "fit": "Hace zoom y desplaza la vista para que quepa el diagrama entero.",
+   "zoomIn": "Acerca un paso. Desplazar con Ctrl o Comando pulsado también hace zoom.",
+   "zoomOut": "Aleja un paso. Desplazar con Ctrl o Comando pulsado también hace zoom.",
+   "showList": "Muestra las mismas organizaciones, aplicaciones, canalizaciones y guardianes como listas anidadas.",
+   "showDiagram": "Vuelve a mostrar el diagrama de red en lugar de las listas.",
+   "closeSummary": "Cierra el panel de detalles. Escape hace lo mismo."
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "Lo que construye el borrador, como diagrama de red de solo lectura: organizaciones y unidades, aplicaciones y sus llamadas, canalizaciones y guardianes.",
+    "graph": "El lienzo editable: añade miembros y llamadas, edita unidades y propiedades, y define el entorno de ejecución de cada entorno."
+   },
+   "diagramArchitect": "Abre el chat con el arquitecto de agentes, que cambia el borrador por ti.",
+   "diagramEdit": "Abre el lienzo de edición, donde cambias tú mismo miembros, llamadas, unidades y propiedades.",
+   "back": "Volver a Crear > Borradores, la lista de borradores del estudio."
+  },
+  "agentWizard": {
+   "backToBuild": "Volver a Crear > Nuevo, donde el asistente de agentes es una de las formas de empezar."
+  },
+  "home": {
+   "openStudio": "Abre Crear > Nuevo: elige un agente, un equipo o una organización y míralo como diagrama antes de crear un borrador."
+  }
+ },
+ "studio": {
+  "diff": {
+   "openOrganization": "Abre la organización que creó este borrador en su pestaña Diseño, donde das forma al organigrama.",
+   "openOrganizations": "Abre la página Organizaciones. El resultado de la aplicación no indicó el ID de la organización."
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "open": "Abre Crear > Nuevo en las plantillas de organización. Cada una rellena un borrador del estudio que revisas y aplicas."
+  }
+ }
+});

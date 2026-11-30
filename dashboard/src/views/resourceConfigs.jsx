@@ -37,7 +37,7 @@ import { ASSET_KINDS } from '../utils/assets';
 import CapabilityDetail, { CapabilityHints, CapabilitySource } from '../components/CapabilityDetail';
 import CapabilityRefreshModal from '../components/CapabilityRefreshModal';
 import { holds, loadCallerPermissions } from '../utils/apps';
-import { PlusIcon, RefreshIcon, WandIcon } from '../components/Icons';
+import { PlusIcon, RefreshIcon } from '../components/Icons';
 import { translateServerText } from '../utils/serverText';
 import {
   CAPABILITY_KINDS,
@@ -1219,14 +1219,9 @@ export const usageQuotasConfig = {
 
 export const agentsConfig = {
   id: 'agents',
-  // An empty list points to the agent wizard as well as to Add (AD12.12).
-  studioEmptyState: true,
-  // The agent wizard: a guided path from a description to approved agents with working dev deployments.
-  headerActions: ({ t, navigate }) => (
-    <button type="button" className="button-primary" onClick={() => navigate(pathFor('agentWizard', 'new'))} data-testid="open-agent-wizard" {...tip(t('tips.resources.agents.wizard'))}>
-      <WandIcon /> {t('resources.agents.wizard')}
-    </button>
-  ),
+  // BH-008: the primary New action is Build > New filtered to agents (the gallery, with the agent wizard as its first
+  // card); Add stays for direct editing. An empty list points there too.
+  buildCategory: 'agent',
   explainer: 'agents',
   explainerDiagram: () => <AgentRelationDiagram />,
   api: tenantApi('listAgents', 'createAgent', 'updateAgent', 'deleteAgent'),
@@ -1452,8 +1447,8 @@ function trustBadge(t, r, tenant) {
 
 export const deploymentsConfig = {
   id: 'deployments',
-  // An empty list points to the agent wizard as well as to Add (AD12.12).
-  studioEmptyState: true,
+  // BH-008: the primary New action is Build > New filtered to agents; Add stays for direct editing.
+  buildCategory: 'agent',
   explainer: 'deployments',
   explainerDiagram: () => <AgentRelationDiagram />,
   api: tenantApi('listDeployments', 'createDeployment', 'updateDeployment', 'deleteDeployment'),

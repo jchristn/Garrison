@@ -27,6 +27,21 @@ export const NAV_SECTIONS = [
     key: 'operate',
     items: [
       { key: 'home', slug: 'home', icon: 'HomeIcon', page: { id: 'home', slug: 'home' } },
+      // BH-001: one place to build an agent, a team of agents, or an organization. New is the template gallery
+      // (?category= filters it); Drafts is the studio drafts list. A draft's workspace stays at /dashboard/studio/<id>,
+      // and the legacy /dashboard/studio redirects to Build > Drafts. The agent wizard is a route-only tab of Build,
+      // launched from the gallery's "Describe it to the architect" card.
+      {
+        key: 'build',
+        slug: 'build',
+        icon: 'BuildIcon',
+        tabs: [
+          { id: 'buildNew', slug: 'build' },
+          { id: 'studio', slug: 'studio', detail: true },
+          // The agent wizard: /dashboard/agent-wizard/new starts one, /dashboard/agent-wizard/<draftId> continues it.
+          { id: 'agentWizard', slug: 'agent-wizard', detail: true, hidden: true }
+        ]
+      },
       { key: 'invoke', slug: 'invoke', icon: 'SendIcon', page: { id: 'invoke', slug: 'invoke' } },
       {
         key: 'agents',
@@ -34,8 +49,6 @@ export const NAV_SECTIONS = [
         icon: 'BotIcon',
         tabs: [
           { id: 'agents', slug: 'agents', detail: true },
-          // Agent Studio is always in the Agents tab bar; individual drafts open their own workspace.
-          { id: 'studio', slug: 'studio', detail: true },
           // Agent architects: reusable deployments of agent-architect that any studio draft can use.
           { id: 'architects', slug: 'architects' },
           { id: 'deployments', slug: 'deployments' },
@@ -46,9 +59,7 @@ export const NAV_SECTIONS = [
           // AD4.8: the capability catalog (agents, MCP tools, harness built-ins) with cost and latency hints.
           { id: 'capabilities', slug: 'capabilities' },
           // AD6.11: agentic apps, groups of agents behind one end-user chat UI at /apps/{slug}/.
-          { id: 'apps', slug: 'apps' },
-          // The agent wizard: /dashboard/agent-wizard/new starts one, /dashboard/agent-wizard/<draftId> continues it.
-          { id: 'agentWizard', slug: 'agent-wizard', detail: true, hidden: true }
+          { id: 'apps', slug: 'apps' }
         ]
       },
       // AA1.16: autonomous agents, in the order they are set up. Keepers are mandates an agent keeps on a wake schedule;

@@ -1384,6 +1384,36 @@ await check("studio draft: items, graph, diff, request-apply, and apply", async 
     await client.agents.delete(live.id);
   }
 });
+await check("studio graph preview and manifest seed", async () => {
+  const writer = `sdk-js-preview-writer-${suffix}`;
+  const editor = `sdk-js-preview-editor-${suffix}`;
+  const pipeline = `sdk-js-preview-pipe-${suffix}`;
+  const manifest =
+    `apiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: ${writer}\n  description: x\nspec:\n  displayName: x\n` +
+    `---\napiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: ${editor}\n  description: x\nspec:\n  displayName: x\n` +
+    `---\napiVersion: garrison/v1\nkind: Pipeline\nmetadata:\n  name: ${pipeline}\nspec:\n  stages:\n` +
+    `    - name: first\n      agent: ${writer}\n    - name: second\n      agent: ${editor}\n      requiresReview: true\n`;
+  const preview = await client.studioDrafts.previewGraph(manifest);
+  require(preview.draftId === "" && preview.version === 0 && preview.nodes.length > 0 && preview.nodes.every((n) => n.inDraft), `preview ${JSON.stringify(preview)}`);
+  require(preview.nodes.some((n) => n.kind === "Pipeline" && n.key === `Pipeline/${pipeline}`), `pipeline node ${JSON.stringify(preview.nodes)}`);
+  const first = preview.edges.find((e) => e.kind === "Stage" && e.index === 1);
+  const second = preview.edges.find((e) => e.kind === "Stage" && e.index === 2);
+  require(first && first.from === pipeline && first.to === writer && first.pipeline === pipeline && first.depth === 0 && first.fanOut === false, `stage 1 edge ${JSON.stringify(first)}`);
+  require(second && second.from === writer && second.to === editor && second.requiresReview === true, `stage 2 edge ${JSON.stringify(second)}`);
+  let secretCode;
+  try {
+    await client.studioDrafts.previewGraph("apiVersion: garrison/v1\nkind: Secret\nmetadata:\n  name: sdk-js-preview-secret\nspec:\n  value: x\n");
+  } catch (e) { if (!(e instanceof GarrisonError) || e.statusCode !== 400) throw e; secretCode = e.fieldCodes?.manifest; }
+  require(secretCode === "SecretsNotAllowed", `secret preview fieldCode ${secretCode}`);
+  const seeded = await client.studioDrafts.create({ title: `sdk js seeded ${suffix}`, manifest });
+  try {
+    require(seeded.items.length === 3 && seeded.status === "Open", `seeded ${JSON.stringify(seeded)}`);
+    const graph = await client.studioDrafts.graph(seeded.id);
+    require(graph.edges.filter((e) => e.kind === "Stage").length === 2, `seeded edges ${JSON.stringify(graph.edges)}`);
+  } finally {
+    await client.studioDrafts.delete(seeded.id).catch(() => undefined);
+  }
+});
 await check("architect prompts", async () => {
   const prompts = (await client.studioDrafts.listArchitectPrompts()).objects;
   require(prompts.length > 0 && prompts[0].name === "builtin/agent-architect" && prompts[0].isBuiltIn === true, `architect prompts ${JSON.stringify(prompts[0])}`);

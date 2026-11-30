@@ -493,3 +493,4 @@ export function unitsOfMandate(index, mandateId) {
   if (!mandateId) return [];
   return (index || []).filter((u) => u.leadMandateId === mandateId || (u.members || []).some((m) => m.mandateId === mandateId));
 }
+

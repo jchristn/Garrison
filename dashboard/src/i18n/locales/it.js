@@ -11364,3 +11364,298 @@ it.explainers.secrets.p1 = "Un segreto è un valore cifrato, come una chiave API
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(it, {
+ "nav": {
+  "hubs": {
+   "build": {
+    "label": "Crea",
+    "tip": "Avvia un agente, un team di agenti o un'organizzazione da un modello"
+   }
+  },
+  "items": {
+   "buildNew": {
+    "label": "Nuovo",
+    "tip": "Modelli per un agente, un team di agenti o un'organizzazione, ciascuno mostrato come diagramma prima di creare qualcosa."
+   },
+   "studio": {
+    "label": "Bozze",
+    "tip": "Bozze dello studio: ciò che costruisci con l'architetto di agenti, con diagramma, confronto, area di prova e applicazione."
+   }
+  }
+ },
+ "build": {
+  "gallery": {
+   "subtitle": "Scegli un modello per iniziare una bozza. Prima la vedi come diagramma, e nulla cambia finché la bozza non viene approvata e applicata.",
+   "contains": "Cosa contiene",
+   "filterLabel": "Mostra i modelli per",
+   "tags": {
+    "wizard": "Guidato",
+    "blank": "Bozza vuota",
+    "blankOrganization": "Nome a scelta"
+   }
+  },
+  "categories": {
+   "all": "Tutti",
+   "agent": {
+    "name": "Agente",
+    "body": "Un agente, progettato con l'architetto di agenti o da zero."
+   },
+   "team": {
+    "name": "Team di agenti",
+    "body": "Agenti che si chiamano a vicenda dietro un'applicazione, pronti da provare nell'area di prova."
+   },
+   "organization": {
+    "name": "Organizzazione",
+    "body": "Unità con responsabili, membri e custodi che si mettono al lavoro da soli."
+   }
+  },
+  "templates": {
+   "architect": {
+    "name": "Descrivilo all'architetto",
+    "body": "Di' cosa deve fare l'agente. La procedura guidata configura l'accesso al modello, lo progetta con l'architetto e lo accompagna in verifica, approvazione e una prima conversazione."
+   },
+   "blankAgent": {
+    "name": "Agente vuoto",
+    "body": "Una bozza vuota. Aggiungi tu gli elementi o chiedili all'architetto nella chat della bozza."
+   },
+   "researchOverview": {
+    "name": "Panoramica di ricerca",
+    "body": "Un orchestratore distribuisce il lavoro a due ricercatori, un redattore scrive il rapporto e il convertitore di documenti lo trasforma in PDF."
+   },
+   "supportTriage": {
+    "name": "Smistamento del supporto",
+    "body": "Uno sportello di supporto che chiede la coda a un classificatore e l'articolo a una ricerca nella knowledge base, poi risponde con entrambi."
+   },
+   "docConverter": {
+    "name": "Convertitore di documenti",
+    "body": "Un agente che converte Markdown in Word o PDF, e Word in PDF, con lo stile di un documento di riferimento."
+   },
+   "multiAgent": {
+    "name": "Pianificatore, programmatore ed eco",
+    "body": "Tre agenti su tre harness: un pianificatore su Claude Code che può passare lavoro a un programmatore su Codex e a un eco sull'harness fittizio."
+   },
+   "fanOut": {
+    "name": "Distribuisci e raccogli",
+    "body": "Un orchestratore avvia tre membri con una sola chiamata e ne raccoglie le risposte. Gira sull'harness fittizio e non richiede credenziali."
+   },
+   "blankOrganization": {
+    "name": "Organizzazione vuota",
+    "body": "Un'organizzazione vuota con il nome che scegli. Aggiungi unità, responsabili e membri nella scheda Progettazione dopo l'applicazione."
+   }
+  },
+  "kinds": {
+   "Organization": "Organizzazioni",
+   "AgenticApp": "Applicazioni",
+   "Pipeline": "Pipeline di agenti",
+   "Agent": "Agenti",
+   "Mandate": "Custodi",
+   "Deployment": "Distribuzioni",
+   "Trigger": "Attivatori",
+   "PromptTemplate": "Modelli di prompt",
+   "HarnessProfile": "Profili harness",
+   "McpServer": "Server MCP",
+   "WorkspaceTemplate": "Aree di lavoro",
+   "AgentAsset": "Asset degli agenti",
+   "NotificationEndpoint": "Destinazioni delle notifiche"
+  },
+  "preview": {
+   "secrets": "Le sue distribuzioni accedono con segreti che il modello non include: {{secrets}}. Creali prima di applicare la bozza.",
+   "secretsLink": "Apri Segreti",
+   "tools": "Le sue esecuzioni richiedono un worker con questi strumenti: {{tools}}. Finché un worker non li segnala, le esecuzioni restano in attesa.",
+   "keepers": "Questo modello contiene custodi. I loro cicli partono non appena la bozza viene applicata, e ogni ciclo è un'esecuzione.",
+   "loading": "Disegno del diagramma...",
+   "organizationName": "Nome dell'organizzazione",
+   "organizationNameHint": "Lettere minuscole, cifre e trattini.",
+   "organizationNameAs": "Salvata come {{name}}.",
+   "organizationDescription": "Descrizione",
+   "draftTitle": "Titolo della bozza",
+   "creating": "Creazione della bozza...",
+   "explain": {
+    "wizard": "La procedura guidata ti accompagna in sei passi: l'obiettivo, l'accesso al modello, la progettazione con l'architetto, la verifica, l'approvazione e una prima conversazione. Il suo lavoro resta in una bozza dello studio che puoi aprire in qualsiasi momento.",
+    "blank": "Ottieni una bozza dello studio vuota. Si apre prima la sua chat con l'architetto di agenti; elementi, area di disegno e area di prova sono a una scheda di distanza.",
+    "blankOrganization": "Ottieni una bozza dello studio con un'organizzazione ancora senza unità. Applicala, poi costruisci l'organigramma nella scheda Progettazione dell'organizzazione."
+   },
+   "after": {
+    "wizard": "Apre la procedura guidata agenti.",
+    "blank": "Crea la bozza e la apre. Nulla va in produzione finché la bozza non viene approvata.",
+    "manifest": "Crea una bozza dello studio con tutto quanto sopra e la apre sulla scheda Diagramma. Nulla va in produzione finché la bozza non viene approvata."
+   },
+   "use": {
+    "wizard": "Avvia la procedura guidata",
+    "blank": "Crea la bozza",
+    "manifest": "Usa questo modello"
+   }
+  },
+  "entry": {
+   "agent": "Crea un agente",
+   "team": "Crea un team",
+   "organization": "Crea un'organizzazione"
+  },
+  "drafts": {
+   "fromTemplate": "Parti da un modello"
+  },
+  "diagram": {
+   "kinds": {
+    "Organization": "Organizzazione",
+    "OrgUnit": "Unità",
+    "AgenticApp": "Applicazione",
+    "Agent": "Agente",
+    "Pipeline": "Pipeline di agenti",
+    "Keeper": "Custode",
+    "Stage": "Fase",
+    "Group": "Agenti"
+   },
+   "entry": "Ingresso",
+   "lead": "Responsabile",
+   "live": "In produzione",
+   "deleted": "Rimosso",
+   "review": "Verifica",
+   "fanOut": "in parallelo",
+   "noUnits": "Ancora nessuna unità",
+   "noAgents": "Ancora nessun agente",
+   "noMembers": "Ancora nessun membro",
+   "appElsewhere": "I membri sono disegnati nelle loro unità: {{agents}}",
+   "groupTitle": "Agenti non assegnati",
+   "counts": {
+    "Organization": "Organizzazioni: {{value}}",
+    "OrgUnit": "Unità: {{value}}",
+    "AgenticApp": "Applicazioni: {{value}}",
+    "Agent": "Agenti: {{value}}",
+    "Pipeline": "Pipeline di agenti: {{value}}",
+    "Keeper": "Custodi: {{value}}"
+   },
+   "label": "Diagramma di rete",
+   "hint": "Fai clic su un riquadro o una scheda per i dettagli. Tieni premuto Ctrl o Comando e scorri per lo zoom.",
+   "toolbar": "Comandi del diagramma",
+   "fit": "Adatta",
+   "zoomIn": "Ingrandisci",
+   "zoomOut": "Riduci",
+   "showList": "Mostra come elenco",
+   "showDiagram": "Mostra come diagramma",
+   "empty": "Ancora niente da disegnare. Qui compaiono agenti, applicazioni, organizzazioni, pipeline e custodi.",
+   "aria": {
+    "stage": "Fase {{index}} di {{pipeline}}: {{agent}}"
+   },
+   "status": {
+    "deleted": "Rimosso da questa bozza",
+    "inDraft": "In questa bozza",
+    "live": "In produzione, non modificato da questa bozza"
+   },
+   "summary": {
+    "label": "Dettagli di {{name}}",
+    "close": "Chiudi i dettagli",
+    "reviewYes": "Una persona verifica questa fase prima che inizi la successiva",
+    "reviewNo": "Nessuna",
+    "leads": "{{unit}} (responsabile)",
+    "entryOf": "{{app}} (ingresso)",
+    "stageOf": "{{pipeline}}, fase {{index}}",
+    "topUnit": "Vertice dell'organigramma",
+    "noLead": "Nessun responsabile",
+    "rows": {
+     "status": "Stato",
+     "units": "Unità",
+     "apps": "Applicazioni",
+     "pipelines": "Pipeline di agenti",
+     "keepers": "Custodi",
+     "capabilities": "Capacità",
+     "organization": "Organizzazione",
+     "reportsTo": "Riporta a",
+     "lead": "Responsabile",
+     "members": "Membri",
+     "entry": "Agente di ingresso",
+     "stages": "Fasi",
+     "agent": "Agente",
+     "pipeline": "Pipeline di agenti",
+     "stage": "Fase",
+     "review": "Punto di verifica",
+     "agents": "Agenti"
+    }
+   },
+   "legend": {
+    "title": "Legenda",
+    "organization": "Organizzazione",
+    "unit": "Unità",
+    "app": "Applicazione",
+    "agent": "Agente",
+    "entry": "Agente di ingresso",
+    "lead": "Responsabile di unità",
+    "pipeline": "Pipeline di agenti",
+    "stage": "Fase",
+    "review": "Fase con punto di verifica",
+    "keeper": "Custode",
+    "live": "In produzione, fuori da questa bozza",
+    "deleted": "Rimosso da questa bozza",
+    "lines": {
+     "Report": "Riporta a",
+     "Peer": "Collegamento tra pari",
+     "Call": "Chiama",
+     "FanOut": "Chiama in parallelo",
+     "Stage": "Fase successiva",
+     "Keeps": "Sorveglia"
+    }
+   },
+   "list": {
+    "lead": "Responsabile: {{agent}}",
+    "members": "Membri: {{agents}}",
+    "keepers": "Custodi: {{keepers}}",
+    "peers": "Collegamenti tra pari: {{lines}}",
+    "organization": "Organizzazione {{name}}",
+    "app": "Applicazione {{name}}",
+    "entry": "Agente di ingresso: {{agent}}",
+    "call": "{{from}} chiama {{to}}",
+    "fanOutCall": "{{from}} chiama {{to}} in parallelo",
+    "pipeline": "Pipeline di agenti {{name}}",
+    "noStages": "Ancora nessuna fase",
+    "keepersHeading": "Custodi",
+    "keeps": "{{keeper}} sorveglia {{agent}}"
+   }
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "Diagramma",
+    "graph": "Modifica area di disegno"
+   },
+   "diagramIntro": "Ciò che questa bozza costruisce, disegnato dai suoi elementi. Modificalo nella chat con l'architetto o nell'area di disegno.",
+   "diagramArchitect": "Chiedi all'architetto",
+   "diagramEdit": "Modifica area di disegno",
+   "diagramEmpty": "Questa bozza non ha ancora niente da disegnare. Chiedi un agente all'architetto o aggiungi elementi.",
+   "back": "Torna a Crea"
+  },
+  "agentWizard": {
+   "backToBuild": "Torna a Crea"
+  },
+  "home": {
+   "openStudio": "Apri Crea"
+  }
+ },
+ "components": {
+  "studio": {
+   "diff": {
+    "openOrganization": "Apri {{name}} in Progettazione",
+    "openOrganizations": "Apri Organizzazioni"
+   }
+  }
+ },
+ "common": {
+  "states": {
+   "studioHint": "Oppure inizia in Crea: scegli un agente, un team o un'organizzazione da un modello e guardalo come diagramma prima di creare qualcosa."
+  }
+ },
+ "wizard": {
+  "studioBuild": "Una volta configurato l'architetto, Crea > Nuovo avvia ogni agente, team e organizzazione da un modello o da una descrizione."
+ }
+});

@@ -377,8 +377,14 @@ export interface StudioDraft extends Json {
 /** Options for {@link StudioDrafts.list}. mine lists only your own drafts. */
 export interface StudioDraftListQuery extends EnumerationQuery { mine?: boolean; }
 
-/** Body of {@link StudioDrafts.create}. fromApp (identifier or name) exports an app and everything it references into the draft. */
-export interface StudioDraftCreateRequest { title?: string; fromApp?: string; conversationId?: string; }
+/**
+ * Body of {@link StudioDrafts.create}. fromApp (identifier or name) exports an app and everything it references into the
+ * draft. manifest (multi-document YAML or JSON) seeds the draft with one item per document in the same call; it cannot be
+ * combined with fromApp (400 ConflictingSeed), and a refused document (UnsupportedKind, SecretsNotAllowed,
+ * InvalidDocument, DuplicateDocument) creates nothing. When the manifest holds exactly one AgenticApp, the draft targets
+ * that app and the default title is its name.
+ */
+export interface StudioDraftCreateRequest { title?: string; fromApp?: string; manifest?: string | null; conversationId?: string; }
 
 /**
  * One item of a draft diff. change is Create, Update (changes lists the fields), Delete, Unchanged, or Failed (message
@@ -409,13 +415,31 @@ export interface StudioDraftDiff {
 }
 
 /**
- * A node of a draft graph: an app or an agent. key is kind/name. entryOf and memberOf name apps. capabilities lists, for
- * an agent the draft holds, the capabilities its document names (host tools such as pandoc). x and y are null until placed.
+ * A node of a draft graph. kind is Agent, AgenticApp, Organization, OrgUnit, Pipeline, or Keeper (one per Mandate item);
+ * key is "Agent/{name}", "AgenticApp/{name}", "Organization/{name}", "OrgUnit/{organization}/{unit}", "Pipeline/{name}",
+ * or "Mandate/{name}" for a keeper. entryOf and memberOf name apps. capabilities lists, for an agent the draft holds, the
+ * capabilities its document names (host tools such as pandoc). x and y are null until placed. An OrgUnit node carries
+ * organization, parentUnit (null for the root), and lead; an Agent node lists the units it leads or works in as
+ * organization/unit in unitOf. A Keeper node names the agent its mandate keeps in agent (null when it names none).
  */
-export interface StudioGraphNode { key: string; kind: string; name: string; inDraft: boolean; deleted: boolean; entryOf: string[]; memberOf: string[]; capabilities: string[]; x?: number | null; y?: number | null; }
+export interface StudioGraphNode {
+  key: string; kind: string; name: string; inDraft: boolean; deleted: boolean; entryOf: string[]; memberOf: string[]; capabilities: string[];
+  x?: number | null; y?: number | null; organization?: string | null; parentUnit?: string | null; lead?: string | null; unitOf?: string[];
+  agent?: string | null;
+}
 
-/** A call edge of an app in a draft graph. depth is the delegation depth the edge needs: one plus the longest chain of calls below the called member (minimum 1). */
-export interface StudioGraphEdge { app: string; from: string; to: string; fanOut: boolean; depth: number; }
+/**
+ * An edge of a draft graph. kind is Call (the default; an app edge, app names the app and from and to name agents), Peer
+ * (a peer line between two units of organization), Stage (one step of pipeline: for index 1, from is the pipeline name
+ * and to stage 1's agent; otherwise from is the previous stage's agent and to the agent of stage index; requiresReview is
+ * that stage's review flag), or Keeps (from is the Mandate name, to the agent it keeps). depth is, for a Call edge, the
+ * delegation depth the edge needs: one plus the longest chain of calls below the called member (minimum 1); Peer, Stage,
+ * and Keeps edges carry depth 0 and fanOut false. pipeline, index, and requiresReview are null except on Stage edges.
+ */
+export interface StudioGraphEdge {
+  app: string; from: string; to: string; fanOut: boolean; depth: number; kind?: string; organization?: string | null;
+  pipeline?: string | null; index?: number | null; requiresReview?: boolean | null;
+}
 
 /** A draft's apps as a graph, at the draft version it was drawn from. */
 export interface StudioGraph { draftId: string; version: number; nodes: StudioGraphNode[]; edges: StudioGraphEdge[]; }
@@ -2155,7 +2179,7 @@ export class StudioDrafts {
   private architectItem(deploymentId: string): string { return this.t.tenantPath(`/studio/architects/${seg(deploymentId)}`); }
   /** List drafts, newest change first. mine lists only your own. */
   list(query: StudioDraftListQuery = {}): Promise<EnumerationResult<StudioDraft>> { return this.t.request("GET", this.base(), query as any); }
-  /** Start a draft, empty or from an existing app (fromApp) with everything it references. */
+  /** Start a draft, empty, from an existing app (fromApp) with everything it references, or seeded from a manifest bundle (manifest). */
   create(request: StudioDraftCreateRequest = {}): Promise<StudioDraft> { return this.t.request("POST", this.base(), undefined, request); }
   /** Read a draft with its items and layout. */
   get(id: string): Promise<StudioDraft> { return this.t.request("GET", this.item(id)); }
@@ -2183,6 +2207,16 @@ export class StudioDrafts {
   requestApply(id: string, version: number): Promise<Approval> { return this.t.request("POST", this.item(id) + "/request-apply", undefined, { version }); }
   /** The draft's apps as a graph of apps, agents, and call edges. */
   graph(id: string): Promise<StudioGraph> { return this.t.request("GET", this.item(id) + "/graph"); }
+  /**
+   * Draw a manifest bundle (multi-document YAML or JSON) as a graph without creating a draft or anything else. The graph
+   * has the shape of {@link StudioDrafts.graph}, with draftId "" and version 0, and every node inDraft. Needs Read on
+   * StudioDraft. Rejects with 400 ValidationFailed for field manifest (InvalidDocument, UnsupportedKind,
+   * SecretsNotAllowed, DuplicateDocument).
+   */
+  previewGraph(manifest: string): Promise<StudioGraph> {
+    if (!manifest) throw new TypeError("manifest is required");
+    return this.t.request("POST", this.t.tenantPath("/studio/graph-preview"), undefined, { manifest });
+  }
   /** Apply one graph operation; member and edge operations rewrite the draft's AgenticApp item. */
   graphOperation(id: string, request: StudioGraphOperationRequest): Promise<StudioGraph> {
     return this.t.request("POST", this.item(id) + "/graph-operations", undefined, request);

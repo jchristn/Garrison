@@ -900,9 +900,22 @@ class ApiClient {
     return this._request('GET', this._t(tenantId, `studio/drafts/${enc(id)}`));
   }
 
-  /** Start a draft (201): body { title?, fromApp?, conversationId? }. With fromApp, one item per exported document. */
+  /**
+   * Start a draft (201): body { title?, fromApp?, manifest?, conversationId? }. With fromApp, one item per exported
+   * document. With manifest (BH-005, multi-document YAML), the draft is seeded with one item per document in the same
+   * call; manifest and fromApp together answer 400 ConflictingSeed, and each document is checked like a PUT item.
+   */
   createStudioDraft(tenantId, body) {
     return this._request('POST', this._t(tenantId, 'studio/drafts'), { body });
+  }
+
+  /**
+   * The graph a manifest would draw, without creating anything (BH-004): POST /studio/graph-preview with
+   * { manifest } answers a StudioGraph shaped like getStudioDraftGraph, every node marked inDraft. Kinds a draft cannot
+   * hold answer 400 UnsupportedKind and Secret documents 400 SecretsNotAllowed.
+   */
+  previewStudioGraph(tenantId, manifest) {
+    return this._request('POST', this._t(tenantId, 'studio/graph-preview'), { body: { manifest } });
   }
 
   /** Discard a draft (204); a pending apply approval is cancelled. */

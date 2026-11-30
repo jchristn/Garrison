@@ -60,7 +60,8 @@ test('sidebar shows the consolidated hubs', async ({ page }) => {
   // (P12.9) add tabs to Agents, Runs, and Approvals, not sidebar items (D-048). Autonomy (AA1.16) is one more item, and
   // the navigation reorder split Organizations and Evaluations out of Autonomy as their own hubs (CHANGELOG 0.3.0).
   // Manifests and Learn are hidden hubs. New pages join an existing hub as tabs.
-  expect(HUBS.filter((hub) => !hub.hidden).length).toBeLessThanOrEqual(16);
+  // BH-001 added Build.
+  expect(HUBS.filter((hub) => !hub.hidden).length).toBeLessThanOrEqual(17);
   await expect(page.locator('.sidebar-group-label')).toHaveText(['Operate', 'Platform', 'Administration']);
 });
 
