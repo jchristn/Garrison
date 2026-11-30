@@ -224,7 +224,7 @@ namespace Garrison.Server.Runtime
             }
             if (force && !String.IsNullOrEmpty(existing.ActiveRunId) && CancelRunAsync != null) await CancelRunAsync(existing.TenantId, existing.ActiveRunId, token).ConfigureAwait(false);
             bool deleted = await _Database.Mandates.DeleteAsync(existing.TenantId, existing.Id, token).ConfigureAwait(false);
-            await AuditAsync(ctx, AuditEventTypeEnum.MandateDeleted, existing.TenantId, existing.Id, "Deleted mandate" + existing.Name + (force ? " with force" : String.Empty) + ".", token).ConfigureAwait(false);
+            await AuditAsync(ctx, AuditEventTypeEnum.MandateDeleted, existing.TenantId, existing.Id, "Deleted mandate " + existing.Name + (force ? " with force" : String.Empty) + ".", token).ConfigureAwait(false);
             return deleted;
         }
 
@@ -366,7 +366,7 @@ namespace Garrison.Server.Runtime
             mandate.NextWakeUtc = null;
             mandate.PendingWakeSource = null;
             await _Database.Mandates.UpdateScheduleAsync(mandate, token).ConfigureAwait(false);
-            await AuditAsync(ctx, AuditEventTypeEnum.MandatePaused, mandate.TenantId, mandate.Id, "Paused mandate" + mandate.Name + (String.IsNullOrWhiteSpace(reason) ? "." : ": " + reason.Trim()), token).ConfigureAwait(false);
+            await AuditAsync(ctx, AuditEventTypeEnum.MandatePaused, mandate.TenantId, mandate.Id, "Paused mandate " + mandate.Name + (String.IsNullOrWhiteSpace(reason) ? "." : ": " + reason.Trim()), token).ConfigureAwait(false);
             await AttachRevisionAsync(mandate, token).ConfigureAwait(false);
             return mandate;
         }
@@ -389,7 +389,7 @@ namespace Garrison.Server.Runtime
             MandateRevision revision = await CurrentRevisionAsync(mandate, token).ConfigureAwait(false);
             StartSchedule(mandate, revision, MandateStatusEnum.Active, PersonWake(ctx));
             await _Database.Mandates.UpdateScheduleAsync(mandate, token).ConfigureAwait(false);
-            await AuditAsync(ctx, AuditEventTypeEnum.MandateResumed, mandate.TenantId, mandate.Id, "Resumed mandate" + mandate.Name + ".", token).ConfigureAwait(false);
+            await AuditAsync(ctx, AuditEventTypeEnum.MandateResumed, mandate.TenantId, mandate.Id, "Resumed mandate " + mandate.Name + ".", token).ConfigureAwait(false);
             mandate.CurrentRevision = revision;
             return mandate;
         }

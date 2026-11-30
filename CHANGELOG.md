@@ -79,6 +79,7 @@ Apps, dashboard, and operations:
 - The prepared workspace cache zipped large repositories on every run only to have the upload refused. It now gives up early and remembers.
 - Fan-out groups could end, or miss their quorum, before later members' runs existed.
 - Mux 1.8.0 runs that exit 2 with a complete answer are no longer recorded as failed, and the fake harness's `exitCode` parameter now fails the run.
+- The audit records for pausing, resuming, and deleting a mandate ran the mandate's name into the word before it ("Paused mandaterbt-keeper").
 - Applying a studio draft that deletes an agent or deployment failed with an internal error.
 - Resource-scoped grants now match a record by name as well as by ID.
 - Brokered credentials on PostgreSQL could be refused as `CredentialLeaseTooShort` over a sub-microsecond rounding difference.

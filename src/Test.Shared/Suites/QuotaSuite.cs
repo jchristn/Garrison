@@ -19,6 +19,10 @@ namespace Test.Shared.Suites
     /// <summary>Daily quota configuration, concurrent enforcement, retention, and compiler budgets.</summary>
     public static class QuotaSuite
     {
+        // Scopes a usage quota can have. OrgUnit is refused by the usage quota routes (unit budgets live on the
+        // organization and are enforced by OrgBudgetGuard), so admission and claim enforcement never consult it.
+        private static readonly UsageQuotaScopeEnum[] _QuotaScopes = new UsageQuotaScopeEnum[] { UsageQuotaScopeEnum.Tenant, UsageQuotaScopeEnum.Agent, UsageQuotaScopeEnum.Deployment, UsageQuotaScopeEnum.Mandate };
+
         /// <summary>Build provider suites.</summary>
         /// <returns>Suites.</returns>
         public static List<TestSuiteDescriptor> Build()
@@ -52,7 +56,8 @@ namespace Test.Shared.Suites
                 case UsageQuotaScopeEnum.Tenant: return "ten_quota";
                 case UsageQuotaScopeEnum.Agent: return "agt_quota";
                 case UsageQuotaScopeEnum.Mandate: return "mdt_quota";
-                default: return "dep_quota";
+                case UsageQuotaScopeEnum.Deployment: return "dep_quota";
+                default: throw new ArgumentOutOfRangeException(nameof(scope), scope, "A usage quota cannot have this scope.");
             }
         }
 
@@ -121,6 +126,9 @@ namespace Test.Shared.Suites
                 duplicate.Name = "duplicate-target";
                 Assert.Equal(409, (await HttpTestHelpers.SendAsync(host.AdminClient, HttpMethod.Post, path, duplicate, token).ConfigureAwait(false)).StatusCode, "Duplicate target");
                 Assert.Equal(400, (await HttpTestHelpers.SendAsync(host.AdminClient, HttpMethod.Post, path, "{\"name\":\"bad\",\"dailyRunLimit\":-1}", token).ConfigureAwait(false)).StatusCode, "Invalid limit");
+                UsageQuota orgUnit = Quota(host.TenantId, UsageQuotaScopeEnum.OrgUnit, "unt_quota");
+                orgUnit.DailyRunLimit = 5;
+                Assert.Equal(400, (await HttpTestHelpers.SendAsync(host.AdminClient, HttpMethod.Post, path, orgUnit, token).ConfigureAwait(false)).StatusCode, "OrgUnit scope is refused; unit budgets are set on the organization");
                 UsageQuota invalid = Quota(host.TenantId, UsageQuotaScopeEnum.Agent, "agt_not_in_this_tenant");
                 Assert.Equal(404, (await HttpTestHelpers.SendAsync(host.AdminClient, HttpMethod.Post, path, invalid, token).ConfigureAwait(false)).StatusCode, "Target existence does not leak");
                 Tenant other = await host.Server.Context.Database.Tenants.CreateAsync(new Tenant { Name = "quota-other" }, token).ConfigureAwait(false);
@@ -142,7 +150,7 @@ namespace Test.Shared.Suites
 
         private static async Task AdmissionsAsync(DatabaseTypeEnum provider, CancellationToken token)
         {
-            foreach (UsageQuotaScopeEnum scope in Enum.GetValues<UsageQuotaScopeEnum>())
+            foreach (UsageQuotaScopeEnum scope in _QuotaScopes)
             {
                 DatabaseSettings settings = TestEnvironment.IsolatedSettings(provider);
                 using (DatabaseDriverBase db = await DatabaseDriverFactory.CreateAndInitializeAsync(settings, token).ConfigureAwait(false))
@@ -192,7 +200,7 @@ namespace Test.Shared.Suites
 
         private static async Task ClaimsAsync(DatabaseTypeEnum provider, CancellationToken token)
         {
-            foreach (UsageQuotaScopeEnum scope in Enum.GetValues<UsageQuotaScopeEnum>())
+            foreach (UsageQuotaScopeEnum scope in _QuotaScopes)
             {
                 DatabaseSettings settings = TestEnvironment.IsolatedSettings(provider);
                 using (DatabaseDriverBase db = await DatabaseDriverFactory.CreateAndInitializeAsync(settings, token).ConfigureAwait(false))

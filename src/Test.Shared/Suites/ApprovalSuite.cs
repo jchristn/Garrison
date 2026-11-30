@@ -288,7 +288,9 @@ namespace Test.Shared.Suites
                 Assert.True(offSpec.Arguments.Contains("acceptEdits"), "Disabled: permission mode unchanged");
                 Assert.True(offSpec.Arguments.Contains("Bash,Read,Edit,Write,Glob,Grep,WebFetch,WebSearch,mcp__garrison"), "Disabled: allowed tools unchanged");
                 Assert.True(offSpec.Environment.Any(e => e.Name == "MCP_TOOL_TIMEOUT" && e.Value == "600000"), "Disabled: MCP tool timeout unchanged");
-                Assert.True(!offSpec.Files.Any(f => f.Path == "mcp.json"), "Disabled without delegation: no MCP config");
+                // AA-051: every run with a run token carries the Garrison server so it can escalate, approvals or not.
+                Assert.True(offSpec.Files.Any(f => f.Path == "mcp.json"), "Disabled: the Garrison MCP server is still configured (AA-051)");
+                Assert.True(!offSpec.McpPreflight.Any(c => c.RequiredTools.Contains("garrison_permission_prompt")), "Disabled: no preflight requires the prompt tool");
 
                 ExecutionSpec onSpec = (await compiler.PreviewAsync(host.TenantId, on.Id, "hi", null, token).ConfigureAwait(false)).Spec;
                 int prompt = onSpec.Arguments.IndexOf("--permission-prompt-tool");

@@ -132,7 +132,8 @@
     "resultFileName": "last-message.txt",
     "successPolicy": "FinalEventAndExitCode",
     "successExitCodes": [
-      0
+      0,
+      2
     ],
     "timeoutSeconds": 1800,
     "killGraceSeconds": 5,
