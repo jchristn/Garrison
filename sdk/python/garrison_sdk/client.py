@@ -793,10 +793,14 @@ class StudioDraftDiff(TypedDict, total=False):
 
 
 class StudioGraphNode(TypedDict, total=False):
-    """A node of a draft's graph. key is kind/name; kind is Agent or AgenticApp. inDraft marks nodes the draft holds,
-    deleted those it deletes. entryOf and memberOf name the apps an agent is the entry of or belongs to. x and y are the
-    canvas position, or None when the node was never placed. capabilities lists, for an agent the draft holds, the
-    capabilities its document names (host tools such as pandoc)."""
+    """A node of a draft's graph. kind is Agent, AgenticApp, Organization, OrgUnit, Pipeline, or Keeper (one per Mandate
+    item); key is "Agent/{name}", "AgenticApp/{name}", "Organization/{name}", "OrgUnit/{organization}/{unit}",
+    "Pipeline/{name}", or "Mandate/{name}" for a keeper. inDraft marks nodes the draft holds, deleted those it deletes.
+    entryOf and memberOf name the apps an agent is the entry of or belongs to. x and y are the canvas position, or None
+    when the node was never placed. capabilities lists, for an agent the draft holds, the capabilities its document names
+    (host tools such as pandoc). For an OrgUnit node, organization, parentUnit (None for the root), and lead; for an
+    Agent node, unitOf lists the units it leads or works in as organization/unit. For a Keeper node, agent is the agent
+    its mandate keeps (None when it names none, and for other kinds)."""
     key: str
     kind: str
     name: str
@@ -807,12 +811,24 @@ class StudioGraphNode(TypedDict, total=False):
     capabilities: List[str]
     x: Optional[float]
     y: Optional[float]
+    organization: Optional[str]
+    parentUnit: Optional[str]
+    lead: Optional[str]
+    unitOf: List[str]
+    agent: Optional[str]
 
 
-# A call edge of one app in the draft, between agent names. fanOut (default True) allows garrison_fan_out. depth is the
-# delegation depth the edge needs: one plus the longest chain of calls below the called member (minimum 1). Declared
-# with the functional form because "from" is a Python keyword.
-StudioGraphEdge = TypedDict("StudioGraphEdge", {"app": str, "from": str, "to": str, "fanOut": bool, "depth": int},
+# An edge of the draft's graph. kind is Call (default; an app edge between agent names, app set), Peer (a peer line
+# between two units of organization), Stage (one step of pipeline: for index 1, from is the pipeline name and to stage
+# 1's agent; otherwise from is the previous stage's agent and to the agent of stage index; requiresReview is that stage's
+# review flag), or Keeps (from is the Mandate name, to the agent it keeps). fanOut (default True) allows
+# garrison_fan_out and is False for Peer, Stage, and Keeps. depth is, for a Call edge, the delegation depth the edge
+# needs: one plus the longest chain of calls below the called member (minimum 1); Peer, Stage, and Keeps carry 0.
+# pipeline, index, and requiresReview are None except on Stage edges. Declared with the functional form because "from"
+# is a Python keyword.
+StudioGraphEdge = TypedDict("StudioGraphEdge", {"app": str, "from": str, "to": str, "fanOut": bool, "depth": int,
+                                                "kind": str, "organization": Optional[str], "pipeline": Optional[str],
+                                                "index": Optional[int], "requiresReview": Optional[bool]},
                             total=False)
 
 
@@ -2910,14 +2926,21 @@ class StudioDrafts:
             query["mine"] = "true"
         return self._t.request("GET", self._base(), query)
 
-    def create(self, title: Optional[str] = None, from_app: Optional[str] = None) -> StudioDraft:
+    def create(self, title: Optional[str] = None, from_app: Optional[str] = None,
+               manifest: Optional[str] = None) -> StudioDraft:
         """Start a draft (201), empty or, with from_app (app identifier or name), holding the app and everything it
-        references. Starting from an app also needs Read on AgenticApp."""
+        references. Starting from an app also needs Read on AgenticApp. manifest (multi-document YAML or JSON) seeds the
+        draft with one item per document in the same call; it cannot be combined with from_app (400 ConflictingSeed).
+        Raises GarrisonError 400 with codes UnsupportedKind, SecretsNotAllowed, InvalidDocument, or DuplicateDocument; a
+        refused document creates nothing. When the manifest holds exactly one AgenticApp, the draft targets that app and
+        the default title is its name."""
         body: Dict[str, Any] = {}
         if title:
             body["title"] = title
         if from_app:
             body["fromApp"] = from_app
+        if manifest:
+            body["manifest"] = manifest
         return self._t.request("POST", self._base(), body=body)
 
     def get(self, id: str) -> StudioDraft:
@@ -2957,6 +2980,15 @@ class StudioDrafts:
     def graph(self, id: str) -> StudioGraph:
         """The draft's apps as a graph of agents, apps, and call edges."""
         return self._t.request("GET", self._item(id) + "/graph")
+
+    def preview_graph(self, manifest: str) -> StudioGraph:
+        """Draw a manifest bundle (multi-document YAML or JSON) as a graph without creating a draft or anything else.
+        The graph has the shape of graph, with draftId "" and version 0, and every node inDraft. Needs Read on
+        StudioDraft. Raises GarrisonError 400 ValidationFailed for field manifest with codes InvalidDocument,
+        UnsupportedKind, SecretsNotAllowed, or DuplicateDocument."""
+        if not manifest:
+            raise ValueError("manifest is required")
+        return self._t.request("POST", self._t.tenant_path("/studio/graph-preview"), body={"manifest": manifest})
 
     def graph_operation(self, id: str, request: Optional[Dict[str, Any]] = None, **fields: Any) -> StudioGraph:
         """Apply one graph operation and return the graph. Pass the body as request, as keyword arguments, or both

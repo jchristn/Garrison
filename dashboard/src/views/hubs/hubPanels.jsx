@@ -29,6 +29,7 @@ import CapabilitiesView from '../CapabilitiesView';
 import AppsView from '../AppsView';
 import ArchitectsView from '../ArchitectsView';
 import StudioView from '../StudioView';
+import BuildNewView from '../BuildNewView';
 import StudioDraftView from '../StudioDraftView';
 import AgentWizardView from '../AgentWizardView';
 import ManifestsView from '../ManifestsView';
@@ -119,6 +120,7 @@ export const PAGE_VIEWS = {
   capabilities: CapabilitiesView,
   apps: AppsView,
   architects: ArchitectsView,
+  buildNew: BuildNewView,
   studio: StudioView,
   modelPrices: ModelPricesView,
   usageQuotas: UsageQuotasView,

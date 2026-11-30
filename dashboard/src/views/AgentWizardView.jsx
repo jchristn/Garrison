@@ -13,7 +13,7 @@ import { errorMessage } from '../utils/errors';
 import { WIZARD_STEPS, draftAgentNames, readWizardState, writeWizardState } from '../utils/agentWizard';
 
 /**
- * The agent wizard (Agents > Agents > Agent wizard): one guided path from "what should these agents do" to approved,
+ * The agent wizard (Build > New > Describe it to the architect, BH-008): one guided path from "what should these agents do" to approved,
  * published agents with working dev deployments, without visiting other pages. Steps:
  * 1. Goal: name the project and describe what the agents should do (or continue a draft).
  * 2. Model access: choose the harness (Claude Code, Codex, ...), the model, and the credential it signs in with; an
@@ -103,6 +103,12 @@ function WizardDraft({ recordId }) {
   return (
     <div className={`agent-wizard${step === 'design' ? ' agent-wizard-fill' : ''}`} data-testid="agent-wizard">
       <PageHeader
+        back={
+          // The design step fills the screen with the architect chat, so the link to Build shows on the other steps.
+          step === 'design' ? null : <StudioLink to={pathFor('buildNew', null, { category: 'agent' })} testId="wizard-back-to-build" tipText={t('tips.views.agentWizard.backToBuild')}>
+            {t('views.agentWizard.backToBuild')}
+          </StudioLink>
+        }
         title={t('views.agentWizard.title')}
         subtitle={draft ? t('views.agentWizard.subtitleDraft', { title: draft.title }) : t('views.agentWizard.subtitle')}
         actions={

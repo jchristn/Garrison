@@ -34,6 +34,7 @@ To see what a real request did rather than what one would do in general, open it
 
 | Goal | Read |
 | --- | --- |
+| Start an agent, a team of agents, or an organization from a template, and see it as a network diagram before anything is created | [Build](STUDIO.md#build) |
 | Design agents and apps in drafts, review the diff, try them in the playground, and apply after approval | [Agent Studio](STUDIO.md) |
 | Have the agent architect build drafts with you, keep reusable architects, and choose or write their prompts | [The agent architect](ARCHITECT.md), [architects](ARCHITECT.md#architects), [architect prompts](PROMPTS.md#architect-prompts) |
 | Put a group of agents behind one entry agent, its own chat UI, branding, and sign-in | [Agentic apps](APPS.md), [app chat UI](APP_UI.md) |

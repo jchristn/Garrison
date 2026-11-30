@@ -1980,7 +1980,7 @@ td.message-subject-cell { display: table-cell; }
 .org-unit-card-lit { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-soft); }
 .org-unit-head { display: flex; align-items: center; gap: var(--spacing-xs) var(--spacing-sm); flex-wrap: wrap; }
 .org-unit-name { margin: 0; font-size: var(--font-size-base); overflow-wrap: anywhere; min-width: 0; flex: 1 1 auto; }
-.org-unit-toggle { flex: 0 0 auto; }
+.org-unit-toggle { flex: 0 0 auto; width: 30px; height: 30px; }
 .org-unit-description { margin: var(--spacing-xs) 0 0; font-size: var(--font-size-sm); color: var(--color-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
 .org-unit-facts { margin: var(--spacing-sm) 0 0; display: flex; flex-direction: column; gap: var(--spacing-xs); }
 .org-unit-fact { display: grid; grid-template-columns: minmax(72px, max-content) minmax(0, 1fr); gap: var(--spacing-sm); font-size: var(--font-size-sm); }
@@ -2829,3 +2829,197 @@ a.sidebar-utility { text-decoration: none; }
 .role-permissions-add select { width: 100%; }
 /* UXP2-016: the change-the-default-password notice on Home uses the warning colours. */
 .callout.warning-callout { background: color-mix(in srgb, var(--color-warning) 12%, transparent); border-color: color-mix(in srgb, var(--color-warning) 40%, transparent); }
+/* ---------------------------------------------------------------------------------------------------------------
+   Build (BH-001, BH-003): the template gallery, its cards, and the preview beside them. */
+.build-new { display: flex; flex-direction: column; gap: var(--spacing-md); }
+.build-filters { display: flex; flex-wrap: wrap; gap: var(--spacing-xs); }
+.build-layout { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: var(--spacing-lg); align-items: start; }
+.build-cards { display: flex; flex-direction: column; gap: var(--spacing-lg); min-width: 0; }
+.build-category-title { font-size: var(--font-size-sm); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-secondary); }
+.build-category-body { font-size: var(--font-size-xs); margin-block: 2px var(--spacing-sm); }
+.build-card-list { display: flex; flex-direction: column; gap: var(--spacing-sm); }
+.build-card { white-space: normal; display: flex; gap: var(--spacing-sm); align-items: flex-start; inline-size: 100%; text-align: start; padding: 0.625rem 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); cursor: pointer; font: inherit; transition: border-color 0.12s, box-shadow 0.12s; }
+.build-card:hover { border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); }
+.build-card:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.build-card.is-chosen { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary), var(--shadow-sm); background: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface)); }
+.build-card-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; inline-size: 30px; block-size: 30px; border-radius: var(--radius-md); color: var(--network-agent); background: color-mix(in srgb, var(--network-agent) 13%, transparent); }
+.build-card-icon.category-team { color: var(--network-app); background: color-mix(in srgb, var(--network-app) 13%, transparent); }
+.build-card-icon.category-organization { color: var(--network-org); background: color-mix(in srgb, var(--network-org) 14%, transparent); }
+.build-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.build-card-title { font-weight: 600; font-size: var(--font-size-sm); }
+.build-card-body { font-size: var(--font-size-xs); color: var(--color-text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.build-card-tag { align-self: flex-start; margin-block-start: 4px; font-size: 11px; padding: 0 6px; border-radius: 999px; color: var(--color-text-secondary); border: 1px solid var(--color-border); }
+.build-contents { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.build-contents li { font-size: 11px; line-height: 18px; padding: 0 6px; border-radius: 999px; background: var(--color-surface-alt); color: var(--color-text-secondary); white-space: nowrap; }
+.build-contents li strong { color: var(--color-text); font-weight: 600; }
+.build-preview { position: sticky; top: var(--spacing-md); display: flex; flex-direction: column; gap: var(--spacing-md); min-width: 0; padding: var(--spacing-lg); }
+.build-preview-category { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-secondary); }
+.build-preview-title { font-size: var(--font-size-xl); font-weight: 600; margin-block: 2px 4px; }
+.build-preview .build-contents li { font-size: var(--font-size-xs); line-height: 22px; padding: 0 8px; }
+.build-preview-contains { display: flex; align-items: center; flex-wrap: wrap; gap: 6px var(--spacing-sm); }
+.build-preview-contains .build-contents { margin: 0; }
+.build-preview-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-secondary); }
+.build-preview-loading, .build-preview-explain { padding: var(--spacing-lg); border: 1px dashed var(--color-border); border-radius: var(--radius-md); background: var(--color-background); color: var(--color-text-secondary); }
+.build-preview-form { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.build-preview-form .field { margin-bottom: 0; }
+.build-preview-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-md); flex-wrap: wrap; border-block-start: 1px solid var(--color-border); padding-block-start: var(--spacing-md); }
+.build-preview-after { font-size: var(--font-size-xs); flex: 1 1 16rem; }
+@media (max-width: 1100px) {
+  .build-layout { grid-template-columns: minmax(0, 1fr); }
+  .build-preview { position: static; }
+  .build-card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+}
+.studio-diagram { display: flex; flex-direction: column; gap: var(--spacing-sm); }
+.studio-applied-result { display: flex; flex-direction: column; gap: var(--spacing-sm); margin-block-start: var(--spacing-md); }
+.studio-applied-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--spacing-sm); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Network diagram (BH-007): a read-only React Flow picture of a studio graph. Every color is a theme token, so it
+   follows light and dark; each kind also has its own shape, so color is never the only cue. */
+:root {
+  --network-agent: var(--color-primary);
+  --network-app: var(--color-info);
+  --network-org: #475569;
+  --network-pipeline: #b45309;
+  --network-keeper: var(--color-success);
+  --network-lead: #6d28d9;
+  --network-call: var(--color-primary);
+  --network-stage: #b45309;
+  --network-report: #64748b;
+  --network-peer: var(--color-info);
+}
+[data-theme='dark'] {
+  --network-org: #94a3b8;
+  --network-pipeline: #f59e0b;
+  --network-lead: #a78bfa;
+  --network-stage: #f59e0b;
+  --network-report: #8696ad;
+}
+.network-diagram { display: flex; flex-direction: column; gap: var(--spacing-sm); min-width: 0; }
+.network-diagram-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-sm); flex-wrap: wrap; }
+.network-diagram-description { font-size: var(--font-size-xs); flex: 1 1 14rem; }
+.network-toolbar { display: flex; gap: var(--spacing-xs); align-items: center; flex-wrap: wrap; }
+.network-toolbar .button-sm { display: inline-flex; align-items: center; gap: 0.35rem; min-block-size: 28px; }
+.network-zoom { inline-size: 28px; justify-content: center; padding: 0; }
+.network-minus { display: block; inline-size: 10px; block-size: 2px; border-radius: 1px; background: currentColor; }
+.network-frame { position: relative; min-block-size: 300px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-background); overflow: hidden; }
+.network-frame .react-flow { --xy-background-color: transparent; }
+.network-frame .react-flow__node { font-family: var(--font-family); }
+.network-frame .react-flow__node:focus-visible { outline: none; }
+.network-frame .react-flow__node:focus-visible > * { outline: 2.5px solid var(--color-primary); outline-offset: 3px; }
+.network-frame .react-flow__node.network-flow-box { cursor: default; }
+.network-frame .react-flow__node.network-flow-card { cursor: pointer; }
+.network-handle { opacity: 0; pointer-events: none; inline-size: 1px; block-size: 1px; min-inline-size: 0; min-block-size: 0; border: 0; background: transparent; }
+.network-hint { position: absolute; inset-block-end: 6px; inset-inline-start: 8px; margin: 0; font-size: 11px; color: var(--color-text-secondary); background: color-mix(in srgb, var(--color-background) 85%, transparent); padding: 1px 6px; border-radius: var(--radius-sm); pointer-events: none; }
+.network-loading { padding: var(--spacing-lg); }
+.network-frame .react-flow__minimap { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.network-frame .react-flow__minimap-mask { fill: color-mix(in srgb, var(--color-background) 72%, transparent); stroke: var(--color-primary); }
+.network-frame .react-flow__minimap-node { fill: var(--color-surface-alt); stroke: var(--color-border); }
+.network-frame .react-flow__minimap-node.type-agent, .network-frame .react-flow__minimap-node.type-stage { fill: color-mix(in srgb, var(--network-agent) 45%, var(--color-surface)); stroke: none; }
+.network-frame .react-flow__minimap-node.type-keeper { fill: color-mix(in srgb, var(--network-keeper) 45%, var(--color-surface)); stroke: none; }
+.network-frame .react-flow__minimap-node.type-pipeline { fill: color-mix(in srgb, var(--network-pipeline) 50%, var(--color-surface)); stroke: none; }
+
+/* Cards: agents and stages. */
+.network-card { box-sizing: border-box; inline-size: 100%; block-size: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 8px; border: 1px solid var(--color-border); border-inline-start: 4px solid var(--network-agent); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm); }
+.network-card-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; inline-size: 26px; block-size: 26px; border-radius: 50%; color: var(--network-agent); background: color-mix(in srgb, var(--network-agent) 13%, transparent); }
+.network-card-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.network-card-name { font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.network-card-meta { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; min-width: 0; }
+.network-card-kind { font-size: 11px; color: var(--color-text-secondary); white-space: nowrap; }
+.network-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; line-height: 16px; padding: 0 6px; border-radius: 999px; white-space: nowrap; }
+.network-chip.tone-entry { color: #fff; background: var(--network-agent); }
+[data-theme='dark'] .network-chip.tone-entry { color: #062925; }
+.network-chip.tone-lead { color: var(--network-lead); background: color-mix(in srgb, var(--network-lead) 14%, transparent); border: 1px solid color-mix(in srgb, var(--network-lead) 40%, transparent); }
+.network-chip.tone-review { color: var(--network-stage); background: color-mix(in srgb, var(--network-stage) 13%, transparent); border: 1px solid color-mix(in srgb, var(--network-stage) 40%, transparent); }
+.network-chip.tone-live { color: var(--color-text-secondary); border: 1px solid var(--color-border); }
+.network-chip.tone-deleted { color: var(--color-danger); border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent); }
+.network-card.is-entry { border-color: var(--network-agent); box-shadow: 0 0 0 1px var(--network-agent), var(--shadow-sm); }
+.network-card.is-lead { border-inline-start-color: var(--network-lead); }
+.network-card.is-lead .network-card-icon { color: var(--network-lead); background: color-mix(in srgb, var(--network-lead) 14%, transparent); }
+.network-card.is-live { border-style: dashed; border-inline-start-style: solid; background: color-mix(in srgb, var(--color-surface) 70%, var(--color-background)); }
+.network-card.is-deleted { border-color: color-mix(in srgb, var(--color-danger) 55%, transparent); background: color-mix(in srgb, var(--color-danger) 6%, var(--color-surface)); }
+.network-card.is-deleted .network-card-name { text-decoration: line-through; }
+.network-card.kind-stage { border-inline-start-color: var(--network-stage); }
+.network-card.kind-stage.has-review { border-inline-end: 4px double var(--network-stage); }
+.network-stage-index { flex: none; display: inline-flex; align-items: center; justify-content: center; inline-size: 24px; block-size: 24px; border-radius: 50%; font-size: 12px; font-weight: 700; color: var(--network-stage); border: 2px solid var(--network-stage); background: var(--color-surface); }
+.network-card.is-selected, .network-pipeline.is-selected, .network-keeper.is-selected { outline: 2.5px solid var(--color-primary); outline-offset: 3px; }
+
+/* A pipeline is a chevron; a keeper a small pill. */
+.network-pipeline { box-sizing: border-box; inline-size: 100%; block-size: 100%; display: flex; align-items: center; padding: 6px 26px 6px 12px; color: var(--color-text); background: color-mix(in srgb, var(--network-pipeline) 20%, var(--color-surface)); clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%); border-radius: var(--radius-md) 0 0 var(--radius-md); }
+[dir='rtl'] .network-pipeline { clip-path: polygon(18px 0, 100% 0, 100% 100%, 18px 100%, 0 50%); padding: 6px 12px 6px 26px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.network-pipeline .network-card-kind { color: var(--color-text-secondary); }
+.network-keeper { box-sizing: border-box; inline-size: 100%; block-size: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 10px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--network-keeper); background: color-mix(in srgb, var(--network-keeper) 12%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--network-keeper) 45%, transparent); }
+.network-keeper-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* Boxes: organizations, units, apps, the agents on their own, and pipeline lanes. */
+.network-box { box-sizing: border-box; inline-size: 100%; block-size: 100%; border-radius: var(--radius-lg); color: var(--color-text); }
+.network-box-header { display: flex; align-items: center; gap: 6px; padding: 0 12px; block-size: 34px; min-width: 0; }
+.network-box-icon { flex: none; display: inline-flex; color: var(--color-text-secondary); }
+.network-box-title { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.network-box-kind { margin-inline-start: auto; flex: none; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-secondary); }
+.network-box-note { padding: 2px 14px; font-size: 11.5px; color: var(--color-text-secondary); }
+.network-box.kind-organization { background: color-mix(in srgb, var(--network-org) 6%, var(--color-background)); border: 1.5px solid color-mix(in srgb, var(--network-org) 45%, transparent); }
+.network-box.kind-organization > .network-box-header { block-size: 44px; padding: 0 16px; }
+.network-box.kind-organization .network-box-title { font-size: 14px; }
+.network-box.kind-organization .network-box-icon { color: var(--network-org); }
+.network-box.kind-unit { background: var(--color-surface-alt); border: 1px solid color-mix(in srgb, var(--network-org) 30%, var(--color-border)); }
+[data-theme='dark'] .network-box.kind-unit { background: color-mix(in srgb, var(--color-surface-alt) 80%, var(--color-surface)); }
+.network-box.kind-app { background: color-mix(in srgb, var(--network-app) 6%, var(--color-background)); border: 1.5px dashed color-mix(in srgb, var(--network-app) 55%, transparent); }
+.network-box.kind-app .network-box-icon { color: var(--network-app); }
+.network-box.kind-group { background: transparent; border: 1px dashed var(--color-border); }
+.network-box.kind-lane { background: color-mix(in srgb, var(--network-pipeline) 6%, transparent); border: 1px solid color-mix(in srgb, var(--network-pipeline) 25%, transparent); }
+.network-box.is-selected { box-shadow: 0 0 0 2.5px var(--color-primary); }
+.network-box.is-deleted { border-color: color-mix(in srgb, var(--color-danger) 55%, transparent); }
+
+/* Edges. */
+.network-frame .react-flow__edge-path { stroke-width: 1.75; }
+.network-edge.kind-Call .react-flow__edge-path { stroke: var(--network-call); }
+.network-edge.kind-Report .react-flow__edge-path { stroke: var(--network-report); stroke-width: 1.5; }
+.network-edge.kind-Peer .react-flow__edge-path { stroke: var(--network-peer); stroke-dasharray: 6 4; }
+.network-edge.kind-Stage .react-flow__edge-path { stroke: var(--network-stage); stroke-width: 2; }
+.network-edge.kind-Keeps .react-flow__edge-path { stroke: var(--network-keeper); stroke-dasharray: 2 3; stroke-width: 1.5; }
+.network-frame .react-flow__edge-text { font-size: 10.5px; font-weight: 600; fill: var(--network-call); }
+.network-frame .react-flow__edge-textbg { fill: var(--color-background); }
+
+/* The side summary of a selected node. */
+.network-summary { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; inline-size: min(300px, calc(100% - 20px)); max-block-size: calc(100% - 20px); overflow: auto; z-index: 10; padding: var(--spacing-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: var(--spacing-sm); }
+.network-summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.network-summary-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--spacing-sm); }
+.network-summary-kind { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-secondary); }
+.network-summary-name { font-size: var(--font-size-base); font-weight: 600; overflow-wrap: anywhere; }
+.network-summary-description { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.network-summary-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.network-summary-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--spacing-sm); font-size: var(--font-size-xs); }
+.network-summary-row dt { color: var(--color-text-secondary); }
+.network-summary-row dd { margin: 0; overflow-wrap: anywhere; }
+
+/* The legend. */
+.network-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.network-legend-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-secondary); }
+.network-legend-items { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.network-legend-items li { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-xs); color: var(--color-text); white-space: nowrap; }
+.network-legend-swatch { display: inline-block; flex: none; inline-size: 22px; block-size: 14px; padding: 0; box-shadow: none; }
+.network-legend-swatch.network-card { border-inline-start-width: 4px; border-radius: 4px; }
+.network-legend-swatch.network-card.is-entry { box-shadow: 0 0 0 1px var(--network-agent); }
+.network-legend-swatch.network-pipeline { inline-size: 24px; clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%); border-radius: 3px 0 0 3px; padding: 0; }
+.network-legend-swatch.network-keeper { inline-size: 22px; block-size: 12px; padding: 0; }
+.network-legend-swatch.network-box { border-radius: 4px; }
+.network-legend-swatch.network-box.kind-organization { border-width: 1.5px; }
+.network-legend-line line { stroke-width: 2; }
+.network-legend-line.kind-Call line { stroke: var(--network-call); }
+.network-legend-line.kind-Call polygon { fill: var(--network-call); }
+.network-legend-line.kind-Report line { stroke: var(--network-report); }
+.network-legend-line.kind-Peer line { stroke: var(--network-peer); stroke-dasharray: 5 3; }
+.network-legend-line.kind-Stage line { stroke: var(--network-stage); }
+.network-legend-line.kind-Stage polygon { fill: var(--network-stage); }
+.network-legend-line.kind-Keeps line { stroke: var(--network-keeper); stroke-dasharray: 2 3; }
+
+/* The list view. */
+.network-list { display: flex; flex-direction: column; gap: var(--spacing-md); padding: var(--spacing-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.network-list-heading { font-size: var(--font-size-sm); font-weight: 600; margin-block-end: 4px; }
+.network-list ul, .network-list ol { margin: 0; padding-inline-start: 1.25rem; display: flex; flex-direction: column; gap: 2px; font-size: var(--font-size-sm); }
+.network-list-name { font-weight: 600; }
+.network-list-body { color: var(--color-text-secondary); }
+@media (prefers-reduced-motion: reduce) {
+  .build-card, .network-frame .react-flow__viewport { transition: none !important; }
+}

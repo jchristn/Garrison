@@ -5677,3 +5677,96 @@ tips.views.studio.discardPending = "Diesen Entwurf nach Bestätigung dauerhaft l
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "nav": {
+  "hubs": {
+   "build": "Ein Ort, um einen Agenten, ein Agententeam oder eine Organisation zu beginnen: Vorlage wählen, Diagramm ansehen und einen Studio-Entwurf zum Verfeinern und Anwenden erhalten."
+  },
+  "tabs": {
+   "buildNew": "Die Vorlagengalerie: Agenten, Agententeams und Organisationen, jede als Netzwerkdiagramm gezeigt, bevor ein Entwurf angelegt wird.",
+   "studio": "Ihre Studio-Entwürfe: was Sie mit dem Agentenarchitekten bauen, mit Diagramm, Vergleich, Testbereich und Anwenden."
+  }
+ },
+ "build": {
+  "cards": {
+   "wizard": "Zeigt, was der Agenten-Assistent tut. Starten Sie ihn in der Vorschau.",
+   "blank": "Zeigt den leeren Entwurf, den diese Karte anlegt. Legen Sie ihn in der Vorschau an.",
+   "blankOrganization": "Zeigt die leere Organisation, die diese Karte anlegt. Benennen Sie sie in der Vorschau.",
+   "manifest": "Zeigt Netzwerkdiagramm und Inhalt dieser Vorlage. Es wird nichts angelegt, bevor Sie sie verwenden."
+  },
+  "categories": {
+   "all": "Alle Vorlagen zeigen: zuerst Agenten, dann Teams, dann Organisationen.",
+   "agent": "Die Wege zu einem einzelnen Agenten zeigen: der geführte Assistent oder ein leerer Entwurf.",
+   "team": "Die Teamvorlagen zeigen: Agenten, die einander hinter einer App aufrufen.",
+   "organization": "Die Organisationsvorlagen zeigen: Einheiten, Leitungen, Mitglieder und Wächter."
+  },
+  "preview": {
+   "secretsLink": "Öffnet Konfiguration > Geheimnisse, wo Sie die Geheimnisse anlegen, mit denen sich die Bereitstellungen der Vorlage anmelden.",
+   "organizationName": "Der Datensatzname der neuen Organisation, beim Anlegen des Entwurfs in Kleinbuchstaben mit Bindestrichen geschrieben.",
+   "organizationDescription": "Optional. Ein Satz dazu, wofür die Organisation da ist, angezeigt auf der Seite Organisationen.",
+   "draftTitle": "Der Titel des Entwurfs unter Erstellen > Entwürfe. Leer lassen, um den Namen der Vorlage zu verwenden.",
+   "nameFirst": "Geben Sie zuerst den Namen der Organisation ein, dann legen Sie den Entwurf an.",
+   "use": {
+    "wizard": "Öffnet den Agenten-Assistenten beim ersten Schritt, in dem Sie beschreiben, was der Agent tun soll.",
+    "blank": "Legt den Studio-Entwurf an und öffnet ihn. Sie können ihn jederzeit verwerfen.",
+    "manifest": "Legt einen Studio-Entwurf mit jedem Dokument der Vorlage an und öffnet sein Diagramm. Nichts geht live, bevor der Entwurf genehmigt und angewendet ist."
+   }
+  },
+  "entry": {
+   "agent": "Öffnet Erstellen > Neu bei den Agentenkarten: Agenten-Assistent oder leerer Agent. Das Formular Hinzufügen bleibt für die direkte Bearbeitung.",
+   "team": "Öffnet Erstellen > Neu bei den Teamvorlagen, jede zuerst als Diagramm gezeigt. Das Formular Hinzufügen bleibt für die direkte Bearbeitung.",
+   "organization": "Öffnet Erstellen > Neu bei den Organisationsvorlagen, jede zuerst als Diagramm gezeigt."
+  },
+  "drafts": {
+   "fromTemplate": "Öffnet Erstellen > Neu, wo eine Vorlage den Entwurf füllt und zuerst ihr Diagramm zeigt."
+  },
+  "diagram": {
+   "fit": "Zoomt und verschiebt so, dass das ganze Diagramm in die Ansicht passt.",
+   "zoomIn": "Vergrößert um eine Stufe. Scrollen mit gedrückter Strg- oder Befehlstaste zoomt ebenfalls.",
+   "zoomOut": "Verkleinert um eine Stufe. Scrollen mit gedrückter Strg- oder Befehlstaste zoomt ebenfalls.",
+   "showList": "Zeigt dieselben Organisationen, Apps, Pipelines und Wächter als verschachtelte Listen.",
+   "showDiagram": "Zeigt statt der Listen wieder das Netzwerkdiagramm.",
+   "closeSummary": "Schließt das Detailfeld. Escape tut dasselbe."
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "Was der Entwurf baut, als schreibgeschütztes Netzwerkdiagramm: Organisationen und Einheiten, Apps und ihre Aufrufe, Pipelines und Wächter.",
+    "graph": "Die bearbeitbare Zeichenfläche: Mitglieder und Aufrufe hinzufügen, Einheiten und Eigenschaften bearbeiten und die Laufzeit je Umgebung festlegen."
+   },
+   "diagramArchitect": "Öffnet den Chat mit dem Agentenarchitekten, der den Entwurf für Sie ändert.",
+   "diagramEdit": "Öffnet die Zeichenfläche, auf der Sie Mitglieder, Aufrufe, Einheiten und Eigenschaften selbst ändern.",
+   "back": "Zurück zu Erstellen > Entwürfe, der Liste der Studio-Entwürfe."
+  },
+  "agentWizard": {
+   "backToBuild": "Zurück zu Erstellen > Neu, wo der Agenten-Assistent einer der Wege zum Beginnen ist."
+  },
+  "home": {
+   "openStudio": "Öffnet Erstellen > Neu: Wählen Sie einen Agenten, ein Team oder eine Organisation und sehen Sie das Diagramm, bevor ein Entwurf angelegt wird."
+  }
+ },
+ "studio": {
+  "diff": {
+   "openOrganization": "Öffnet die von diesem Entwurf angelegte Organisation auf ihrem Tab Entwurf, wo Sie das Organigramm gestalten.",
+   "openOrganizations": "Öffnet die Seite Organisationen. Das Ergebnis des Anwendens nannte die ID der Organisation nicht."
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "open": "Öffnet Erstellen > Neu bei den Organisationsvorlagen. Jede füllt einen Studio-Entwurf, den Sie prüfen und anwenden."
+  }
+ }
+});

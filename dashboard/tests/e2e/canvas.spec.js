@@ -46,7 +46,7 @@ test('adds two agents and a call by keyboard alone', async ({ page }) => {
   await expect(page.getByTestId('studio-canvas-summary')).toHaveText('App research has 3 agents. There are 2 calls between them. The entry agent is planner.');
 
   // From the Graph tab, the keyboard only.
-  await page.getByRole('tab', { name: 'Graph' }).focus();
+  await page.getByRole('tab', { name: 'Edit canvas' }).focus();
   await tabTo(page, page.getByTestId('studio-canvas-add-agent'));
   await page.keyboard.type('editor');
   await page.keyboard.press('Enter');
@@ -154,7 +154,7 @@ test('an agent property edit shows in the diff, and an invalid schema shows the 
   await page.getByRole('tab', { name: 'Diff and apply' }).click();
   const row = page.locator('tr[data-diff="Agent/writer"]');
   await expect(row).toContainText('Failed');
-  await page.getByRole('tab', { name: 'Graph' }).click();
+  await page.getByRole('tab', { name: 'Edit canvas' }).click();
   await node(page, 'writer').click();
   await page.getByTestId('studio-agent-inputSchema').fill('');
   await page.getByTestId('studio-agent-save').click();
@@ -229,7 +229,7 @@ test('a staging timeout edit changes only the staging deployment item, and a liv
   await expect(page.locator('tr[data-diff="Deployment/writer-staging"]')).toContainText('timeoutSeconds');
   await expect(page.locator('tr[data-diff="Deployment/writer-dev"]')).toContainText('Unchanged');
 
-  await page.getByRole('tab', { name: 'Graph' }).click();
+  await page.getByRole('tab', { name: 'Edit canvas' }).click();
   await node(page, 'writer').click();
   await page.getByRole('tab', { name: 'Runtime' }).click();
   await expect(page.locator('[data-live-deployment="writer-prod"]')).toContainText('prod: writer-prod');

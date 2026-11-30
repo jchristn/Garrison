@@ -1,4 +1,4 @@
-// The agent wizard (Agents > Agents > Agent wizard): a guided path from a description of what the agents should do to
+// The agent wizard (Build > New > Describe it to the architect): a guided path from a description of what the agents should do to
 // approved, published agents with working dev deployments. Plain functions (no JSX) so tests can import them.
 
 import { CREDENTIAL_KINDS } from './architect';

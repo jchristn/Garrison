@@ -4,18 +4,18 @@ namespace Garrison.Core.Responses
     using System.Collections.Generic;
 
     /// <summary>
-    /// A draft's apps drawn as a graph (AD7.5, AD8): agent and app nodes with their positions, and the call edges of every
-    /// app in the draft.
+    /// A draft drawn as a graph (AD7.5, AD8, BH-006): agent, app, organization, unit, pipeline, and keeper nodes with their
+    /// positions, and the call, peer, stage, and keeps edges between them. A graph preview (BH-004) has the same shape.
     /// </summary>
     public class StudioGraph
     {
         /// <summary>
-        /// Draft identifier.
+        /// Draft identifier; empty for a graph preview.
         /// </summary>
         public string DraftId { get; set; } = String.Empty;
 
         /// <summary>
-        /// Draft version the graph was read at.
+        /// Draft version the graph was read at; 0 for a graph preview.
         /// </summary>
         public int Version { get; set; } = 0;
 
@@ -25,7 +25,7 @@ namespace Garrison.Core.Responses
         public List<StudioGraphNode> Nodes { get; set; } = new List<StudioGraphNode>();
 
         /// <summary>
-        /// Call edges.
+        /// Edges: Call, Peer, Stage, and Keeps.
         /// </summary>
         public List<StudioGraphEdge> Edges { get; set; } = new List<StudioGraphEdge>();
     }

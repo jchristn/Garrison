@@ -11317,3 +11317,298 @@ ja.explainers.secrets.p1 = "シークレットは、API キーやトークンな
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+ "nav": {
+  "hubs": {
+   "build": {
+    "label": "作成",
+    "tip": "テンプレートからエージェント、エージェントのチーム、組織を始めます"
+   }
+  },
+  "items": {
+   "buildNew": {
+    "label": "新規",
+    "tip": "エージェント、エージェントのチーム、組織のテンプレート。何かを作成する前に、それぞれを図で確認できます。"
+   },
+   "studio": {
+    "label": "下書き",
+    "tip": "スタジオの下書き: エージェントアーキテクトと一緒に作っているもの。図、差分、プレイグラウンド、適用があります。"
+   }
+  }
+ },
+ "build": {
+  "gallery": {
+   "subtitle": "テンプレートを選んで下書きを始めます。最初に図で確認でき、下書きが承認されて適用されるまで何も変わりません。",
+   "contains": "内容",
+   "filterLabel": "表示するテンプレート",
+   "tags": {
+    "wizard": "ガイド付き",
+    "blank": "空の下書き",
+    "blankOrganization": "名前を指定"
+   }
+  },
+  "categories": {
+   "all": "すべて",
+   "agent": {
+    "name": "エージェント",
+    "body": "エージェントアーキテクトと設計するか、ゼロから作る 1 つのエージェント。"
+   },
+   "team": {
+    "name": "エージェントのチーム",
+    "body": "1 つのアプリの裏で互いを呼び出すエージェント。すぐにプレイグラウンドで試せます。"
+   },
+   "organization": {
+    "name": "組織",
+    "body": "リーダー、メンバー、キーパーを持つユニット。自分から仕事を始めます。"
+   }
+  },
+  "templates": {
+   "architect": {
+    "name": "アーキテクトに説明する",
+    "body": "エージェントにしてほしいことを伝えます。エージェントウィザードがモデルへのアクセスを設定し、アーキテクトと設計し、確認、承認、最初の会話まで案内します。"
+   },
+   "blankAgent": {
+    "name": "空のエージェント",
+    "body": "空の下書きです。項目を自分で追加するか、下書きのチャットでアーキテクトに頼みます。"
+   },
+   "researchOverview": {
+    "name": "リサーチ概要",
+    "body": "オーケストレーターが 2 人のリサーチャーに作業を分け、ライターがレポートを書き、ドキュメント変換エージェントが PDF にします。"
+   },
+   "supportTriage": {
+    "name": "サポートの振り分け",
+    "body": "分類器にキューを、ナレッジ検索に記事を尋ね、その両方を使って回答するサポート窓口です。"
+   },
+   "docConverter": {
+    "name": "ドキュメント変換",
+    "body": "Markdown を Word や PDF に、Word を PDF に変換するエージェント。参照ドキュメントのスタイルを使います。"
+   },
+   "multiAgent": {
+    "name": "プランナー、コーダー、エコー",
+    "body": "3 つのハーネス上の 3 つのエージェント: Claude Code のプランナーが、Codex のコーダーとフェイクハーネスのエコーに作業を任せられます。"
+   },
+   "fanOut": {
+    "name": "ファンアウトと集約",
+    "body": "オーケストレーターが 1 回の呼び出しで 3 つのメンバーを開始し、回答を集めます。フェイクハーネスで動き、資格情報は不要です。"
+   },
+   "blankOrganization": {
+    "name": "空の組織",
+    "body": "指定した名前の空の組織です。適用後、設計タブでユニット、リーダー、メンバーを追加します。"
+   }
+  },
+  "kinds": {
+   "Organization": "組織",
+   "AgenticApp": "アプリ",
+   "Pipeline": "パイプライン",
+   "Agent": "エージェント",
+   "Mandate": "キーパー",
+   "Deployment": "デプロイメント",
+   "Trigger": "トリガー",
+   "PromptTemplate": "プロンプトテンプレート",
+   "HarnessProfile": "ハーネスプロファイル",
+   "McpServer": "MCP サーバー",
+   "WorkspaceTemplate": "ワークスペース",
+   "AgentAsset": "エージェントアセット",
+   "NotificationEndpoint": "通知先"
+  },
+  "preview": {
+   "secrets": "デプロイメントは、テンプレートに含まれないシークレットでサインインします: {{secrets}}。下書きを適用する前に作成してください。",
+   "secretsLink": "シークレットを開く",
+   "tools": "実行には、次のツールを持つワーカーが必要です: {{tools}}。ワーカーがそれを報告するまで、実行は待機します。",
+   "keepers": "このテンプレートにはキーパーが含まれます。下書きが適用されるとティックが始まり、各ティックが 1 回の実行になります。",
+   "loading": "図を描いています...",
+   "organizationName": "組織名",
+   "organizationNameHint": "小文字、数字、ハイフンを使います。",
+   "organizationNameAs": "{{name}} として保存されます。",
+   "organizationDescription": "説明",
+   "draftTitle": "下書きのタイトル",
+   "creating": "下書きを作成しています...",
+   "explain": {
+    "wizard": "ウィザードは 6 つのステップで案内します: 目標、モデルへのアクセス、アーキテクトとの設計、確認、承認、最初の会話。作業内容はスタジオの下書きに保存され、いつでも開けます。",
+    "blank": "空のスタジオの下書きができます。最初にエージェントアーキテクトとのチャットが開き、項目、キャンバス、プレイグラウンドは別のタブにあります。",
+    "blankOrganization": "ユニットのない組織を 1 つ含むスタジオの下書きができます。適用してから、組織の設計タブで組織図を作ります。"
+   },
+   "after": {
+    "wizard": "エージェントウィザードを開きます。",
+    "blank": "下書きを作成して開きます。下書きが承認されるまで何も本番に出ません。",
+    "manifest": "上記すべてを含むスタジオの下書きを作成し、図タブで開きます。下書きが承認されるまで何も本番に出ません。"
+   },
+   "use": {
+    "wizard": "エージェントウィザードを始める",
+    "blank": "下書きを作成",
+    "manifest": "このテンプレートを使う"
+   }
+  },
+  "entry": {
+   "agent": "エージェントを作成",
+   "team": "チームを作成",
+   "organization": "組織を作成"
+  },
+  "drafts": {
+   "fromTemplate": "テンプレートから始める"
+  },
+  "diagram": {
+   "kinds": {
+    "Organization": "組織",
+    "OrgUnit": "ユニット",
+    "AgenticApp": "アプリ",
+    "Agent": "エージェント",
+    "Pipeline": "パイプライン",
+    "Keeper": "キーパー",
+    "Stage": "ステージ",
+    "Group": "エージェント一覧"
+   },
+   "entry": "入口",
+   "lead": "リーダー",
+   "live": "稼働中",
+   "deleted": "削除",
+   "review": "レビュー",
+   "fanOut": "ファンアウト",
+   "noUnits": "ユニットはまだありません",
+   "noAgents": "エージェントはまだいません",
+   "noMembers": "メンバーはまだいません",
+   "appElsewhere": "メンバーは所属ユニットに表示されます: {{agents}}",
+   "groupTitle": "どこにも属さないエージェント",
+   "counts": {
+    "Organization": "組織: {{value}}",
+    "OrgUnit": "ユニット: {{value}}",
+    "AgenticApp": "アプリ: {{value}}",
+    "Agent": "エージェント: {{value}}",
+    "Pipeline": "パイプライン: {{value}}",
+    "Keeper": "キーパー: {{value}}"
+   },
+   "label": "ネットワーク図",
+   "hint": "ボックスやカードをクリックすると詳細が出ます。Ctrl か Command を押しながらスクロールするとズームします。",
+   "toolbar": "図の操作",
+   "fit": "全体表示",
+   "zoomIn": "拡大",
+   "zoomOut": "縮小",
+   "showList": "リストで表示",
+   "showDiagram": "図で表示",
+   "empty": "まだ描くものがありません。エージェント、アプリ、組織、パイプライン、キーパーがここに表示されます。",
+   "aria": {
+    "stage": "{{pipeline}} のステージ {{index}}: {{agent}}"
+   },
+   "status": {
+    "deleted": "この下書きで削除",
+    "inDraft": "この下書きに含まれる",
+    "live": "稼働中、この下書きでは変更なし"
+   },
+   "summary": {
+    "label": "{{name}} の詳細",
+    "close": "詳細を閉じる",
+    "reviewYes": "次のステージが始まる前に、人がこのステージを確認します",
+    "reviewNo": "なし",
+    "leads": "{{unit}} (リーダー)",
+    "entryOf": "{{app}} (入口)",
+    "stageOf": "{{pipeline}}、ステージ {{index}}",
+    "topUnit": "組織図の最上位",
+    "noLead": "リーダーなし",
+    "rows": {
+     "status": "状態",
+     "units": "ユニット",
+     "apps": "アプリ",
+     "pipelines": "パイプライン",
+     "keepers": "キーパー",
+     "capabilities": "ケイパビリティ",
+     "organization": "組織",
+     "reportsTo": "報告先",
+     "lead": "リーダー",
+     "members": "メンバー",
+     "entry": "入口エージェント",
+     "stages": "ステージ",
+     "agent": "エージェント",
+     "pipeline": "パイプライン",
+     "stage": "ステージ",
+     "review": "レビューゲート",
+     "agents": "エージェント"
+    }
+   },
+   "legend": {
+    "title": "凡例",
+    "organization": "組織",
+    "unit": "ユニット",
+    "app": "アプリ",
+    "agent": "エージェント",
+    "entry": "入口エージェント",
+    "lead": "ユニットのリーダー",
+    "pipeline": "パイプライン",
+    "stage": "ステージ",
+    "review": "レビューゲートのあるステージ",
+    "keeper": "キーパー",
+    "live": "稼働中、この下書きの外",
+    "deleted": "この下書きで削除",
+    "lines": {
+     "Report": "報告先",
+     "Peer": "ピアの線",
+     "Call": "呼び出し",
+     "FanOut": "ファンアウトの呼び出し",
+     "Stage": "次のステージ",
+     "Keeps": "見守り"
+    }
+   },
+   "list": {
+    "lead": "リーダー: {{agent}}",
+    "members": "メンバー: {{agents}}",
+    "keepers": "キーパー: {{keepers}}",
+    "peers": "ピアの線: {{lines}}",
+    "organization": "組織 {{name}}",
+    "app": "アプリ {{name}}",
+    "entry": "入口エージェント: {{agent}}",
+    "call": "{{from}} が {{to}} を呼び出す",
+    "fanOutCall": "{{from}} が {{to}} をファンアウトで呼び出す",
+    "pipeline": "パイプライン {{name}}",
+    "noStages": "ステージはまだありません",
+    "keepersHeading": "キーパー一覧",
+    "keeps": "{{keeper}} が {{agent}} を見守る"
+   }
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "図",
+    "graph": "キャンバスで編集"
+   },
+   "diagramIntro": "この下書きが作るもの。項目から描いています。アーキテクトとのチャットか編集キャンバスで変更します。",
+   "diagramArchitect": "アーキテクトに尋ねる",
+   "diagramEdit": "キャンバスで編集",
+   "diagramEmpty": "この下書きにはまだ描くものがありません。アーキテクトにエージェントを頼むか、項目を追加してください。",
+   "back": "作成に戻る"
+  },
+  "agentWizard": {
+   "backToBuild": "作成に戻る"
+  },
+  "home": {
+   "openStudio": "作成を開く"
+  }
+ },
+ "components": {
+  "studio": {
+   "diff": {
+    "openOrganization": "{{name}} を設計タブで開く",
+    "openOrganizations": "組織を開く"
+   }
+  }
+ },
+ "common": {
+  "states": {
+   "studioHint": "または作成から始めます: テンプレートからエージェント、チーム、組織を選び、何かを作成する前に図で確認できます。"
+  }
+ },
+ "wizard": {
+  "studioBuild": "アーキテクトを設定したら、作成 > 新規 で、テンプレートや説明からあらゆるエージェント、チーム、組織を始められます。"
+ }
+});

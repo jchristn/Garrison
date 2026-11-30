@@ -63,6 +63,7 @@ namespace Test.Shared.Suites
                 cases.Add(new TestCaseDescriptor(id, "deploy-dev", "From an empty draft to a running dev app: agent, dev deployment, and app drafted, approved, applied, and answering at its app URL through the gateway; a pinned dev deployment moves to the new revision (" + provider + ")", ct => DeployDevAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "tenancy-rbac", "Another tenant's drafts and architect prompts are 404 or absent; a user without design permissions gets 403 on drafts, architect prompts, and the 0.2.0 routes for capabilities, file spaces, fan-out groups, assets, and apps (" + provider + ")", ct => TenancyAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "build-deploy-chat", "From an empty tenant: an architect on the guided prompt builds a two-agent app through draft tools, a person approves, the app answers two turns at its URL and writes a file, which downloads; the app is promoted to staging and rolled back (" + provider + ")", ct => BuildDeployChatAsync(provider, ct)));
+                cases.AddRange(StudioBuildHubCases.Cases(id, provider));
                 suites.Add(new TestSuiteDescriptor(id, "Studio drafts (" + provider + ")", cases));
             }
             return suites;

@@ -149,12 +149,16 @@ test('builds the site reliability shape from Blank on the Design tab', async ({ 
   await login(page);
   await page.goto('/dashboard/autonomy?tab=organizations');
 
-  // Blank asks for a name and opens the new organization on Design.
+  // New from template now opens Build > New on the organization cards (BH-008); the plain create form makes the empty
+  // organization directly, which opens on Design because it has no units yet.
   await page.getByTestId('org-open-templates').click();
-  await page.getByTestId('org-template-blank').check();
-  await page.locator('#org-template-blank-name').fill('site-reliability');
-  await page.getByTestId('org-template-apply').click();
-  await expect(page).toHaveURL(/\/dashboard\/organizations\/org_\d+\?tab=design$/);
+  await expect(page).toHaveURL('/dashboard/build?category=organization');
+  await expect(page.getByTestId('build-preview')).toHaveAttribute('data-template', 'blankOrganization');
+  await page.goto('/dashboard/autonomy?tab=organizations');
+  await page.getByTestId('add-button').click();
+  await page.locator('.modal #organizations-name').fill('site-reliability');
+  await page.locator('.modal').getByTestId('save-button').click();
+  await expect(page).toHaveURL(/\/dashboard\/organizations\/org_\d+$/);
   await expect(page.getByTestId('org-design-empty')).toBeVisible();
   await expect(page.getByTestId('org-designer')).toBeVisible();
 

@@ -2034,6 +2034,53 @@ namespace Garrison.Sdk.Test
                     }
                 }).ConfigureAwait(false);
 
+                await CheckAsync("studio graph preview and manifest seed", async () =>
+                {
+                    string writer = "sdk-cs-preview-writer-" + suffix;
+                    string editor = "sdk-cs-preview-editor-" + suffix;
+                    string pipelineName = "sdk-cs-preview-pipe-" + suffix;
+                    string manifest =
+                        "apiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: " + writer + "\n  description: x\nspec:\n  displayName: x\n" +
+                        "---\napiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: " + editor + "\n  description: x\nspec:\n  displayName: x\n" +
+                        "---\napiVersion: garrison/v1\nkind: Pipeline\nmetadata:\n  name: " + pipelineName + "\nspec:\n  stages:\n    - name: first\n      agent: " + writer + "\n    - name: second\n      agent: " + editor + "\n      requiresReview: true\n";
+                    StudioGraph preview = await client.StudioDrafts.PreviewGraphAsync(manifest, token).ConfigureAwait(false);
+                    Require(preview.DraftId == String.Empty && preview.Version == 0 && preview.Nodes.Count > 0 && preview.Nodes.All(n => n.InDraft), "preview header " + preview.DraftId + " " + preview.Version);
+                    Require(preview.Nodes.Any(n => n.Kind == "Pipeline" && n.Key == "Pipeline/" + pipelineName), "pipeline node missing");
+                    StudioGraphEdge? first = preview.Edges.FirstOrDefault(e => e.Kind == "Stage" && e.Index == 1);
+                    StudioGraphEdge? second = preview.Edges.FirstOrDefault(e => e.Kind == "Stage" && e.Index == 2);
+                    Require(first != null && first.From == pipelineName && first.To == writer && first.Pipeline == pipelineName && first.Depth == 0 && !first.FanOut, "stage 1 edge");
+                    Require(second != null && second.From == writer && second.To == editor && second.RequiresReview == true, "stage 2 edge");
+
+                    int secretStatus = 0;
+                    string? secretCode = null;
+                    try
+                    {
+                        await client.StudioDrafts.PreviewGraphAsync("apiVersion: garrison/v1\nkind: Secret\nmetadata:\n  name: sdk-cs-preview-secret\nspec:\n  value: x\n", token).ConfigureAwait(false);
+                    }
+                    catch (GarrisonException e) when (e.StatusCode == 400)
+                    {
+                        secretStatus = e.StatusCode;
+                        e.Error?.FieldCodes?.TryGetValue("manifest", out secretCode);
+                    }
+                    Require(secretStatus == 400 && secretCode == "SecretsNotAllowed", "secret preview: " + secretStatus + " " + secretCode);
+
+                    StudioDraft? seeded = null;
+                    try
+                    {
+                        seeded = await client.StudioDrafts.CreateAsync(new StudioDraftCreateRequest { Title = "sdk cs seeded " + suffix, Manifest = manifest }, token).ConfigureAwait(false);
+                        Require(seeded.Items.Count == 3 && seeded.Status == StudioDraftStatusEnum.Open, "seeded items " + seeded.Items.Count);
+                        StudioGraph seededGraph = await client.StudioDrafts.GetGraphAsync(seeded.Id, token).ConfigureAwait(false);
+                        Require(seededGraph.Edges.Count(e => e.Kind == "Stage") == 2, "seeded stage edges");
+                    }
+                    finally
+                    {
+                        if (seeded != null)
+                        {
+                            try { await client.StudioDrafts.DeleteAsync(seeded.Id, token).ConfigureAwait(false); } catch (GarrisonException) { }
+                        }
+                    }
+                }).ConfigureAwait(false);
+
                 await CheckAsync("architect prompts", async () =>
                 {
                     List<ArchitectPromptEntry> prompts = (await client.StudioDrafts.ListArchitectPromptsAsync(null, token).ConfigureAwait(false)).Objects;

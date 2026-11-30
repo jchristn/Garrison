@@ -48,7 +48,6 @@ import RowActions from '../components/RowActions';
 // The designer and the Chart canvas carry React Flow, so they load when first shown (the studio canvas does the same).
 const OrgDesigner = lazy(() => import('../components/orgDesigner/OrgDesigner'));
 const OrgChartCanvas = lazy(() => import('../components/orgDesigner/OrgChartCanvas'));
-const OrgTemplateModal = lazy(() => import('../components/orgDesigner/OrgTemplateModal'));
 
 /**
  * Scrolls the page's own scroll area (the dashboard content, not the window, so the top bar stays put) until the tab
@@ -116,7 +115,6 @@ export default function OrganizationDetailView({ recordId }) {
   const [tab, setTab] = useState(() => (DETAIL_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'chart'));
   const wide = useMediaQuery(WIDE);
   const [chartLayout, setChartLayout] = useState(() => (readStored(CHART_LAYOUT_KEY) === 'canvas' ? 'canvas' : 'tree'));
-  const [templatesOpen, setTemplatesOpen] = useState(false);
   // A link to another organization with ?tab= (a template opening its result on Design) keeps this view mounted.
   const requestedTab = searchParams.get('tab');
   useEffect(() => {
@@ -747,7 +745,7 @@ export default function OrganizationDetailView({ recordId }) {
           {units.length === 0 && (
             <div className="info-banner org-design-empty" role="status" data-testid="org-design-empty">
               <span>{t('components.orgDesigner.empty')}</span>
-              <button type="button" className="button-secondary button-sm" onClick={() => setTemplatesOpen(true)} data-testid="org-design-templates" {...tip(t('tips.orgDesigner.templates.open'))}>
+              <button type="button" className="button-secondary button-sm" onClick={() => navigate(pathFor('buildNew', null, { category: 'organization' }))} data-testid="org-design-templates" {...tip(t('tips.orgDesigner.templates.open'))}>
                 {t('components.orgDesigner.templates.open')}
               </button>
             </div>
@@ -812,12 +810,6 @@ export default function OrganizationDetailView({ recordId }) {
             </div>
           )}
         </section>
-      )}
-
-      {templatesOpen && (
-        <Suspense fallback={null}>
-          <OrgTemplateModal onClose={() => setTemplatesOpen(false)} />
-        </Suspense>
       )}
 
       {tab === 'budgets' && (

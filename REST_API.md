@@ -4682,6 +4682,15 @@ Two gateway routes manage the session owner's conversations. Both need the app s
 
 Manifest bundles designed in the studio and applied only after a person approves (AD7), or, for an executive's draft that change rules fully cover, at once (AA8). [docs/STUDIO.md](docs/STUDIO.md) explains drafts, versions, diffs, the graph, `DraftApply` approvals, and the `managementAccess: Drafts` and `OrgSubtree` grants; [docs/EXECUTIVES.md](docs/EXECUTIVES.md) covers executives. Routes are under `/studio/drafts`; the tables are in [docs/STUDIO.md](docs/STUDIO.md#routes).
 
+`POST /studio/drafts` takes `fromApp` to start from an existing app, or `manifest` to seed the draft with a manifest bundle: every document becomes an item, and the draft and its items are created in one call. The two cannot be combined (400 `ConflictingSeed`). A seed is checked like PUT items, and a refused document creates nothing: 400 `SecretsNotAllowed` for a Secret, `UnsupportedKind` for another kind a draft cannot hold, `InvalidDocument` for an empty or malformed manifest or a document without a name, and `DuplicateDocument` when a kind and name appear twice. When the seed holds exactly one `AgenticApp`, that app is the draft's `targetApp` and its default title.
+
+`POST /studio/graph-preview` (Read on `StudioDraft`) draws a manifest bundle as a graph without creating or reading anything: body `StudioGraphPreviewRequest`, answer `StudioGraph`, 200, the same shape as `GET /studio/drafts/{id}/graph`, with `draftId` empty, `version` 0, and every node `inDraft`. It refuses documents with the same codes as a seed, and its body limit is `Rest.MaxRequestBodyBytes`, as for a manifest apply. Run tokens may call it like other studio reads.
+
+```bash
+curl -s -X POST http://127.0.0.1:8700/v1.0/api/tenants/default/studio/graph-preview -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"manifest":"kind: Agent\nmetadata: { name: writer }\nspec: {}\n---\nkind: Pipeline\nmetadata: { name: publish }\nspec: { stages: [ { name: draft, agent: writer } ] }\n"}'
+```
+
 Agent architects are reusable, tenant-wide deployments that may edit studio drafts (`managementAccess: Drafts`); any draft can use any architect, and an architect's ID is its deployment ID (`dep_...`). `{deploymentId}` takes the ID or the name. Full field lists and examples are in [docs/ARCHITECT.md](docs/ARCHITECT.md#architects).
 
 | Method and path suffix | Permission | Result |
@@ -9578,8 +9587,9 @@ Body of POST .../studio/drafts (AD7.2).
 
 | Field | Type | Description |
 |---|---|---|
-| `title` | `string?` | Title, up to 256 characters. Default: the app name, or "Untitled draft". |
+| `title` | `string?` | Title, up to 256 characters. Default: the app name (`fromApp`, or the only `AgenticApp` a `manifest` seed holds), or "Untitled draft". |
 | `fromApp` | `string?` | An existing app to start from: the draft gets its export with every record it needs. Null starts empty. |
+| `manifest` | `string?` | A manifest bundle (multi-document YAML or JSON) to seed the draft with, one item per document, created with the draft in one call (BH-005). Cannot be combined with `fromApp` (400 `ConflictingSeed`). A refused document (`SecretsNotAllowed`, `UnsupportedKind`, `InvalidDocument`, `DuplicateDocument`) creates nothing. Null or blank seeds nothing. |
 | `conversationId` | `string?` | The architect conversation working on the draft, or null. |
 
 #### `StudioDraftItemRequest`
@@ -9872,24 +9882,24 @@ Worked out each time one running release is read. Reading it never starts an eva
 
 #### `StudioGraph`
 
-A draft's apps drawn as a graph (AD7.5, AD8): agent and app nodes with their positions, and the call edges of every app in the draft.
+A draft drawn as a graph (AD7.5, AD8, BH-006): agent, app, organization, unit, pipeline, and keeper nodes with their positions, and the call, peer, stage, and keeps edges between them. `POST .../studio/graph-preview` answers the same shape for a manifest bundle.
 
 | Field | Type | Description |
 |---|---|---|
-| `draftId` | `string` | Draft identifier. |
-| `version` | `integer` | Draft version the graph was read at. |
-| `nodes` | `StudioGraphNode[]` | Nodes. |
-| `edges` | `StudioGraphEdge[]` | Call edges. |
+| `draftId` | `string` | Draft identifier; empty for a graph preview. |
+| `version` | `integer` | Draft version the graph was read at; 0 for a graph preview. |
+| `nodes` | `StudioGraphNode[]` | Nodes, ordered by kind (Organization, OrgUnit, AgenticApp, Pipeline, Agent, Keeper), then by name. |
+| `edges` | `StudioGraphEdge[]` | Edges: `Call`, `Peer`, `Stage`, and `Keeps`. |
 
 #### `StudioGraphNode`
 
-One node of a draft graph: an agent or an app.
+One node of a draft graph: an agent, an app, an organization, an org unit, a pipeline, or a keeper.
 
 | Field | Type | Description |
 |---|---|---|
-| `key` | `string` | Key: "Agent/{name}" or "AgenticApp/{name}". |
-| `kind` | `string` | Kind: Agent or AgenticApp. |
-| `name` | `string` | Name. |
+| `key` | `string` | Key: "Agent/{name}", "AgenticApp/{name}", "Organization/{name}", "OrgUnit/{organization}/{unit}", "Pipeline/{name}", or "Mandate/{name}" for a keeper. |
+| `kind` | `string` | Kind: `Agent`, `AgenticApp`, `Organization`, `OrgUnit`, `Pipeline`, or `Keeper` (one per `Mandate` item). |
+| `name` | `string` | Name. For an `OrgUnit`, `{organization}/{unit}`. |
 | `inDraft` | `boolean` | Whether the draft holds a document for this node (false means the node is live configuration the draft refers to). |
 | `deleted` | `boolean` | Whether the draft deletes this node. |
 | `entryOf` | `string[]` | Apps that have this agent as their entry agent. |
@@ -9897,18 +9907,36 @@ One node of a draft graph: an agent or an app.
 | `capabilities` | `string[]` | For an agent the draft holds: the capabilities its document names (host tools such as pandoc, AD7.8). |
 | `x` | `number?` | Canvas X, or null when the node has not been placed. |
 | `y` | `number?` | Canvas Y, or null when the node has not been placed. |
+| `organization` | `string?` | For an `OrgUnit` node, its organization; otherwise null. |
+| `parentUnit` | `string?` | For an `OrgUnit` node, its parent unit's name, or null for a root unit. Reporting lines are drawn from this field. |
+| `lead` | `string?` | For an `OrgUnit` node, its lead agent's name, or null. |
+| `unitOf` | `string[]` | For an `Agent` node, the units it leads or works in, as `{organization}/{unit}`. |
+| `agent` | `string?` | For a `Keeper` node, the agent its mandate keeps; null for other kinds and left out of the JSON when null. |
 
 #### `StudioGraphEdge`
 
-One call edge of a draft app: the From member may call the To member.
+One edge of a draft graph. The fields added for pipelines (`pipeline`, `index`, `requiresReview`) are null on other kinds and left out of the JSON when null, so older clients can ignore them.
 
 | Field | Type | Description |
 |---|---|---|
-| `app` | `string` | App name. |
-| `from` | `string` | Calling agent name. |
-| `to` | `string` | Called agent name. |
-| `fanOut` | `boolean` | Whether the edge allows fan-out. |
-| `depth` | `integer` | Delegation depth the edge needs: one plus the longest chain of calls below the called member. Minimum 1. |
+| `kind` | `string` | `Call`: an app edge, the `from` member may call the `to` member. `Peer`: a peer line between two units of `organization` (`from` and `to` name units). `Stage`: one step of `pipeline`; for `index` 1, `from` is the pipeline name and `to` stage 1's agent, otherwise `from` is the previous stage's agent and `to` the agent of stage `index`. `Keeps`: `from` is a Mandate name and `to` the agent it keeps. |
+| `app` | `string` | App name for a `Call` edge; empty for other kinds. |
+| `from` | `string` | Source, as described for `kind`. |
+| `to` | `string` | Target, as described for `kind`. |
+| `fanOut` | `boolean` | Whether a `Call` edge allows fan-out; false for other kinds. |
+| `depth` | `integer` | For a `Call` edge, the delegation depth it needs: one plus the longest chain of calls below the called member (minimum 1). 0 for other kinds. |
+| `organization` | `string?` | For a `Peer` edge, the organization; otherwise null. |
+| `pipeline` | `string?` | For a `Stage` edge, the pipeline name; otherwise null. |
+| `index` | `integer?` | For a `Stage` edge, the 1-based position of the stage it leads to; otherwise null. |
+| `requiresReview` | `boolean?` | For a `Stage` edge, whether a person reviews the result of the stage it leads to; otherwise null. |
+
+#### `StudioGraphPreviewRequest`
+
+Body of POST .../studio/graph-preview (BH-004).
+
+| Field | Type | Description |
+|---|---|---|
+| `manifest` | `string` | Multi-document YAML or JSON. Required. Every document must be a kind a draft holds, with a name, each kind and name once: 400 `SecretsNotAllowed`, `UnsupportedKind`, `InvalidDocument`, or `DuplicateDocument` on field `manifest` otherwise. |
 
 #### `StudioGraphOperationRequest`
 

@@ -136,7 +136,7 @@ From now on each `echo` run gets its own pod (the KubernetesJob executor), and t
 
 ## 3. Add an agent in the dashboard
 
-For the guided flow, open **Agents**, **Agent wizard**. Start a project or select **Continue** beside a saved draft. For `builtin/mux`, Model access asks only for the endpoint name configured in Mux on the execution workers. URL, adapter, model, and authentication come from that Mux configuration. Completed steps remain clickable, and Back returns to the previous step.
+For the guided flow, open **Build**, choose **Describe it to the architect**, and select **Start the agent wizard**. Start a project or select **Continue** beside a saved draft. For `builtin/mux`, Model access asks only for the endpoint name configured in Mux on the execution workers. URL, adapter, model, and authentication come from that Mux configuration. Completed steps remain clickable, and Back returns to the previous step.
 
 ![Saved drafts in the Agent wizard](images/agent-wizard-drafts.png)
 

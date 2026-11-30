@@ -382,6 +382,8 @@ export default function SetupWizard() {
       {current === 'studio' && (
         <div className="wizard-body" data-testid="wizard-studio">
           <p>{t('wizard.studioBody')}</p>
+          {/* BH-008: what the architect is for, once set up: Build > New starts every agent, team, and organization. */}
+          <p className="text-muted" data-testid="wizard-studio-build">{t('wizard.studioBuild')}</p>
           {architect ? (
             <div className="info-banner" role="status" data-testid="wizard-architect-created">
               {t('wizard.architectReady', { name: architect.name || architectForm.name })}

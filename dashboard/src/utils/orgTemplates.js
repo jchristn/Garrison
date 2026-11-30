@@ -1,6 +1,7 @@
-// Organization templates (LP3.8): a new organization from Blank or one of the examples under examples/autonomous. The
-// examples apply the example manifests through the existing manifest apply route (as the setup wizard applies its
-// sample), so the result is the same as following the example's README. Plain functions so Node tests import them.
+// Organization templates (LP3.8): a new organization from Blank or one of the examples under examples/autonomous. Build
+// > New (BH-003) shows them as the Organization cards and seeds a studio draft with the example manifest, so the
+// result is the same as following the example's README once the draft is approved. Plain functions so Node tests
+// import them.
 
 import { parseAllDocuments } from 'yaml';
 import {
@@ -72,8 +73,5 @@ export function templateContents(manifest) {
   return out;
 }
 
-/** The ID of the organization an apply result created or updated, from its Organization item, or null. */
-export function appliedOrganizationId(result, name) {
-  const item = (result?.items || []).find((i) => i.kind === 'Organization' && (!name || i.name === name));
-  return item?.resourceId || null;
-}
+/** The ID of the organization an apply result created or updated (utils/manifestResults.js). */
+export { appliedOrganizationId } from './manifestResults';

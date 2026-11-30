@@ -1561,6 +1561,41 @@ def t_studio_drafts():
         client.agents.delete(live["id"])
 
 
+def t_studio_graph_preview():
+    writer = f"sdk-py-preview-writer-{SUFFIX}"
+    editor = f"sdk-py-preview-editor-{SUFFIX}"
+    pipeline = f"sdk-py-preview-pipe-{SUFFIX}"
+    manifest = (f"apiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: {writer}\n  description: x\nspec:\n  displayName: x\n"
+                f"---\napiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: {editor}\n  description: x\nspec:\n  displayName: x\n"
+                f"---\napiVersion: garrison/v1\nkind: Pipeline\nmetadata:\n  name: {pipeline}\nspec:\n  stages:\n"
+                f"    - name: first\n      agent: {writer}\n    - name: second\n      agent: {editor}\n      requiresReview: true\n")
+    preview = client.studio_drafts.preview_graph(manifest)
+    require(preview["draftId"] == "" and preview["version"] == 0 and preview["nodes"]
+            and all(n["inDraft"] for n in preview["nodes"]), f"preview {preview}")
+    require(any(n["kind"] == "Pipeline" and n["key"] == f"Pipeline/{pipeline}" for n in preview["nodes"]), f"pipeline node {preview['nodes']}")
+    stages = {e.get("index"): e for e in preview["edges"] if e.get("kind") == "Stage"}
+    first, second = stages.get(1), stages.get(2)
+    require(first is not None and first["from"] == pipeline and first["to"] == writer and first.get("pipeline") == pipeline
+            and first["depth"] == 0 and first["fanOut"] is False, f"stage 1 edge {first}")
+    require(second is not None and second["from"] == writer and second["to"] == editor and second.get("requiresReview") is True,
+            f"stage 2 edge {second}")
+    try:
+        client.studio_drafts.preview_graph("apiVersion: garrison/v1\nkind: Secret\nmetadata:\n  name: sdk-py-preview-secret\nspec:\n  value: x\n")
+        raise AssertionError("expected 400 for a Secret document")
+    except GarrisonError as e:
+        require(e.status_code == 400 and e.field_codes.get("manifest") == "SecretsNotAllowed", f"status {e.status_code} fieldCodes {e.field_codes}")
+    seeded = client.studio_drafts.create(title=f"sdk py seeded {SUFFIX}", manifest=manifest)
+    try:
+        require(len(seeded["items"]) == 3 and seeded["status"] == "Open", f"seeded {seeded}")
+        graph = client.studio_drafts.graph(seeded["id"])
+        require(sum(1 for e in graph["edges"] if e.get("kind") == "Stage") == 2, f"seeded edges {graph['edges']}")
+    finally:
+        try:
+            client.studio_drafts.delete(seeded["id"])
+        except GarrisonError:
+            pass
+
+
 def t_architect_prompts():
     prompts = client.studio_drafts.list_architect_prompts()["objects"]
     require(prompts and prompts[0]["name"] == "builtin/agent-architect" and prompts[0]["isBuiltIn"] is True, f"architect prompts {prompts[:1]}")
@@ -1742,7 +1777,7 @@ for name, fn in [("health", t_health), ("token auth", t_token), ("signed request
                  ("approvals list and read", t_approvals), ("approval rules and approval check", t_approval_check),
                  ("artifact collection and binary download", t_artifacts), ("stdio MCP worker diagnostic", t_stdio_mcp),
                  ("pipelines, runs, and reviews", t_pipelines), ("webhook signature helper", t_webhook_signature),
-                 ("webhook and cron triggers", t_triggers), ("keepers", t_keepers), ("escalations", t_escalations), ("freezes", t_freezes), ("memory", t_memory), ("reports", t_reports), ("messages", t_messages), ("organizations", t_organizations), ("organization validate", t_organization_validate), ("change rules", t_change_rules), ("board", t_board), ("performance and org brakes", t_performance), ("eval sets, eval runs, shadow trials, and canary releases", t_evaluation), ("notification endpoints", t_notifications), ("effect operation metadata", t_effect_operations), ("scheduling, pinned sessions, remote admission, and key rotation", t_control_plane_contracts), ("agent revisions and promotion", t_revisions_promotion), ("agent assets", t_agent_assets), ("conversation file spaces", t_file_spaces), ("capability catalog", t_capabilities), ("fan-out groups", t_fan_out_groups), ("agentic app, delegation plan, and app revision", t_apps), ("studio draft apply through an approval", t_studio_drafts), ("architect prompts", t_architect_prompts), ("agent architects", t_architects), ("app gateway chat with the support triage bundle", t_app_gateway), ("playground and compile preview of a draft revision", t_playground), ("cleanup", t_cleanup)]:
+                 ("webhook and cron triggers", t_triggers), ("keepers", t_keepers), ("escalations", t_escalations), ("freezes", t_freezes), ("memory", t_memory), ("reports", t_reports), ("messages", t_messages), ("organizations", t_organizations), ("organization validate", t_organization_validate), ("change rules", t_change_rules), ("board", t_board), ("performance and org brakes", t_performance), ("eval sets, eval runs, shadow trials, and canary releases", t_evaluation), ("notification endpoints", t_notifications), ("effect operation metadata", t_effect_operations), ("scheduling, pinned sessions, remote admission, and key rotation", t_control_plane_contracts), ("agent revisions and promotion", t_revisions_promotion), ("agent assets", t_agent_assets), ("conversation file spaces", t_file_spaces), ("capability catalog", t_capabilities), ("fan-out groups", t_fan_out_groups), ("agentic app, delegation plan, and app revision", t_apps), ("studio draft apply through an approval", t_studio_drafts), ("studio graph preview and manifest seed", t_studio_graph_preview), ("architect prompts", t_architect_prompts), ("agent architects", t_architects), ("app gateway chat with the support triage bundle", t_app_gateway), ("playground and compile preview of a draft revision", t_playground), ("cleanup", t_cleanup)]:
     check(name, fn)
     if "auth_failed" in state:
         print()

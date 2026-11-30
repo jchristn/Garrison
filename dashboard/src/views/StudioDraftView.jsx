@@ -18,6 +18,7 @@ import StudioPlaygroundPanel from '../components/studio/StudioPlaygroundPanel';
 import StudioPreviewPanel from '../components/studio/StudioPreviewPanel';
 import ArchitectPromptPanel from '../components/studio/ArchitectPromptPanel';
 import StudioReleasePanel from '../components/studio/StudioReleasePanel';
+import LazyNetworkDiagram from '../components/LazyNetworkDiagram';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
@@ -30,8 +31,9 @@ import { enumTip } from '../utils/tips';
 import { formatNumber } from '../i18n/formatters';
 import { ARCHITECT_STORAGE_KEY, STUDIO_POLL_MS, draftStatusTone, graphFromMessage, isDraftOpen, readStored, studioPermissions, writeStored } from '../utils/studio';
 
-/** Tabs of the workspace; `?tab=` opens one. */
-const TAB_KEYS = ['architect', 'items', 'graph', 'apply', 'playground', 'preview', 'release', 'prompts'];
+/** Tabs of the workspace; `?tab=` opens one. The read-only Diagram (BH-007) is the default; `graph` is the Edit canvas. */
+const TAB_KEYS = ['diagram', 'architect', 'items', 'graph', 'apply', 'playground', 'preview', 'release', 'prompts'];
+const DEFAULT_TAB = 'diagram';
 
 /**
  * One studio draft (AD7.10, AD7.16, AD9.2, AD9.3, AD8.2 to AD8.6, AD9.6): the chat with the agent architect, the items
@@ -52,8 +54,6 @@ export default function StudioDraftView({ recordId }) {
   const denied = studioPermissions(t, permissions);
   const lng = i18n.language;
   const requestedTab = searchParams.get(TAB_PARAM);
-  const activeTab = TAB_KEYS.includes(requestedTab) ? requestedTab : 'architect';
-  const selectTab = (key) => setSearchParams(key === 'architect' ? {} : { [TAB_PARAM]: key }, { replace: true });
   const [draft, setDraft] = useState(null);
   const [graph, setGraph] = useState(null);
   const [diff, setDiff] = useState(null);
@@ -64,6 +64,16 @@ export default function StudioDraftView({ recordId }) {
   const [jsonOpen, setJsonOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const versionRef = useRef(null);
+  // BH-007: a draft opens on its Diagram; one with nothing in it yet opens at the architect. The choice is made when the
+  // draft first loads, so the tab does not move when the architect adds the first item.
+  const [openingTab, setOpeningTab] = useState(null);
+  useEffect(() => setOpeningTab(null), [recordId]);
+  useEffect(() => {
+    if (draft && openingTab === null) setOpeningTab((draft.items || []).length ? DEFAULT_TAB : 'architect');
+  }, [draft, openingTab]);
+  const homeTab = openingTab || (draft && !(draft.items || []).length ? 'architect' : DEFAULT_TAB);
+  const activeTab = TAB_KEYS.includes(requestedTab) ? requestedTab : homeTab;
+  const selectTab = (key) => setSearchParams(key === homeTab ? {} : { [TAB_PARAM]: key }, { replace: true });
 
   // Read the graph (unless a pushed message just carried it) and the diff of a draft.
   const loadSide = useCallback(
@@ -192,7 +202,7 @@ export default function StudioDraftView({ recordId }) {
       await apiClient.deleteStudioDraft(tenantId, draft.id);
       addToast({ type: 'success', message: t('views.studio.discarded', { title: draft.title || draft.id }) });
       setConfirmDiscard(false);
-      navigate(pathFor('agentWizard', 'new'));
+      navigate(pathFor('studio'));
     } catch (e) {
       addToast({ type: 'error', message: errorMessage(t, e) });
       setConfirmDiscard(false);
@@ -235,13 +245,13 @@ export default function StudioDraftView({ recordId }) {
         }
         back={
           <a
-            href={pathFor('agentWizard', draft.id)}
-            data-testid="studio-back-to-wizard"
+            href={pathFor('studio')}
+            data-testid="studio-back-to-build"
             {...tip(t('tips.views.studioDraft.back'))}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
               e.preventDefault();
-              navigate(pathFor('agentWizard', draft.id));
+              navigate(pathFor('studio'));
             }}
           >
             {t('views.studioDraft.back')}
@@ -313,6 +323,22 @@ export default function StudioDraftView({ recordId }) {
         </div>
       )}
       <Tabs label={t('views.studioDraft.tabsLabel')} active={activeTab} onChange={selectTab} tabs={tabs} />
+      {activeTab === 'diagram' && (
+        <section className="panel studio-diagram" aria-label={t('views.studioDraft.tabs.diagram')} data-testid="studio-diagram">
+          <div className="studio-row-between">
+            <p className="text-muted">{t('views.studioDraft.diagramIntro')}</p>
+            <div className="flex gap-sm items-center">
+              <button type="button" className="button-secondary button-sm" onClick={() => selectTab('architect')} data-testid="studio-diagram-architect" {...tip(t('tips.views.studioDraft.diagramArchitect'))}>
+                {t('views.studioDraft.diagramArchitect')}
+              </button>
+              <button type="button" className="button-secondary button-sm" onClick={() => selectTab('graph')} data-testid="studio-diagram-edit" {...tip(t('tips.views.studioDraft.diagramEdit'))}>
+                {t('views.studioDraft.diagramEdit')}
+              </button>
+            </div>
+          </div>
+          {graph ? <LazyNetworkDiagram graph={graph} testId="studio-network" emptyText={t('views.studioDraft.diagramEmpty')} /> : <div className="text-muted">{t('common.generic.loading')}</div>}
+        </section>
+      )}
       {activeTab === 'architect' && (
         <div className="studio-chat-space">
         <StudioChatPanel
@@ -335,7 +361,7 @@ export default function StudioDraftView({ recordId }) {
       )}
       {activeTab === 'items' && <StudioItemsPanel draft={draft} diff={diff} blocked={editBlocked} onDraft={acceptDraft} />}
       {activeTab === 'graph' && <StudioGraphPanel draft={draft} graph={graph} diff={diff} blocked={editBlocked} deployments={deployments} onGraph={onGraphResult} onDraft={acceptDraft} />}
-      {activeTab === 'apply' && <StudioDiffPanel draft={draft} diff={diff} onDiff={setDiff} onReload={load} blocked={editBlocked} deniedDecide={denied.decide} />}
+      {activeTab === 'apply' && <StudioDiffPanel draft={draft} diff={diff} graph={graph} onDiff={setDiff} onReload={load} blocked={editBlocked} deniedDecide={denied.decide} />}
       {activeTab === 'playground' && <StudioPlaygroundPanel draft={draft} graph={graph} blocked={denied.playground} />}
       {activeTab === 'preview' && <StudioPreviewPanel deployments={deployments} blocked={denied.preview} />}
       {activeTab === 'release' && <StudioReleasePanel draft={draft} permissions={permissions} />}

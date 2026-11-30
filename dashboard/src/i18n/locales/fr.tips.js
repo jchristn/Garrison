@@ -5674,3 +5674,96 @@ tips.views.studio.discardPending = "Supprime définitivement ce brouillon après
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "nav": {
+  "hubs": {
+   "build": "Un seul endroit pour démarrer un agent, une équipe d'agents ou une organisation : choisissez un modèle, regardez son diagramme et obtenez un brouillon d'atelier à affiner et appliquer."
+  },
+  "tabs": {
+   "buildNew": "La galerie de modèles : agents, équipes d'agents et organisations, chacun présenté en diagramme de réseau avant la création d'un brouillon.",
+   "studio": "Vos brouillons d'atelier : ce que vous construisez avec l'architecte d'agents, avec son diagramme, sa comparaison, le bac à sable et l'application."
+  }
+ },
+ "build": {
+  "cards": {
+   "wizard": "Montre ce que fait l'assistant d'agents. Lancez-le depuis l'aperçu.",
+   "blank": "Montre le brouillon vide que crée cette carte. Créez-le depuis l'aperçu.",
+   "blankOrganization": "Montre l'organisation vide que crée cette carte. Nommez-la dans l'aperçu.",
+   "manifest": "Montre le diagramme de réseau et le contenu de ce modèle. Rien n'est créé avant que vous l'utilisiez."
+  },
+  "categories": {
+   "all": "Afficher tous les modèles : d'abord les agents, puis les équipes, puis les organisations.",
+   "agent": "Afficher les façons de démarrer un seul agent : l'assistant guidé ou un brouillon vide.",
+   "team": "Afficher les modèles d'équipe : des agents qui s'appellent entre eux derrière une application.",
+   "organization": "Afficher les modèles d'organisation : unités, responsables, membres et gardiens."
+  },
+  "preview": {
+   "secretsLink": "Ouvre Configuration > Secrets, où vous ajoutez les secrets avec lesquels se connectent les déploiements du modèle.",
+   "organizationName": "Le nom d'enregistrement de la nouvelle organisation, écrit en minuscules avec des tirets à la création du brouillon.",
+   "organizationDescription": "Facultatif. Une phrase sur la raison d'être de l'organisation, affichée sur la page Organisations.",
+   "draftTitle": "Le titre du brouillon dans Créer > Brouillons. Laissez vide pour reprendre le nom du modèle.",
+   "nameFirst": "Saisissez d'abord le nom de l'organisation, puis créez le brouillon.",
+   "use": {
+    "wizard": "Ouvre l'assistant d'agents à sa première étape, où vous décrivez ce que l'agent doit faire.",
+    "blank": "Crée le brouillon d'atelier et l'ouvre. Vous pouvez l'abandonner à tout moment.",
+    "manifest": "Crée un brouillon d'atelier contenant tous les documents du modèle et ouvre son diagramme. Rien n'est mis en production avant que le brouillon soit approuvé et appliqué."
+   }
+  },
+  "entry": {
+   "agent": "Ouvre Créer > Nouveau sur les cartes d'agent : l'assistant d'agents ou un agent vierge. Le formulaire Ajouter reste disponible pour une modification directe.",
+   "team": "Ouvre Créer > Nouveau sur les modèles d'équipe, chacun montré d'abord en diagramme. Le formulaire Ajouter reste disponible pour une modification directe.",
+   "organization": "Ouvre Créer > Nouveau sur les modèles d'organisation, chacun montré d'abord en diagramme."
+  },
+  "drafts": {
+   "fromTemplate": "Ouvre Créer > Nouveau, où un modèle remplit le brouillon et montre d'abord son diagramme."
+  },
+  "diagram": {
+   "fit": "Zoome et déplace la vue pour que tout le diagramme tienne à l'écran.",
+   "zoomIn": "Zoome d'un cran. Faire défiler en maintenant Ctrl ou Commande zoome aussi.",
+   "zoomOut": "Dézoome d'un cran. Faire défiler en maintenant Ctrl ou Commande zoome aussi.",
+   "showList": "Montre les mêmes organisations, applications, pipelines et gardiens sous forme de listes imbriquées.",
+   "showDiagram": "Montre de nouveau le diagramme de réseau au lieu des listes.",
+   "closeSummary": "Ferme le panneau de détails. Échap fait de même."
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "Ce que construit le brouillon, en diagramme de réseau en lecture seule : organisations et unités, applications et leurs appels, pipelines et gardiens.",
+    "graph": "Le canevas modifiable : ajoutez membres et appels, modifiez unités et propriétés, et réglez l'exécution pour chaque environnement."
+   },
+   "diagramArchitect": "Ouvre le chat avec l'architecte d'agents, qui modifie le brouillon pour vous.",
+   "diagramEdit": "Ouvre le canevas, où vous modifiez vous-même membres, appels, unités et propriétés.",
+   "back": "Retour à Créer > Brouillons, la liste des brouillons d'atelier."
+  },
+  "agentWizard": {
+   "backToBuild": "Retour à Créer > Nouveau, où l'assistant d'agents est l'une des façons de commencer."
+  },
+  "home": {
+   "openStudio": "Ouvre Créer > Nouveau : choisissez un agent, une équipe ou une organisation et voyez son diagramme avant la création d'un brouillon."
+  }
+ },
+ "studio": {
+  "diff": {
+   "openOrganization": "Ouvre l'organisation créée par ce brouillon sur son onglet Conception, où vous façonnez l'organigramme.",
+   "openOrganizations": "Ouvre la page Organisations. Le résultat de l'application n'indiquait pas l'identifiant de l'organisation."
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "open": "Ouvre Créer > Nouveau sur les modèles d'organisation. Chacun remplit un brouillon d'atelier que vous vérifiez et appliquez."
+  }
+ }
+});

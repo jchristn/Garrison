@@ -32,7 +32,7 @@ async function openStudio(page) {
   await page.locator('#password').fill('password');
   await page.getByTestId('login-submit').click();
   await expect(page.locator('.dashboard')).toBeVisible();
-  await page.goto('/dashboard/agents?tab=studio');
+  await page.goto('/dashboard/build?tab=studio');
   await expect(page.getByTestId('studio-drafts')).toBeVisible();
 }
 

@@ -5671,3 +5671,96 @@ tips.views.studio.discardPending = "Permanently delete this draft after confirma
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "nav": {
+  "hubs": {
+   "build": "One place to start an agent, a team of agents, or an organization: pick a template, see its diagram, and get a studio draft to refine and apply."
+  },
+  "tabs": {
+   "buildNew": "The template gallery: agents, teams of agents, and organizations, each previewed as a network diagram before a draft is created.",
+   "studio": "Your studio drafts: what you and the agent architect are building, with its diagram, diff, playground, and apply."
+  }
+ },
+ "build": {
+  "cards": {
+   "wizard": "Shows what the agent wizard does. Start it from the preview.",
+   "blank": "Shows the empty draft this card creates. Create it from the preview.",
+   "blankOrganization": "Shows the empty organization this card creates. Name it in the preview.",
+   "manifest": "Shows this template's network diagram and contents. Nothing is created until you use it."
+  },
+  "categories": {
+   "all": "Show every template: agents first, then teams, then organizations.",
+   "agent": "Show the ways to start one agent: the guided wizard or an empty draft.",
+   "team": "Show the team templates: agents that call each other behind one app.",
+   "organization": "Show the organization templates: units, leads, members, and keepers."
+  },
+  "preview": {
+   "secretsLink": "Opens Configuration > Secrets, where you add the secrets the template's deployments sign in with.",
+   "organizationName": "The new organization's record name, written in lower case with dashes when the draft is created.",
+   "organizationDescription": "Optional. A sentence on what the organization is for, shown on the Organizations page.",
+   "draftTitle": "The draft's title on Build > Drafts. Leave it empty to use the template's name.",
+   "nameFirst": "Enter the organization's name first, then create the draft.",
+   "use": {
+    "wizard": "Opens the agent wizard on its first step, where you describe what the agent should do.",
+    "blank": "Creates the studio draft and opens it. You can discard it at any time.",
+    "manifest": "Creates a studio draft holding every document of the template and opens its diagram. Nothing goes live until the draft is approved and applied."
+   }
+  },
+  "entry": {
+   "agent": "Opens Build > New on the agent cards: the agent wizard or a blank agent. The Add form stays for direct editing.",
+   "team": "Opens Build > New on the team templates, each shown as a diagram first. The Add form stays for direct editing.",
+   "organization": "Opens Build > New on the organization templates, each shown as a diagram first."
+  },
+  "drafts": {
+   "fromTemplate": "Opens Build > New, where a template seeds the draft and shows its diagram first."
+  },
+  "diagram": {
+   "fit": "Zooms and pans so the whole diagram fits in view.",
+   "zoomIn": "Zooms in one step. Holding Ctrl or Command while you scroll zooms too.",
+   "zoomOut": "Zooms out one step. Holding Ctrl or Command while you scroll zooms too.",
+   "showList": "Shows the same organizations, apps, pipelines, and keepers as nested lists.",
+   "showDiagram": "Shows the network diagram again instead of the lists.",
+   "closeSummary": "Closes the details panel. Escape does the same."
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "What the draft builds, as a read-only network diagram: organizations and units, apps and their calls, pipelines, and keepers.",
+    "graph": "The editable canvas: add members and calls, edit units and properties, and set the runtime per environment."
+   },
+   "diagramArchitect": "Opens the chat with the agent architect, which changes the draft for you.",
+   "diagramEdit": "Opens the edit canvas, where you change members, calls, units, and properties yourself.",
+   "back": "Back to Build > Drafts, the list of studio drafts."
+  },
+  "agentWizard": {
+   "backToBuild": "Back to Build > New, where the agent wizard is one of the ways to start."
+  },
+  "home": {
+   "openStudio": "Opens Build > New: pick an agent, a team, or an organization and see it as a diagram before a draft is created."
+  }
+ },
+ "studio": {
+  "diff": {
+   "openOrganization": "Opens the organization this draft created on its Design tab, where you shape the chart.",
+   "openOrganizations": "Opens the Organizations page. The apply result did not name the organization's ID."
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "open": "Opens Build > New on the organization templates. Each one seeds a studio draft that you review and apply."
+  }
+ }
+});

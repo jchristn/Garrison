@@ -3386,6 +3386,81 @@ func main() {
 		}
 		return nil
 	})
+	check("studio graph preview and manifest seed", func(ctx context.Context) error {
+		writer := "sdk-go-preview-writer-" + suffix
+		editor := "sdk-go-preview-editor-" + suffix
+		pipeline := "sdk-go-preview-pipe-" + suffix
+		manifest := "apiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: " + writer + "\n  description: x\nspec:\n  displayName: x\n" +
+			"---\napiVersion: garrison/v1\nkind: Agent\nmetadata:\n  name: " + editor + "\n  description: x\nspec:\n  displayName: x\n" +
+			"---\napiVersion: garrison/v1\nkind: Pipeline\nmetadata:\n  name: " + pipeline + "\nspec:\n  stages:\n" +
+			"    - name: first\n      agent: " + writer + "\n    - name: second\n      agent: " + editor + "\n      requiresReview: true\n"
+		preview, err := client.StudioDrafts.PreviewGraph(ctx, manifest)
+		if err != nil {
+			return err
+		}
+		if preview.DraftID != "" || preview.Version != 0 || len(preview.Nodes) == 0 {
+			return fmt.Errorf("preview header: draftId %q version %d nodes %d", preview.DraftID, preview.Version, len(preview.Nodes))
+		}
+		pipelineNode := false
+		for _, n := range preview.Nodes {
+			if !n.InDraft {
+				return fmt.Errorf("preview node %s not inDraft", n.Key)
+			}
+			if n.Kind == "Pipeline" && n.Key == "Pipeline/"+pipeline {
+				pipelineNode = true
+			}
+		}
+		if !pipelineNode {
+			return fmt.Errorf("pipeline node missing")
+		}
+		var first, second *garrison.StudioGraphEdge
+		for i := range preview.Edges {
+			e := &preview.Edges[i]
+			if e.Kind != "Stage" || e.Index == nil {
+				continue
+			}
+			switch *e.Index {
+			case 1:
+				first = e
+			case 2:
+				second = e
+			}
+		}
+		if first == nil || first.From != pipeline || first.To != writer || first.Pipeline == nil || *first.Pipeline != pipeline || first.Depth != 0 || first.FanOut {
+			return fmt.Errorf("stage 1 edge %+v", first)
+		}
+		if second == nil || second.From != writer || second.To != editor || second.RequiresReview == nil || !*second.RequiresReview {
+			return fmt.Errorf("stage 2 edge %+v", second)
+		}
+		_, err = client.StudioDrafts.PreviewGraph(ctx, "apiVersion: garrison/v1\nkind: Secret\nmetadata:\n  name: sdk-go-preview-secret\nspec:\n  value: x\n")
+		var apiErr *garrison.Error
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusBadRequest || apiErr.FieldCodes["manifest"] != "SecretsNotAllowed" {
+			return fmt.Errorf("secret preview: %v", err)
+		}
+		seeded, err := client.StudioDrafts.CreateFromManifest(ctx, "sdk go seeded "+suffix, manifest)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = client.StudioDrafts.Delete(ctx, seeded.ID) }()
+		if len(seeded.Items) != 3 || seeded.Status != garrison.StudioDraftStatusOpen {
+			return fmt.Errorf("seeded: status %s, %d items", seeded.Status, len(seeded.Items))
+		}
+		graph, err := client.StudioDrafts.Graph(ctx, seeded.ID)
+		if err != nil {
+			return err
+		}
+		stages := 0
+		for _, e := range graph.Edges {
+			if e.Kind == "Stage" {
+				stages++
+			}
+		}
+		if stages != 2 {
+			return fmt.Errorf("seeded stage edges %d", stages)
+		}
+		return nil
+	})
+
 	check("architect prompts", func(ctx context.Context) (err error) {
 		page, err := client.StudioDrafts.ArchitectPrompts(ctx, nil)
 		if err != nil {

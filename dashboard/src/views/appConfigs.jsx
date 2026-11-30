@@ -84,8 +84,8 @@ function memberOptions(d, nameOf) {
  */
 export const appsConfig = {
   id: ID,
-  // An empty list points to Agent Studio as well as to Add (AD12.12).
-  studioEmptyState: true,
+  // BH-008: the primary New action is Build > New filtered to teams of agents; Add stays for direct editing.
+  buildCategory: 'team',
   formSize: 'xlarge',
   api: {
     list: (c, tenant, p) => c.listApps(tenant, p),

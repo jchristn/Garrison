@@ -26,6 +26,7 @@ namespace Garrison.Server.Routes
         private static readonly string _Tag = "Studio";
         private static readonly string _Architects = "/v1.0/api/tenants/{tenantId}/studio/architects";
         private static readonly string _ArchitectPrompts = "/v1.0/api/tenants/{tenantId}/studio/architect-prompts";
+        private static readonly string _GraphPreview = "/v1.0/api/tenants/{tenantId}/studio/graph-preview";
         private readonly ServerContext _Server;
         private readonly StudioService _Studio;
         private RouteRegistrar? _Routes = null;
@@ -59,7 +60,7 @@ namespace Garrison.Server.Routes
         {
             _Routes = routes ?? throw new ArgumentNullException(nameof(routes));
             routes.Scoped(HttpMethod.GET, _Base, ResourceTypeEnum.StudioDraft, OperationTypeEnum.Read, ListAsync, "List studio drafts, newest change first (mine=true for your own; status to filter)", _Tag, null, typeof(EnumerationResult<StudioDraft>));
-            routes.Scoped(HttpMethod.POST, _Base, ResourceTypeEnum.StudioDraft, OperationTypeEnum.Create, CreateAsync, "Start a studio draft, empty or from an existing app with everything it references", _Tag, typeof(StudioDraftCreateRequest), typeof(StudioDraft));
+            routes.Scoped(HttpMethod.POST, _Base, ResourceTypeEnum.StudioDraft, OperationTypeEnum.Create, CreateAsync, "Start a studio draft, empty, from an existing app with everything it references, or seeded with a manifest bundle", _Tag, typeof(StudioDraftCreateRequest), typeof(StudioDraft));
             routes.Scoped(HttpMethod.GET, _Base + "/{id}", ResourceTypeEnum.StudioDraft, OperationTypeEnum.Read, ReadAsync, "Read a studio draft with its items and layout", _Tag, null, typeof(StudioDraft));
             routes.Scoped(HttpMethod.DELETE, _Base + "/{id}", ResourceTypeEnum.StudioDraft, OperationTypeEnum.Delete, DeleteAsync, "Discard a studio draft (a pending apply approval is cancelled)", _Tag);
             routes.Scoped(HttpMethod.PUT, _Base + "/{id}/items/{kind}/{name}", ResourceTypeEnum.StudioDraft, OperationTypeEnum.Update, PutItemAsync, "Create or replace one draft item at the version you read", _Tag, typeof(StudioDraftItemRequest), typeof(StudioDraft));
@@ -68,6 +69,7 @@ namespace Garrison.Server.Routes
             routes.Scoped(HttpMethod.POST, _Base + "/{id}/validate", ResourceTypeEnum.StudioDraft, OperationTypeEnum.Read, DiffAsync, "Validate a draft by manifest dry run", _Tag, null, typeof(StudioDraftDiff));
             routes.Scoped(HttpMethod.POST, _Base + "/{id}/request-apply", ResourceTypeEnum.StudioDraft, OperationTypeEnum.Update, RequestApplyAsync, "Ask a person to approve applying the draft (creates a DraftApply approval)", _Tag, typeof(StudioDraftVersionRequest), typeof(Approval));
             routes.Scoped(HttpMethod.GET, _Base + "/{id}/graph", ResourceTypeEnum.StudioDraft, OperationTypeEnum.Read, GraphAsync, "A draft's apps as a graph of agents, apps, and call edges", _Tag, null, typeof(StudioGraph));
+            routes.Scoped(HttpMethod.POST, _GraphPreview, ResourceTypeEnum.StudioDraft, OperationTypeEnum.Read, GraphPreviewAsync, "Draw a manifest bundle as a studio graph without creating anything (draft kinds only; no secrets)", _Tag, typeof(StudioGraphPreviewRequest), typeof(StudioGraph));
             routes.Scoped(HttpMethod.GET, _Architects, ResourceTypeEnum.Deployment, OperationTypeEnum.Read, ListArchitectsAsync, "List agent architects: tenant-wide deployments that may edit studio drafts, with their harness, model, and architect prompt (search, activeOnly, ordering, paginated)", _Tag, null, typeof(EnumerationResult<Architect>));
             routes.Scoped(HttpMethod.POST, _Architects, ResourceTypeEnum.Deployment, OperationTypeEnum.Create, CreateArchitectAsync, "Create an agent architect: a deployment of agent-architect with draft access, bound to the chosen architect prompt", _Tag, typeof(ArchitectRequest), typeof(Architect));
             routes.Scoped(HttpMethod.GET, _Architects + "/{deploymentId}", ResourceTypeEnum.Deployment, OperationTypeEnum.Read, ReadArchitectAsync, "Read an agent architect", _Tag, null, typeof(Architect), "deploymentId");
@@ -252,6 +254,13 @@ namespace Garrison.Server.Routes
         {
             StudioDraft draft = await DraftAsync(http).ConfigureAwait(false);
             await RouteHelpers.JsonAsync(http, 200, StudioService.Graph(draft)).ConfigureAwait(false);
+        }
+
+        private async Task GraphPreviewAsync(HttpContextBase http)
+        {
+            // BH-004: pure; nothing is read from or written to the tenant, so tenant scoping is the route's authorization.
+            StudioGraphPreviewRequest request = RouteHelpers.RequiredBody<StudioGraphPreviewRequest>(http);
+            await RouteHelpers.JsonAsync(http, 200, StudioService.PreviewGraph(request.Manifest)).ConfigureAwait(false);
         }
 
         private async Task GraphOperationAsync(HttpContextBase http)

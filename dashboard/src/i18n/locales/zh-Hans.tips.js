@@ -5671,3 +5671,96 @@ tips.views.studio.discardPending = "确认后永久删除此草稿，并取消�
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(tips, {
+ "nav": {
+  "hubs": {
+   "build": "开始智能体、智能体团队或组织的地方：选择模板，查看它的图，得到一个可以完善并应用的工作室草稿。"
+  },
+  "tabs": {
+   "buildNew": "模板库：智能体、智能体团队和组织，创建草稿之前每个都以网络图预览。",
+   "studio": "你的工作室草稿：你和智能体架构师正在构建的内容，含图、差异、试验场和应用。"
+  }
+ },
+ "build": {
+  "cards": {
+   "wizard": "显示智能体向导会做什么。可以从预览中启动它。",
+   "blank": "显示此卡片会创建的空草稿。可以从预览中创建它。",
+   "blankOrganization": "显示此卡片会创建的空组织。在预览中为它命名。",
+   "manifest": "显示此模板的网络图和内容。在你使用它之前不会创建任何内容。"
+  },
+  "categories": {
+   "all": "显示所有模板：先是智能体，然后是团队，最后是组织。",
+   "agent": "显示开始单个智能体的方式：引导式向导或空草稿。",
+   "team": "显示团队模板：在一个应用背后互相调用的智能体。",
+   "organization": "显示组织模板：单元、负责人、成员和守护者。"
+  },
+  "preview": {
+   "secretsLink": "打开 配置 > 机密，在那里添加模板中的部署登录所用的机密。",
+   "organizationName": "新组织的记录名称，创建草稿时会写成带连字符的小写形式。",
+   "organizationDescription": "可选。用一句话说明组织的用途，显示在组织页面上。",
+   "draftTitle": "草稿在 构建 > 草稿 中的标题。留空则使用模板名称。",
+   "nameFirst": "请先输入组织名称，再创建草稿。",
+   "use": {
+    "wizard": "在第一步打开智能体向导，你在那里描述智能体要做什么。",
+    "blank": "创建工作室草稿并打开它。你可以随时丢弃它。",
+    "manifest": "创建一个包含模板全部文档的工作室草稿并打开它的图。草稿获批并应用之前不会上线任何内容。"
+   }
+  },
+  "entry": {
+   "agent": "在智能体卡片上打开 构建 > 新建：智能体向导或空白智能体。添加表单仍可用于直接编辑。",
+   "team": "在团队模板上打开 构建 > 新建，每个模板都会先以图显示。添加表单仍可用于直接编辑。",
+   "organization": "在组织模板上打开 构建 > 新建，每个模板都会先以图显示。"
+  },
+  "drafts": {
+   "fromTemplate": "打开 构建 > 新建，模板会填充草稿并先显示它的图。"
+  },
+  "diagram": {
+   "fit": "缩放并平移，让整张图都显示在视图中。",
+   "zoomIn": "放大一级。按住 Ctrl 或 Command 滚动也可以缩放。",
+   "zoomOut": "缩小一级。按住 Ctrl 或 Command 滚动也可以缩放。",
+   "showList": "以嵌套列表显示同样的组织、应用、流水线和守护者。",
+   "showDiagram": "不再显示列表，重新显示网络图。",
+   "closeSummary": "关闭详情面板。按 Escape 键也一样。"
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "以只读网络图显示草稿要构建的内容：组织和单元、应用及其调用、流水线和守护者。",
+    "graph": "可编辑的画布：添加成员和调用，编辑单元和属性，并为每个环境设置运行时。"
+   },
+   "diagramArchitect": "打开与智能体架构师的聊天，由它为你修改草稿。",
+   "diagramEdit": "打开编辑画布，你可以在那里亲自修改成员、调用、单元和属性。",
+   "back": "返回 构建 > 草稿，即工作室草稿列表。"
+  },
+  "agentWizard": {
+   "backToBuild": "返回 构建 > 新建，智能体向导是开始的方式之一。"
+  },
+  "home": {
+   "openStudio": "打开 构建 > 新建：选择一个智能体、团队或组织，在创建草稿之前先看到它的图。"
+  }
+ },
+ "studio": {
+  "diff": {
+   "openOrganization": "在设计选项卡中打开此草稿创建的组织，在那里调整组织图。",
+   "openOrganizations": "打开组织页面。应用结果中没有给出组织的 ID。"
+  }
+ },
+ "orgDesigner": {
+  "templates": {
+   "open": "在组织模板上打开 构建 > 新建。每个模板都会填充一个工作室草稿，由你检查并应用。"
+  }
+ }
+});

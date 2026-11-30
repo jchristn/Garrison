@@ -1,14 +1,15 @@
 namespace Garrison.Sdk.Requests
 {
     /// <summary>
-    /// Start a studio draft, empty or from an existing app. Not thread-safe.
+    /// Start a studio draft, empty, from an existing app, or seeded from a manifest bundle. Not thread-safe.
     /// </summary>
     public class StudioDraftCreateRequest
     {
         #region Public-Members
 
         /// <summary>
-        /// Title, or null for a generated one.
+        /// Title, or null for a generated one: the app name (FromApp, or the only AgenticApp a Manifest seed holds), or
+        /// Untitled draft.
         /// </summary>
         public string? Title { get; set; } = null;
 
@@ -18,6 +19,15 @@ namespace Garrison.Sdk.Requests
         /// on AgenticApp.
         /// </summary>
         public string? FromApp { get; set; } = null;
+
+        /// <summary>
+        /// A manifest bundle (multi-document YAML or JSON) to seed the draft with, or null to seed nothing: one item per
+        /// document, created with the draft in one call. Cannot be combined with FromApp (400 ConflictingSeed). Secret
+        /// documents are refused with SecretsNotAllowed, other kinds a draft cannot hold with UnsupportedKind, unparseable
+        /// or unnamed documents with InvalidDocument, and duplicates with DuplicateDocument; a refused document
+        /// creates nothing. When the manifest holds exactly one AgenticApp, the draft's target app is that app.
+        /// </summary>
+        public string? Manifest { get; set; } = null;
 
         /// <summary>
         /// The conversation the draft belongs to, or null.

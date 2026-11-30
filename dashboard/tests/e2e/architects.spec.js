@@ -173,7 +173,7 @@ test('opens the architect prompt manager and the deployment from the row', async
 test('the studio offers active architects and links to the Architects page', async ({ page }) => {
   await withArchitects(page);
   await login(page);
-  await page.goto('/dashboard/studio/drf_0001');
+  await page.goto('/dashboard/studio/drf_0001?tab=architect');
   await expect(page.getByTestId('studio-architect').locator('option')).toHaveText(['Choose an architect', 'architect']);
   await page.getByTestId('studio-manage-architects').click();
   await expect(page).toHaveURL(/\/dashboard\/agents\?tab=architects$/);
@@ -186,7 +186,7 @@ test('the studio warns before the first turn when the architect has no credentia
   let rows = [ARCHITECT];
   await page.route(/\/tenants\/[^/]+\/studio\/architects(\?.*)?$/, (route) => route.fulfill(json(200, { objects: rows, totalRecords: rows.length, skip: 0, maxResults: 1000, endOfResults: true })));
   await login(page);
-  await page.goto('/dashboard/studio/drf_0001');
+  await page.goto('/dashboard/studio/drf_0001?tab=architect');
   const banner = page.getByTestId('studio-not-credentialed');
   await expect(banner).toContainText('This architect has no secret');
   await expect(page.getByTestId('studio-fix-credential')).toHaveAttribute('href', '/dashboard/agents?tab=architects&search=architect');
@@ -240,7 +240,7 @@ test('the studio chat streams the answer in bubbles, waits with a phrase and a t
   );
   await page.route(/\/conversations\/cnv_live\/runs(\?.*)?$/, (route) => route.fulfill(json(200, { objects: [done ? finished : created], totalRecords: 1 })));
   await login(page);
-  await page.goto('/dashboard/studio/drf_0001');
+  await page.goto('/dashboard/studio/drf_0001?tab=architect');
   await page.getByTestId('studio-chat-message').fill('Build a desk');
   await page.getByTestId('studio-chat-send').click();
 
@@ -325,7 +325,7 @@ test('copying works where the Clipboard API is missing (plain http to another ho
   await page.route(/\/runs\/run_done\/events(\?.*)?$/, (route) => route.fulfill(json(200, { runId: 'run_done', events: [], lastSequence: 0, hasMore: false })));
   await page.addInitScript(() => localStorage.setItem('garrison.studio.conversation.drf_0001', JSON.stringify({ conversationId: 'cnv_done', deploymentId: 'dep_arch' })));
   await login(page);
-  await page.goto('/dashboard/studio/drf_0001');
+  await page.goto('/dashboard/studio/drf_0001?tab=architect');
   await page.getByTestId('studio-chat-copy-answer').click();
   await expect(page.getByTestId('studio-chat-copy-answer')).toHaveAttribute('data-copy-state', 'copied');
   expect(await page.evaluate(() => window.__copied)).toEqual(['Hi there']);
@@ -343,7 +343,7 @@ test('the studio chat sends on Enter, adds lines on Ctrl+Enter, links mentioned 
   await page.route(/\/runs\/run_k\/events(\?.*)?$/, (route) => route.fulfill(json(200, { runId: 'run_k', events: [], lastSequence: 0, hasMore: false })));
   await page.route(/\/conversations\/cnv_k\/runs(\?.*)?$/, (route) => route.fulfill(json(200, { objects: [{ ...done, inputText: bodies[0]?.input || '' }], totalRecords: 1 })));
   await login(page);
-  await page.goto('/dashboard/studio/drf_0001');
+  await page.goto('/dashboard/studio/drf_0001?tab=architect');
   await expect(page.getByTestId('studio-chat-disclaimer')).toHaveText('AI can make mistakes. Check all answers.');
   const box = page.getByTestId('studio-chat-message');
   await box.fill('First line');
@@ -374,7 +374,7 @@ test('New architect references a saved Ollama connection without asking for endp
   const bodies = [];
   await page.route(/\/studio\/architects$/, (route) => { if (route.request().method() !== 'POST') return route.fallback(); bodies.push(route.request().postDataJSON()); return route.fulfill(json(201, { ...ARCHITECT, ...bodies[0] })); });
   await login(page);
-  await page.goto('/dashboard/studio/drf_0001');
+  await page.goto('/dashboard/studio/drf_0001?tab=architect');
   await page.getByTestId('studio-new-architect').click();
   await expect(page.getByTestId('architect-profile')).toHaveValue('hp_cloud');
   await expect(page.getByTestId('new-architect')).toContainText('https://ollama.com');

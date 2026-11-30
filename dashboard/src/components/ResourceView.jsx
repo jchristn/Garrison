@@ -12,7 +12,7 @@ import Explainer from './Explainer';
 import FieldWarnings, { fieldWarningsOf } from './FieldWarnings';
 import { tip } from './Tooltip';
 import { EmptyState, ErrorBanner } from './States';
-import { PlusIcon, TrashIcon } from './Icons';
+import { BuildIcon, PlusIcon, TrashIcon } from './Icons';
 import { pathFor } from '../config/navConfig';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
@@ -518,6 +518,15 @@ export default function ResourceView({ config }) {
     </div>
   );
 
+  // BH-008: pages with a Build category (agents, deployments, apps) lead with Build > New filtered to that category; the
+  // plain create form stays beside it for direct editing.
+  const buildButton = (testId) =>
+    config.buildCategory ? (
+      <button type="button" className="button-primary" onClick={() => navigate(pathFor('buildNew', null, { category: config.buildCategory }))} data-testid={testId} {...tip(t(`tips.build.entry.${config.buildCategory}`))}>
+        <BuildIcon size={16} /> {t(`build.entry.${config.buildCategory}`)}
+      </button>
+    ) : null;
+
   return (
     <div data-tour={`resource-${config.id}`}>
       <PageHeader
@@ -528,10 +537,11 @@ export default function ResourceView({ config }) {
           <>
             {config.headerActions && config.headerActions({ ...ctx, lookups, reload: () => load(page.pageNumber), setExtraModal })}
             {config.api.create && canManage && (
-              <button type="button" className="button-primary" onClick={openCreate} data-testid="add-button" {...addProps} {...tip(addTip)}>
+              <button type="button" className={config.buildCategory ? 'button-secondary' : 'button-primary'} onClick={openCreate} data-testid="add-button" {...addProps} {...tip(addTip)}>
                 <PlusIcon /> {recordLabel('add')}
               </button>
             )}
+            {buildButton('open-build')}
           </>
         }
       />
@@ -551,21 +561,17 @@ export default function ResourceView({ config }) {
         <div className="table-frame">
           <EmptyState
             title={recordLabel('emptyTitle')}
-            body={config.studioEmptyState ? `${t(`${prefix}.emptyBody`)} ${t('common.states.studioHint')}` : recordLabel('emptyBody')}
+            body={config.buildCategory ? `${t(`${prefix}.emptyBody`)} ${t('common.states.studioHint')}` : recordLabel('emptyBody')}
             action={
-              (config.studioEmptyState || (config.api.create && canManage) || emptyAction) && (
+              (config.buildCategory || (config.api.create && canManage) || emptyAction) && (
                 <div className="flex gap-sm state-actions">
                   {!(config.api.create && canManage) && emptyAction}
-                  {config.studioEmptyState && (
-                    <button type="button" className="button-secondary" onClick={() => navigate(pathFor('agentWizard', 'new'))} data-testid="empty-open-studio" {...tip(t('tips.common.openStudio'))}>
-                      {t('common.states.openStudio')}
-                    </button>
-                  )}
                   {config.api.create && canManage && (
-                    <button type="button" className="button-primary" onClick={openCreate} {...addProps} {...tip(addTip)}>
+                    <button type="button" className={config.buildCategory ? 'button-secondary' : 'button-primary'} onClick={openCreate} {...addProps} {...tip(addTip)}>
                       <PlusIcon /> {recordLabel('add')}
                     </button>
                   )}
+                  {buildButton('empty-open-build')}
                 </div>
               )
             }

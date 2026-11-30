@@ -11416,3 +11416,298 @@ en.tips.enums.auditEventType.SecretRevealed = "Someone with Admin on Secret read
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+ "nav": {
+  "hubs": {
+   "build": {
+    "label": "Build",
+    "tip": "Start an agent, a team of agents, or an organization from a template"
+   }
+  },
+  "items": {
+   "buildNew": {
+    "label": "New",
+    "tip": "Templates for an agent, a team of agents, or an organization, each shown as a diagram before anything is created."
+   },
+   "studio": {
+    "label": "Drafts",
+    "tip": "Studio drafts: what you and the agent architect are building, with its diagram, diff, playground, and apply."
+   }
+  }
+ },
+ "build": {
+  "gallery": {
+   "subtitle": "Pick a template to start a draft. You see it as a diagram first, and nothing changes until the draft is approved and applied.",
+   "contains": "What it contains",
+   "filterLabel": "Show templates for",
+   "tags": {
+    "wizard": "Guided",
+    "blank": "Empty draft",
+    "blankOrganization": "You name it"
+   }
+  },
+  "categories": {
+   "all": "All",
+   "agent": {
+    "name": "Agent",
+    "body": "One agent, designed with the agent architect or from scratch."
+   },
+   "team": {
+    "name": "Team of agents",
+    "body": "Agents that call each other behind one app, ready to try in the playground."
+   },
+   "organization": {
+    "name": "Organization",
+    "body": "Units with leads, members, and keepers that start work on their own."
+   }
+  },
+  "templates": {
+   "architect": {
+    "name": "Describe it to the architect",
+    "body": "Say what the agent should do. The agent wizard sets up model access, designs it with the architect, and takes it through review, approval, and a first conversation."
+   },
+   "blankAgent": {
+    "name": "Blank agent",
+    "body": "An empty draft. Add items yourself or ask the architect in the draft's chat."
+   },
+   "researchOverview": {
+    "name": "Research overview",
+    "body": "An orchestrator fans out to two researchers, a writer drafts the report, and the document converter turns it into a PDF."
+   },
+   "supportTriage": {
+    "name": "Support triage",
+    "body": "A support desk that asks a classifier for the queue and a knowledge lookup for the article, then answers with both."
+   },
+   "docConverter": {
+    "name": "Document converter",
+    "body": "One agent that converts Markdown to Word or PDF, and Word to PDF, styled by a reference document."
+   },
+   "multiAgent": {
+    "name": "Planner, coder, and echo",
+    "body": "Three agents on three harnesses: a Claude Code planner that may hand work to a Codex coder and to an echo on the fake harness."
+   },
+   "fanOut": {
+    "name": "Fan-out and gather",
+    "body": "An orchestrator starts three members in one call and gathers their answers. It runs on the fake harness and needs no credentials."
+   },
+   "blankOrganization": {
+    "name": "Blank organization",
+    "body": "An empty organization with the name you choose. Add units, leads, and members on its Design tab once it applies."
+   }
+  },
+  "kinds": {
+   "Organization": "Organizations",
+   "AgenticApp": "Apps",
+   "Pipeline": "Pipelines",
+   "Agent": "Agents",
+   "Mandate": "Keepers",
+   "Deployment": "Deployments",
+   "Trigger": "Triggers",
+   "PromptTemplate": "Prompt templates",
+   "HarnessProfile": "Harness profiles",
+   "McpServer": "MCP servers",
+   "WorkspaceTemplate": "Workspaces",
+   "AgentAsset": "Agent assets",
+   "NotificationEndpoint": "Notification endpoints"
+  },
+  "preview": {
+   "secrets": "Its deployments sign in with secrets the template leaves out: {{secrets}}. Create them before you apply the draft.",
+   "secretsLink": "Open Secrets",
+   "tools": "Its runs need a worker with these tools: {{tools}}. Until a worker reports them, the runs wait.",
+   "keepers": "This template has keepers. Their ticks start once the draft is applied, and each tick is a run.",
+   "loading": "Drawing the diagram...",
+   "organizationName": "Organization name",
+   "organizationNameHint": "Lower-case letters, digits, and dashes.",
+   "organizationNameAs": "Saved as {{name}}.",
+   "organizationDescription": "Description",
+   "draftTitle": "Draft title",
+   "creating": "Creating the draft...",
+   "explain": {
+    "wizard": "The wizard walks you through six steps: the goal, model access, design with the architect, review, approval, and a first conversation. Its work is kept in a studio draft you can open at any time.",
+    "blank": "You get an empty studio draft. Its chat with the agent architect opens first, and the items, the canvas, and the playground are a tab away.",
+    "blankOrganization": "You get a studio draft holding one organization with no units yet. Apply it, then build the chart on the organization's Design tab."
+   },
+   "after": {
+    "wizard": "Opens the agent wizard.",
+    "blank": "Creates the draft and opens it. Nothing goes live until the draft is approved.",
+    "manifest": "Creates a studio draft with everything above and opens it on its Diagram tab. Nothing goes live until the draft is approved."
+   },
+   "use": {
+    "wizard": "Start the agent wizard",
+    "blank": "Create draft",
+    "manifest": "Use this template"
+   }
+  },
+  "entry": {
+   "agent": "Build an agent",
+   "team": "Build a team",
+   "organization": "Build an organization"
+  },
+  "drafts": {
+   "fromTemplate": "Start from a template"
+  },
+  "diagram": {
+   "kinds": {
+    "Organization": "Organization",
+    "OrgUnit": "Unit",
+    "AgenticApp": "App",
+    "Agent": "Agent",
+    "Pipeline": "Pipeline",
+    "Keeper": "Keeper",
+    "Stage": "Stage",
+    "Group": "Agents"
+   },
+   "entry": "Entry",
+   "lead": "Lead",
+   "live": "Live",
+   "deleted": "Removed",
+   "review": "Review",
+   "fanOut": "fan-out",
+   "noUnits": "No units yet",
+   "noAgents": "No agents yet",
+   "noMembers": "No members yet",
+   "appElsewhere": "Members are drawn in their units: {{agents}}",
+   "groupTitle": "Agents on their own",
+   "counts": {
+    "Organization": "Organizations: {{value}}",
+    "OrgUnit": "Units: {{value}}",
+    "AgenticApp": "Apps: {{value}}",
+    "Agent": "Agents: {{value}}",
+    "Pipeline": "Pipelines: {{value}}",
+    "Keeper": "Keepers: {{value}}"
+   },
+   "label": "Network diagram",
+   "hint": "Click a box or a card for details. Hold Ctrl or Command and scroll to zoom.",
+   "toolbar": "Diagram controls",
+   "fit": "Fit",
+   "zoomIn": "Zoom in",
+   "zoomOut": "Zoom out",
+   "showList": "Show as list",
+   "showDiagram": "Show as diagram",
+   "empty": "Nothing to draw yet. Agents, apps, organizations, pipelines, and keepers show here.",
+   "aria": {
+    "stage": "Stage {{index}} of {{pipeline}}: {{agent}}"
+   },
+   "status": {
+    "deleted": "Removed by this draft",
+    "inDraft": "In this draft",
+    "live": "Live, not changed by this draft"
+   },
+   "summary": {
+    "label": "Details of {{name}}",
+    "close": "Close details",
+    "reviewYes": "A person reviews this stage before the next one starts",
+    "reviewNo": "None",
+    "leads": "{{unit}} (lead)",
+    "entryOf": "{{app}} (entry)",
+    "stageOf": "{{pipeline}}, stage {{index}}",
+    "topUnit": "Top of the chart",
+    "noLead": "No lead",
+    "rows": {
+     "status": "Status",
+     "units": "Units",
+     "apps": "Apps",
+     "pipelines": "Pipelines",
+     "keepers": "Keepers",
+     "capabilities": "Capabilities",
+     "organization": "Organization",
+     "reportsTo": "Reports to",
+     "lead": "Lead",
+     "members": "Members",
+     "entry": "Entry agent",
+     "stages": "Stages",
+     "agent": "Agent",
+     "pipeline": "Pipeline",
+     "stage": "Stage",
+     "review": "Review gate",
+     "agents": "Agents"
+    }
+   },
+   "legend": {
+    "title": "Legend",
+    "organization": "Organization",
+    "unit": "Unit",
+    "app": "App",
+    "agent": "Agent",
+    "entry": "Entry agent",
+    "lead": "Unit lead",
+    "pipeline": "Pipeline",
+    "stage": "Stage",
+    "review": "Stage with a review gate",
+    "keeper": "Keeper",
+    "live": "Live, not in this draft",
+    "deleted": "Removed by this draft",
+    "lines": {
+     "Report": "Reports to",
+     "Peer": "Peer line",
+     "Call": "Calls",
+     "FanOut": "Calls with fan-out",
+     "Stage": "Next stage",
+     "Keeps": "Keeps"
+    }
+   },
+   "list": {
+    "lead": "Lead: {{agent}}",
+    "members": "Members: {{agents}}",
+    "keepers": "Keepers: {{keepers}}",
+    "peers": "Peer lines: {{lines}}",
+    "organization": "Organization {{name}}",
+    "app": "App {{name}}",
+    "entry": "Entry agent: {{agent}}",
+    "call": "{{from}} calls {{to}}",
+    "fanOutCall": "{{from}} calls {{to}} with fan-out",
+    "pipeline": "Pipeline {{name}}",
+    "noStages": "No stages yet",
+    "keepersHeading": "Keepers",
+    "keeps": "{{keeper}} keeps {{agent}}"
+   }
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "Diagram",
+    "graph": "Edit canvas"
+   },
+   "diagramIntro": "What this draft builds, drawn from its items. Change it in the chat with the architect or on the edit canvas.",
+   "diagramArchitect": "Ask the architect",
+   "diagramEdit": "Edit canvas",
+   "diagramEmpty": "This draft has nothing to draw yet. Ask the architect for an agent, or add items.",
+   "back": "Back to Build"
+  },
+  "agentWizard": {
+   "backToBuild": "Back to Build"
+  },
+  "home": {
+   "openStudio": "Open Build"
+  }
+ },
+ "components": {
+  "studio": {
+   "diff": {
+    "openOrganization": "Open {{name}} on Design",
+    "openOrganizations": "Open Organizations"
+   }
+  }
+ },
+ "common": {
+  "states": {
+   "studioHint": "Or start in Build: pick an agent, a team, or an organization from a template and see it as a diagram before anything is created."
+  }
+ },
+ "wizard": {
+  "studioBuild": "Once the architect is set up, Build > New starts every agent, team, and organization from a template or a description."
+ }
+});

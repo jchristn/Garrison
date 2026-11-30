@@ -119,7 +119,9 @@ for (const meta of TRANSLATED) {
 // Selectors whose physical properties are intentional: fixed-position popups placed from measured viewport
 // coordinates (the JavaScript resolves the inline direction), the visually hidden off-screen pattern, and the
 // mobile drawer transform, which has explicit [dir='rtl'] overrides.
-const PHYSICAL_ALLOW = [/^\.tooltip$/, /\.sr-only/, /\.visually-hidden/, /dashboard-sidebar/];
+// React Flow's own base stylesheet places handles and panels in canvas coordinates; the network diagram (BH-007) mirrors
+// its layout for right-to-left itself, so those rules are not reading-direction bugs.
+const PHYSICAL_ALLOW = [/^\.tooltip$/, /\.sr-only/, /\.visually-hidden/, /dashboard-sidebar/, /^\.react-flow__/];
 
 /** Stylesheet rules and inline styles that use physical left/right properties. */
 async function physicalProperties(page) {

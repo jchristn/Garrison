@@ -4,17 +4,18 @@ namespace Garrison.Core.Responses
     using System.Collections.Generic;
 
     /// <summary>
-    /// One node of a draft graph: an agent or an app.
+    /// One node of a draft graph: an agent, an app, an organization, an org unit, a pipeline, or a keeper.
     /// </summary>
     public class StudioGraphNode
     {
         /// <summary>
-        /// Key: "Agent/{name}" or "AgenticApp/{name}".
+        /// Key: "Agent/{name}", "AgenticApp/{name}", "Organization/{name}", "OrgUnit/{organization}/{unit}",
+        /// "Pipeline/{name}", or "Mandate/{name}" for a keeper.
         /// </summary>
         public string Key { get; set; } = String.Empty;
 
         /// <summary>
-        /// Kind: Agent or AgenticApp.
+        /// Kind: Agent, AgenticApp, Organization, OrgUnit, Pipeline, or Keeper (one per Mandate item).
         /// </summary>
         public string Kind { get; set; } = String.Empty;
 
@@ -77,5 +78,11 @@ namespace Garrison.Core.Responses
         /// For an Agent node, the units it leads or works in, as organization/unit.
         /// </summary>
         public List<string> UnitOf { get; set; } = new List<string>();
+
+        /// <summary>
+        /// For a Keeper node, the agent its mandate keeps, or null when the mandate names none; null for other kinds
+        /// (BH-006).
+        /// </summary>
+        public string? Agent { get; set; } = null;
     }
 }

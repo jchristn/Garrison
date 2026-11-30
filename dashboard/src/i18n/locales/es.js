@@ -11368,3 +11368,298 @@ es.explainers.secrets.p1 = "Un secreto es un valor cifrado, como una clave de AP
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(es, {
+ "nav": {
+  "hubs": {
+   "build": {
+    "label": "Crear",
+    "tip": "Empieza un agente, un equipo de agentes o una organización a partir de una plantilla"
+   }
+  },
+  "items": {
+   "buildNew": {
+    "label": "Nuevo",
+    "tip": "Plantillas para un agente, un equipo de agentes o una organización, cada una mostrada como diagrama antes de crear nada."
+   },
+   "studio": {
+    "label": "Borradores",
+    "tip": "Borradores del estudio: lo que construyes con el arquitecto de agentes, con su diagrama, comparación, zona de pruebas y aplicación."
+   }
+  }
+ },
+ "build": {
+  "gallery": {
+   "subtitle": "Elige una plantilla para empezar un borrador. Primero lo ves como diagrama, y nada cambia hasta que el borrador se aprueba y se aplica.",
+   "contains": "Qué contiene",
+   "filterLabel": "Mostrar plantillas de",
+   "tags": {
+    "wizard": "Guiado",
+    "blank": "Borrador vacío",
+    "blankOrganization": "Con el nombre que elijas"
+   }
+  },
+  "categories": {
+   "all": "Todas",
+   "agent": {
+    "name": "Agente",
+    "body": "Un agente, diseñado con el arquitecto de agentes o desde cero."
+   },
+   "team": {
+    "name": "Equipo de agentes",
+    "body": "Agentes que se llaman entre sí detrás de una aplicación, listos para probar en la zona de pruebas."
+   },
+   "organization": {
+    "name": "Organización",
+    "body": "Unidades con responsables, miembros y guardianes que se ponen a trabajar por su cuenta."
+   }
+  },
+  "templates": {
+   "architect": {
+    "name": "Descríbelo al arquitecto",
+    "body": "Di qué debe hacer el agente. El asistente de agentes configura el acceso al modelo, lo diseña con el arquitecto y lo lleva por la revisión, la aprobación y una primera conversación."
+   },
+   "blankAgent": {
+    "name": "Agente en blanco",
+    "body": "Un borrador vacío. Añade elementos tú mismo o pídeselos al arquitecto en el chat del borrador."
+   },
+   "researchOverview": {
+    "name": "Resumen de investigación",
+    "body": "Un orquestador reparte el trabajo entre dos investigadores, un redactor escribe el informe y el conversor de documentos lo convierte en PDF."
+   },
+   "supportTriage": {
+    "name": "Clasificación de soporte",
+    "body": "Un servicio de soporte que pide la cola a un clasificador y el artículo a una búsqueda de conocimiento, y luego responde con ambos."
+   },
+   "docConverter": {
+    "name": "Conversor de documentos",
+    "body": "Un agente que convierte Markdown a Word o PDF, y Word a PDF, con el estilo de un documento de referencia."
+   },
+   "multiAgent": {
+    "name": "Planificador, programador y eco",
+    "body": "Tres agentes en tres harnesses: un planificador en Claude Code que puede pasar trabajo a un programador en Codex y a un eco en el harness de prueba."
+   },
+   "fanOut": {
+    "name": "Repartir y reunir",
+    "body": "Un orquestador inicia tres miembros con una sola llamada y reúne sus respuestas. Funciona con el harness de prueba y no necesita credenciales."
+   },
+   "blankOrganization": {
+    "name": "Organización en blanco",
+    "body": "Una organización vacía con el nombre que elijas. Añade unidades, responsables y miembros en su pestaña Diseño cuando se aplique."
+   }
+  },
+  "kinds": {
+   "Organization": "Organizaciones",
+   "AgenticApp": "Aplicaciones",
+   "Pipeline": "Canalizaciones",
+   "Agent": "Agentes",
+   "Mandate": "Guardianes",
+   "Deployment": "Despliegues",
+   "Trigger": "Disparadores",
+   "PromptTemplate": "Plantillas de prompt",
+   "HarnessProfile": "Perfiles de harness",
+   "McpServer": "Servidores MCP",
+   "WorkspaceTemplate": "Espacios de trabajo",
+   "AgentAsset": "Recursos de agente",
+   "NotificationEndpoint": "Destinos de notificación"
+  },
+  "preview": {
+   "secrets": "Sus despliegues inician sesión con secretos que la plantilla no incluye: {{secrets}}. Créalos antes de aplicar el borrador.",
+   "secretsLink": "Abrir Secretos",
+   "tools": "Sus ejecuciones necesitan un worker con estas herramientas: {{tools}}. Hasta que un worker las anuncie, las ejecuciones esperan.",
+   "keepers": "Esta plantilla tiene guardianes. Sus ciclos empiezan en cuanto se aplica el borrador, y cada ciclo es una ejecución.",
+   "loading": "Dibujando el diagrama...",
+   "organizationName": "Nombre de la organización",
+   "organizationNameHint": "Letras minúsculas, dígitos y guiones.",
+   "organizationNameAs": "Se guardará como {{name}}.",
+   "organizationDescription": "Descripción",
+   "draftTitle": "Título del borrador",
+   "creating": "Creando el borrador...",
+   "explain": {
+    "wizard": "El asistente te guía en seis pasos: el objetivo, el acceso al modelo, el diseño con el arquitecto, la revisión, la aprobación y una primera conversación. Su trabajo queda en un borrador del estudio que puedes abrir cuando quieras.",
+    "blank": "Obtienes un borrador vacío del estudio. Primero se abre su chat con el arquitecto de agentes, y los elementos, el lienzo y la zona de pruebas están a una pestaña.",
+    "blankOrganization": "Obtienes un borrador del estudio con una organización todavía sin unidades. Aplícalo y luego construye el organigrama en la pestaña Diseño de la organización."
+   },
+   "after": {
+    "wizard": "Abre el asistente de agentes.",
+    "blank": "Crea el borrador y lo abre. Nada entra en producción hasta que el borrador se aprueba.",
+    "manifest": "Crea un borrador del estudio con todo lo anterior y lo abre en su pestaña Diagrama. Nada entra en producción hasta que el borrador se aprueba."
+   },
+   "use": {
+    "wizard": "Iniciar el asistente de agentes",
+    "blank": "Crear borrador",
+    "manifest": "Usar esta plantilla"
+   }
+  },
+  "entry": {
+   "agent": "Crear un agente",
+   "team": "Crear un equipo",
+   "organization": "Crear una organización"
+  },
+  "drafts": {
+   "fromTemplate": "Empezar con una plantilla"
+  },
+  "diagram": {
+   "kinds": {
+    "Organization": "Organización",
+    "OrgUnit": "Unidad",
+    "AgenticApp": "Aplicación",
+    "Agent": "Agente",
+    "Pipeline": "Canalización",
+    "Keeper": "Guardián",
+    "Stage": "Etapa",
+    "Group": "Agentes"
+   },
+   "entry": "Entrada",
+   "lead": "Responsable",
+   "live": "En producción",
+   "deleted": "Eliminado",
+   "review": "Revisión",
+   "fanOut": "en paralelo",
+   "noUnits": "Aún no hay unidades",
+   "noAgents": "Aún no hay agentes",
+   "noMembers": "Aún no hay miembros",
+   "appElsewhere": "Los miembros aparecen en sus unidades: {{agents}}",
+   "groupTitle": "Agentes sueltos",
+   "counts": {
+    "Organization": "Organizaciones: {{value}}",
+    "OrgUnit": "Unidades: {{value}}",
+    "AgenticApp": "Aplicaciones: {{value}}",
+    "Agent": "Agentes: {{value}}",
+    "Pipeline": "Canalizaciones: {{value}}",
+    "Keeper": "Guardianes: {{value}}"
+   },
+   "label": "Diagrama de red",
+   "hint": "Haz clic en un cuadro o una tarjeta para ver detalles. Mantén Ctrl o Comando y desplaza para hacer zoom.",
+   "toolbar": "Controles del diagrama",
+   "fit": "Ajustar",
+   "zoomIn": "Acercar",
+   "zoomOut": "Alejar",
+   "showList": "Ver como lista",
+   "showDiagram": "Ver como diagrama",
+   "empty": "Todavía no hay nada que dibujar. Aquí aparecen agentes, aplicaciones, organizaciones, canalizaciones y guardianes.",
+   "aria": {
+    "stage": "Etapa {{index}} de {{pipeline}}: {{agent}}"
+   },
+   "status": {
+    "deleted": "Eliminado por este borrador",
+    "inDraft": "En este borrador",
+    "live": "En producción, sin cambios en este borrador"
+   },
+   "summary": {
+    "label": "Detalles de {{name}}",
+    "close": "Cerrar detalles",
+    "reviewYes": "Una persona revisa esta etapa antes de que empiece la siguiente",
+    "reviewNo": "Ninguna",
+    "leads": "{{unit}} (responsable)",
+    "entryOf": "{{app}} (entrada)",
+    "stageOf": "{{pipeline}}, etapa {{index}}",
+    "topUnit": "Cima del organigrama",
+    "noLead": "Sin responsable",
+    "rows": {
+     "status": "Estado",
+     "units": "Unidades",
+     "apps": "Aplicaciones",
+     "pipelines": "Canalizaciones",
+     "keepers": "Guardianes",
+     "capabilities": "Capacidades",
+     "organization": "Organización",
+     "reportsTo": "Depende de",
+     "lead": "Responsable",
+     "members": "Miembros",
+     "entry": "Agente de entrada",
+     "stages": "Etapas",
+     "agent": "Agente",
+     "pipeline": "Canalización",
+     "stage": "Etapa",
+     "review": "Punto de revisión",
+     "agents": "Agentes"
+    }
+   },
+   "legend": {
+    "title": "Leyenda",
+    "organization": "Organización",
+    "unit": "Unidad",
+    "app": "Aplicación",
+    "agent": "Agente",
+    "entry": "Agente de entrada",
+    "lead": "Responsable de unidad",
+    "pipeline": "Canalización",
+    "stage": "Etapa",
+    "review": "Etapa con punto de revisión",
+    "keeper": "Guardián",
+    "live": "En producción, fuera de este borrador",
+    "deleted": "Eliminado por este borrador",
+    "lines": {
+     "Report": "Depende de",
+     "Peer": "Línea entre pares",
+     "Call": "Llama",
+     "FanOut": "Llama en paralelo",
+     "Stage": "Etapa siguiente",
+     "Keeps": "Vigila"
+    }
+   },
+   "list": {
+    "lead": "Responsable: {{agent}}",
+    "members": "Miembros: {{agents}}",
+    "keepers": "Guardianes: {{keepers}}",
+    "peers": "Líneas entre pares: {{lines}}",
+    "organization": "Organización {{name}}",
+    "app": "Aplicación {{name}}",
+    "entry": "Agente de entrada: {{agent}}",
+    "call": "{{from}} llama a {{to}}",
+    "fanOutCall": "{{from}} llama a {{to}} en paralelo",
+    "pipeline": "Canalización {{name}}",
+    "noStages": "Aún no hay etapas",
+    "keepersHeading": "Guardianes",
+    "keeps": "{{keeper}} vigila a {{agent}}"
+   }
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "Diagrama",
+    "graph": "Editar lienzo"
+   },
+   "diagramIntro": "Lo que construye este borrador, dibujado a partir de sus elementos. Cámbialo en el chat con el arquitecto o en el lienzo de edición.",
+   "diagramArchitect": "Preguntar al arquitecto",
+   "diagramEdit": "Editar lienzo",
+   "diagramEmpty": "Este borrador todavía no tiene nada que dibujar. Pide un agente al arquitecto o añade elementos.",
+   "back": "Volver a Crear"
+  },
+  "agentWizard": {
+   "backToBuild": "Volver a Crear"
+  },
+  "home": {
+   "openStudio": "Abrir Crear"
+  }
+ },
+ "components": {
+  "studio": {
+   "diff": {
+    "openOrganization": "Abrir {{name}} en Diseño",
+    "openOrganizations": "Abrir Organizaciones"
+   }
+  }
+ },
+ "common": {
+  "states": {
+   "studioHint": "O empieza en Crear: elige un agente, un equipo o una organización a partir de una plantilla y míralo como diagrama antes de crear nada."
+  }
+ },
+ "wizard": {
+  "studioBuild": "Cuando el arquitecto esté configurado, Crear > Nuevo inicia cualquier agente, equipo u organización a partir de una plantilla o una descripción."
+ }
+});

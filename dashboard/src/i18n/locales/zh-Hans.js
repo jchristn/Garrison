@@ -11318,3 +11318,298 @@ zhHans.explainers.secrets.p1 = "密钥是一个加密的值，例如 API 密钥�
   }
  }
 });
+
+// Build (BH-001 to BH-010): the Build hub, its template gallery, the network diagram, the draft's Diagram tab, and the
+// entry points that lead into Build.
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+ "nav": {
+  "hubs": {
+   "build": {
+    "label": "构建",
+    "tip": "从模板开始一个智能体、一个智能体团队或一个组织"
+   }
+  },
+  "items": {
+   "buildNew": {
+    "label": "新建",
+    "tip": "智能体、智能体团队和组织的模板，创建任何内容之前都会先以图的形式展示。"
+   },
+   "studio": {
+    "label": "草稿",
+    "tip": "工作室草稿：你和智能体架构师正在构建的内容，含图、差异、试验场和应用。"
+   }
+  }
+ },
+ "build": {
+  "gallery": {
+   "subtitle": "选择一个模板来开始草稿。你会先看到它的图，草稿获批并应用之前什么都不会改变。",
+   "contains": "包含内容",
+   "filterLabel": "显示以下模板",
+   "tags": {
+    "wizard": "引导式",
+    "blank": "空草稿",
+    "blankOrganization": "自行命名"
+   }
+  },
+  "categories": {
+   "all": "全部",
+   "agent": {
+    "name": "智能体",
+    "body": "一个智能体，可以和智能体架构师一起设计，也可以从零开始。"
+   },
+   "team": {
+    "name": "智能体团队",
+    "body": "在一个应用背后互相调用的智能体，可以直接在试验场里试用。"
+   },
+   "organization": {
+    "name": "组织",
+    "body": "由负责人、成员和守护者组成的单元，它们会自行开始工作。"
+   }
+  },
+  "templates": {
+   "architect": {
+    "name": "向架构师描述",
+    "body": "说明智能体要做什么。智能体向导会设置模型访问，与架构师一起设计，并带你完成检查、审批和第一次对话。"
+   },
+   "blankAgent": {
+    "name": "空白智能体",
+    "body": "一个空草稿。你可以自己添加项目，也可以在草稿的聊天中请架构师来做。"
+   },
+   "researchOverview": {
+    "name": "研究综述",
+    "body": "编排者把工作分给两名研究员，撰稿人起草报告，文档转换器把它转成 PDF。"
+   },
+   "supportTriage": {
+    "name": "支持分诊",
+    "body": "一个支持服务台：向分类器询问队列，向知识检索询问文章，然后结合两者作答。"
+   },
+   "docConverter": {
+    "name": "文档转换器",
+    "body": "一个把 Markdown 转成 Word 或 PDF、把 Word 转成 PDF 的智能体，样式取自参考文档。"
+   },
+   "multiAgent": {
+    "name": "规划者、编码者和回声",
+    "body": "三个 harness 上的三个智能体：Claude Code 上的规划者可以把工作交给 Codex 上的编码者和模拟 harness 上的回声。"
+   },
+   "fanOut": {
+    "name": "分发与汇集",
+    "body": "编排者一次调用启动三个成员并汇集它们的回答。它在模拟 harness 上运行，不需要凭据。"
+   },
+   "blankOrganization": {
+    "name": "空白组织",
+    "body": "一个使用你所选名称的空组织。应用后在它的设计选项卡中添加单元、负责人和成员。"
+   }
+  },
+  "kinds": {
+   "Organization": "组织",
+   "AgenticApp": "应用",
+   "Pipeline": "流水线",
+   "Agent": "智能体",
+   "Mandate": "守护者",
+   "Deployment": "部署",
+   "Trigger": "触发器",
+   "PromptTemplate": "提示词模板",
+   "HarnessProfile": "Harness 配置",
+   "McpServer": "MCP 服务器",
+   "WorkspaceTemplate": "工作区",
+   "AgentAsset": "智能体资产",
+   "NotificationEndpoint": "通知目标"
+  },
+  "preview": {
+   "secrets": "它的部署使用模板未包含的机密登录：{{secrets}}。请在应用草稿之前创建它们。",
+   "secretsLink": "打开机密",
+   "tools": "它的运行需要具备以下工具的工作节点：{{tools}}。在有工作节点报告这些工具之前，运行会一直等待。",
+   "keepers": "此模板包含守护者。草稿应用后它们的周期就会开始，每个周期都是一次运行。",
+   "loading": "正在绘制图...",
+   "organizationName": "组织名称",
+   "organizationNameHint": "小写字母、数字和连字符。",
+   "organizationNameAs": "将保存为 {{name}}。",
+   "organizationDescription": "描述",
+   "draftTitle": "草稿标题",
+   "creating": "正在创建草稿...",
+   "explain": {
+    "wizard": "向导分六步带你完成：目标、模型访问、与架构师设计、检查、审批和第一次对话。它的工作保存在一个工作室草稿中，你随时可以打开。",
+    "blank": "你会得到一个空的工作室草稿。首先打开的是它与智能体架构师的聊天，项目、画布和试验场都在其他选项卡中。",
+    "blankOrganization": "你会得到一个工作室草稿，其中只有一个还没有单元的组织。应用它，然后在组织的设计选项卡中搭建组织图。"
+   },
+   "after": {
+    "wizard": "打开智能体向导。",
+    "blank": "创建草稿并打开它。草稿获批之前不会上线任何内容。",
+    "manifest": "创建一个包含以上全部内容的工作室草稿，并在图选项卡中打开。草稿获批之前不会上线任何内容。"
+   },
+   "use": {
+    "wizard": "启动智能体向导",
+    "blank": "创建草稿",
+    "manifest": "使用此模板"
+   }
+  },
+  "entry": {
+   "agent": "构建智能体",
+   "team": "构建团队",
+   "organization": "构建组织"
+  },
+  "drafts": {
+   "fromTemplate": "从模板开始"
+  },
+  "diagram": {
+   "kinds": {
+    "Organization": "组织",
+    "OrgUnit": "单元",
+    "AgenticApp": "应用",
+    "Agent": "智能体",
+    "Pipeline": "流水线",
+    "Keeper": "守护者",
+    "Stage": "阶段",
+    "Group": "智能体列表"
+   },
+   "entry": "入口",
+   "lead": "负责人",
+   "live": "已上线",
+   "deleted": "已移除",
+   "review": "审核",
+   "fanOut": "分发",
+   "noUnits": "还没有单元",
+   "noAgents": "还没有智能体",
+   "noMembers": "还没有成员",
+   "appElsewhere": "成员画在各自的单元中：{{agents}}",
+   "groupTitle": "未归属的智能体",
+   "counts": {
+    "Organization": "组织：{{value}}",
+    "OrgUnit": "单元：{{value}}",
+    "AgenticApp": "应用：{{value}}",
+    "Agent": "智能体：{{value}}",
+    "Pipeline": "流水线：{{value}}",
+    "Keeper": "守护者：{{value}}"
+   },
+   "label": "网络图",
+   "hint": "点击方框或卡片查看详情。按住 Ctrl 或 Command 并滚动可缩放。",
+   "toolbar": "图控件",
+   "fit": "适应窗口",
+   "zoomIn": "放大",
+   "zoomOut": "缩小",
+   "showList": "以列表显示",
+   "showDiagram": "以图显示",
+   "empty": "还没有可绘制的内容。智能体、应用、组织、流水线和守护者会显示在这里。",
+   "aria": {
+    "stage": "{{pipeline}} 的第 {{index}} 阶段：{{agent}}"
+   },
+   "status": {
+    "deleted": "被此草稿移除",
+    "inDraft": "在此草稿中",
+    "live": "已上线，此草稿未更改"
+   },
+   "summary": {
+    "label": "{{name}} 的详情",
+    "close": "关闭详情",
+    "reviewYes": "下一阶段开始之前，由人来审核此阶段",
+    "reviewNo": "无",
+    "leads": "{{unit}}（负责人）",
+    "entryOf": "{{app}}（入口）",
+    "stageOf": "{{pipeline}}，第 {{index}} 阶段",
+    "topUnit": "组织图顶层",
+    "noLead": "没有负责人",
+    "rows": {
+     "status": "状态",
+     "units": "单元",
+     "apps": "应用",
+     "pipelines": "流水线",
+     "keepers": "守护者",
+     "capabilities": "能力",
+     "organization": "组织",
+     "reportsTo": "汇报给",
+     "lead": "负责人",
+     "members": "成员",
+     "entry": "入口智能体",
+     "stages": "阶段",
+     "agent": "智能体",
+     "pipeline": "流水线",
+     "stage": "阶段",
+     "review": "审核关卡",
+     "agents": "智能体"
+    }
+   },
+   "legend": {
+    "title": "图例",
+    "organization": "组织",
+    "unit": "单元",
+    "app": "应用",
+    "agent": "智能体",
+    "entry": "入口智能体",
+    "lead": "单元负责人",
+    "pipeline": "流水线",
+    "stage": "阶段",
+    "review": "带审核关卡的阶段",
+    "keeper": "守护者",
+    "live": "已上线，不在此草稿中",
+    "deleted": "被此草稿移除",
+    "lines": {
+     "Report": "汇报给",
+     "Peer": "同级连线",
+     "Call": "调用",
+     "FanOut": "分发调用",
+     "Stage": "下一阶段",
+     "Keeps": "守护"
+    }
+   },
+   "list": {
+    "lead": "负责人：{{agent}}",
+    "members": "成员：{{agents}}",
+    "keepers": "守护者：{{keepers}}",
+    "peers": "同级连线：{{lines}}",
+    "organization": "组织 {{name}}",
+    "app": "应用 {{name}}",
+    "entry": "入口智能体：{{agent}}",
+    "call": "{{from}} 调用 {{to}}",
+    "fanOutCall": "{{from}} 分发调用 {{to}}",
+    "pipeline": "流水线 {{name}}",
+    "noStages": "还没有阶段",
+    "keepersHeading": "守护者列表",
+    "keeps": "{{keeper}} 守护 {{agent}}"
+   }
+  }
+ },
+ "views": {
+  "studioDraft": {
+   "tabs": {
+    "diagram": "图",
+    "graph": "编辑画布"
+   },
+   "diagramIntro": "此草稿要构建的内容，根据它的项目绘制。可以在与架构师的聊天中或编辑画布上修改。",
+   "diagramArchitect": "询问架构师",
+   "diagramEdit": "编辑画布",
+   "diagramEmpty": "此草稿还没有可绘制的内容。请架构师添加一个智能体，或自己添加项目。",
+   "back": "返回构建"
+  },
+  "agentWizard": {
+   "backToBuild": "返回构建"
+  },
+  "home": {
+   "openStudio": "打开构建"
+  }
+ },
+ "components": {
+  "studio": {
+   "diff": {
+    "openOrganization": "在设计中打开 {{name}}",
+    "openOrganizations": "打开组织"
+   }
+  }
+ },
+ "common": {
+  "states": {
+   "studioHint": "或者从构建开始：从模板中选择一个智能体、团队或组织，创建任何内容之前先看到它的图。"
+  }
+ },
+ "wizard": {
+  "studioBuild": "架构师设置好之后，构建 > 新建 可以从模板或描述开始任何智能体、团队和组织。"
+ }
+});
