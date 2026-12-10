@@ -51,7 +51,7 @@ test('signs in with an email and password and refuses a wrong one', async ({ pag
   await expect(page.getByTestId('signin-error')).toHaveText('The email or password is not correct.');
   await page.getByLabel('Password').fill('correct horse');
   await page.getByTestId('signin-submit').click();
-  await expect(page.locator('.principal')).toHaveText('Signed in as ana@example.com');
+  await expect(page.locator('.principal')).toHaveText('ana@example.com');
   const stored = await page.evaluate(() => sessionStorage.getItem('garrison.app.session.demo'));
   expect(JSON.parse(stored).token).toMatch(/^gas_/);
 });

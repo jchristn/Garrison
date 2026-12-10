@@ -444,30 +444,35 @@ select { min-height: 32px; padding: 0 var(--spacing-sm); max-width: 160px; }
 .file-viewer-text { margin: 0; padding: var(--spacing-sm); background: var(--color-surface-alt); border: 1px solid var(--color-border); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: var(--font-size-xs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .file-viewer-image { display: block; max-width: 100%; height: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-alt); }
 
-/* The text editor in the file viewer: monospace, filling the panel, with a Write and Preview switch for Markdown. */
-.file-viewer.is-editing { min-height: 100%; }
-.file-viewer.is-editing .file-viewer-header { position: sticky; top: 0; z-index: 1; background: var(--app-files, var(--color-surface)); padding-top: var(--spacing-xs); }
-.editor-actions { display: flex; align-items: center; gap: var(--spacing-xs); flex: 0 0 auto; }
-.editor-dirty { color: var(--app-on-files, var(--color-text)); font-weight: 600; }
-.file-editor { display: flex; flex-direction: column; gap: var(--spacing-xs); flex: 1 1 auto; min-height: 0; }
-.editor-tabs { display: inline-flex; align-self: flex-start; padding: 2px; gap: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-alt); }
+/* The text editor: a dialog that takes 95% of the window, the text and (for Markdown) its preview side by side. */
+.modal.is-editor { width: 95vw; height: 95dvh; max-width: none; max-height: none; flex: 0 0 auto; }
+.modal.is-editor .modal-header { padding-block: 6px; }
+.modal.is-editor .modal-title { font-family: var(--font-mono); font-size: var(--font-size-base); font-weight: 600; }
+.modal.is-editor .modal-body { flex: 1 1 auto; min-height: 0; display: flex; padding: 0; overflow: hidden; }
+.editor-dialog { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: var(--spacing-sm) var(--spacing-md); }
+.editor-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-sm); flex-wrap: wrap; }
+.editor-dirty { color: var(--color-text); font-weight: 700; }
+.editor-tabs { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-alt); }
 .editor-tabs button { border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--font-size-sm); padding: 2px var(--spacing-sm); border-radius: calc(var(--radius-md) - 2px); cursor: pointer; }
 .editor-tabs button.active { background: var(--color-surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); font-weight: 600; }
+.editor-panes { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-sm); }
+.editor-panes.is-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .editor-text {
-  display: block; width: 100%; box-sizing: border-box; flex: 1 1 auto;
-  min-height: max(260px, calc(100dvh - 260px)); resize: vertical; margin: 0;
-  padding: var(--spacing-sm); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  display: block; width: 100%; height: 100%; min-height: 0; box-sizing: border-box; resize: none; margin: 0;
+  padding: var(--spacing-sm) var(--spacing-md); border: 1px solid var(--color-border); border-radius: var(--radius-md);
   background: var(--color-surface-alt); color: var(--color-text);
-  font-family: var(--font-mono); font-size: var(--font-size-xs); line-height: 1.55; tab-size: 2;
-  white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--font-mono); font-size: var(--font-size-sm); line-height: 1.6; tab-size: 2;
+  white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto;
 }
 .editor-text:focus { outline: 2px solid var(--app-primary); outline-offset: 1px; }
-.editor-preview { min-height: max(260px, calc(100dvh - 260px)); padding: var(--spacing-sm); border: 1px dashed var(--color-border); border-radius: var(--radius-md); }
-.editor-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-xs) var(--spacing-sm); font-size: var(--font-size-xs); color: var(--app-muted-files, var(--color-text-muted)); }
-.editor-shortcut { margin-inline-start: auto; }
-.editor-warning { color: var(--notice-warning-text); background: var(--notice-warning-bg); padding: 0 var(--spacing-xs); border-radius: var(--radius-sm, 4px); }
-.editor-conflict { display: flex; flex-direction: column; gap: var(--spacing-xs); }
+.editor-preview { min-height: 0; overflow: auto; padding: var(--spacing-sm) var(--spacing-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font-size: var(--font-size-base); }
+.editor-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-sm); flex-wrap: wrap; }
+.editor-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-xs) var(--spacing-md); font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.editor-actions { display: flex; align-items: center; gap: var(--spacing-xs); }
+.editor-warning { color: var(--notice-warning-text); background: var(--notice-warning-bg); padding: 0 var(--spacing-xs); border-radius: 4px; }
+.editor-conflict { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-xs); }
 .editor-conflict-actions { display: flex; flex-wrap: wrap; gap: var(--spacing-xs); }
+@media (max-width: 899px) { .editor-tab-split { display: none; } .editor-panes.is-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }
 
 /* ---------------------------------------------------------------- dialog */
 .modal-backdrop {
@@ -754,19 +759,22 @@ select { min-height: 32px; padding: 0 var(--spacing-sm); max-width: 160px; }
 .act-chips { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 .act-chip { display: inline-block; max-width: 100%; padding: 0 8px; border-radius: 999px; font-size: 0.6875rem; line-height: 1.7; font-weight: 600; color: color-mix(in srgb, var(--cat) 80%, var(--color-text)); background: color-mix(in srgb, var(--cat) 11%, transparent); border: 1px solid color-mix(in srgb, var(--cat) 26%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Turn picker: a scrolling row of tiles, each with its length as a bar against the longest turn. */
-.act-turn-picker { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; }
-.act-turn-tile {
-  flex: 0 0 132px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 4px; padding: 7px 9px; text-align: start;
-  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); color: inherit; font: inherit; cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
-}
-.act-turn-tile:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -10px rgba(15, 23, 42, 0.35); }
-.act-turn-tile.is-selected { border-color: var(--app-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-primary) 25%, transparent); }
-.act-turn-tile-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.act-turn-tile-number { font-weight: 800; font-size: var(--font-size-sm); }
-.act-turn-tile-meta { font-size: 0.6875rem; color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.act-turn-tile-bar { display: block; }
+/* Turn picker: a column chart of every turn that always fits the panel, with previous and next. */
+.act-turn-chart { display: flex; flex-direction: column; gap: 6px; padding: var(--spacing-sm); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.act-turn-nav { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.act-turn-nav-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.act-turn-nav-label strong { white-space: nowrap; font-size: var(--font-size-sm); }
+.act-turn-nav-label span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.act-turn-cols { display: flex; align-items: stretch; gap: 3px; height: 64px; }
+.act-turn-col { flex: 1 1 0; min-width: 3px; max-width: 34px; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 2px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: 4px; }
+.act-turn-col-bar { display: flex; flex-direction: column-reverse; overflow: hidden; border-radius: 4px 4px 2px 2px; opacity: 0.55; transition: opacity 0.15s, transform 0.15s; transform-origin: bottom; }
+.act-turn-col:hover .act-turn-col-bar, .act-turn-col:focus-visible .act-turn-col-bar { opacity: 0.9; }
+.act-turn-col.is-selected .act-turn-col-bar { opacity: 1; box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--app-primary); }
+.act-turn-col.is-running .act-turn-col-bar { animation: pulse 1.2s ease-in-out infinite; }
+.act-turn-col-band { display: block; min-height: 2px; background: var(--cat); }
+.act-turn-col-band.is-model { min-height: 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-muted) 45%, transparent) 0 2px, color-mix(in srgb, var(--color-text-muted) 16%, transparent) 2px 4px); }
+.act-turn-col-label { font-size: 0.625rem; line-height: 1; text-align: center; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.act-turn-col.is-selected .act-turn-col-label { color: var(--color-text); font-weight: 800; }
 .act-strip { position: relative; display: block; height: 6px; border-radius: 999px; overflow: hidden; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-muted) 28%, transparent) 0 2px, color-mix(in srgb, var(--color-text-muted) 10%, transparent) 2px 4px); }
 .act-seg { position: absolute; inset-block: 0; min-width: 3px; background: var(--cat); border-radius: 999px; }
 

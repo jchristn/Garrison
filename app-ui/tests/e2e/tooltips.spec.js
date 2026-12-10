@@ -72,6 +72,10 @@ test('every interactive element has a useful tooltip', async ({ page, request })
   await expect(page.getByRole('dialog')).toBeVisible();
   await audit(page, 'version dialog', failures);
   await page.keyboard.press('Escape');
+  await page.getByTestId('file-edit').click();
+  await expect(page.getByTestId('file-editor-text')).toBeVisible();
+  await audit(page, 'editor dialog', failures);
+  await page.keyboard.press('Escape');
 
   await page.getByTestId('toggle-activity').click();
   await expect(page.getByTestId('activity-lanes')).toBeVisible();

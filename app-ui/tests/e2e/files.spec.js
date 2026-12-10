@@ -113,32 +113,35 @@ test('meta separators never dangle at a line end when the meta line wraps', asyn
   }
 });
 
-// Text files can be edited in the viewer: the save is the next version, the agent's text is replaced, and a stale
+// Text files are edited in a dialog that takes nearly the whole window: the save is the next version, and a stale
 // base asks whether to keep the person's text.
-test('edits a Markdown file in the viewer and saves it as a new version', async ({ page, request }) => {
+test('edits a Markdown file in the editor dialog and saves it as a new version', async ({ page, request }) => {
   await resetMock(request, { scenario: { chunkMs: 50, holdMs: 50, writeFile: { path: 'reports/weekly.md', content: REPORT_V1, atChunk: 0 } } });
   await openAnonymously(page);
   await send(page, 'Write the weekly report');
   await expect(page.getByTestId('turn').first()).toHaveAttribute('data-phase', 'done');
   const item = page.locator('[data-testid="file-item"][data-path="reports/weekly.md"]');
-  await item.getByTestId('file-view').click();
-  await expect(page.getByTestId('file-viewer-markdown')).toContainText('Revenue grew 4 percent');
-  await page.getByTestId('file-viewer-edit').click();
+  await item.getByTestId('file-edit').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveAccessibleName('reports/weekly.md');
+  const box = await dialog.boundingBox();
+  const view = page.viewportSize();
+  expect(box.width).toBeGreaterThan(view.width * 0.9);
+  expect(box.height).toBeGreaterThan(view.height * 0.9);
   const area = page.getByTestId('file-editor-text');
   await expect(area).toHaveValue(REPORT_V1);
   await expect(area).toBeFocused();
-  await area.press('End');
+  await expect(page.getByTestId('file-editor-preview-body')).toBeVisible();
   await area.fill(REPORT_V1 + '\nEdited by a person.\n');
-  await expect(page.getByTestId('file-viewer')).toContainText('Unsaved changes');
-  await page.getByTestId('file-editor-preview').click();
+  await expect(dialog).toContainText('Unsaved changes');
   await expect(page.getByTestId('file-editor-preview-body')).toContainText('Edited by a person.');
-  await page.getByTestId('file-editor-write').click();
-  await page.getByTestId('file-editor-text').press('ControlOrMeta+s');
+  await area.press('ControlOrMeta+s');
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('file-editor-saved')).toContainText('Saved as version 2.');
-  await expect(page.getByTestId('file-viewer-markdown')).toContainText('Edited by a person.');
+  await expect(item).toContainText('Version 2');
 
-  // A stale base: someone else saved version 3 in the meantime.
-  await page.getByTestId('file-viewer-edit').click();
+  // A stale base: someone else saves version 3 while the dialog is open.
+  await item.getByTestId('file-edit').click();
   await expect(page.getByTestId('file-editor-text')).toHaveValue(REPORT_V1 + '\nEdited by a person.\n');
   const status = await page.evaluate(async () => {
     const session = JSON.parse(sessionStorage.getItem('garrison.app.session.demo'));
@@ -156,6 +159,13 @@ test('edits a Markdown file in the viewer and saves it as a new version', async 
   await expect(page.getByTestId('file-editor-conflict')).toBeVisible();
   await page.getByTestId('file-editor-overwrite').click();
   await expect(page.getByTestId('file-editor-saved')).toContainText('Saved as version 4.');
+
+  // The viewer's pencil opens the same dialog.
+  await item.getByTestId('file-view').click();
+  await page.getByTestId('file-viewer-edit').click();
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('reports/weekly.md');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('offers no editing for Word documents', async ({ page, request }) => {
@@ -166,4 +176,6 @@ test('offers no editing for Word documents', async ({ page, request }) => {
   await page.locator('[data-testid="file-item"][data-path="report.docx"]').getByTestId('file-view').click();
   await expect(page.getByTestId('file-viewer-unavailable')).toBeVisible();
   await expect(page.getByTestId('file-viewer-edit')).toHaveCount(0);
+  await page.getByTestId('file-viewer-back').click();
+  await expect(page.locator('[data-testid="file-item"][data-path="report.docx"]').getByTestId('file-edit')).toHaveCount(0);
 });

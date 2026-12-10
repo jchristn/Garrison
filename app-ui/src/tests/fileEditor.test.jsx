@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import i18n from '../i18n';
-import FileViewer from '../components/FileViewer.jsx';
+import FileEditorDialog from '../components/FileEditorDialog.jsx';
+import FilePanel from '../components/FilePanel.jsx';
 import { canEdit } from '../utils/filePreview.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -17,9 +18,7 @@ function fakeClient(text, writeImpl) {
   };
 }
 
-function conflictError() {
-  return Object.assign(new Error('changed'), { status: 409, code: 'FileChanged' });
-}
+const conflictError = () => Object.assign(new Error('changed'), { status: 409, code: 'FileChanged' });
 
 let host;
 let root;
@@ -37,12 +36,12 @@ afterEach(() => {
 });
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-const q = (id) => host.querySelector(`[data-testid="${id}"]`);
+const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+const FILE = { path: 'notes/plan.md', currentVersion: 2, sizeBytes: 40 };
 
-async function render(client, props = {}) {
-  const file = { path: 'notes/plan.md', currentVersion: 2, sizeBytes: 40 };
+async function renderDialog(client, props = {}) {
   await act(async () => {
-    root.render(<FileViewer client={client} conversationId="cnv_1" path={file.path} file={file} filePaths={[file.path]} onOpen={() => {}} onBack={() => {}} onDownload={() => {}} {...props} />);
+    root.render(<FileEditorDialog client={client} conversationId="cnv_1" file={FILE} filePaths={[FILE.path]} onClose={() => {}} {...props} />);
   });
   await flush();
 }
@@ -65,40 +64,55 @@ describe('file editor', () => {
     expect(canEdit({ sizeBytes: 6 * 1024 * 1024 }, 'huge.md')).toBe(false);
   });
 
-  it('edits the version shown and saves with it as the base', async () => {
+  it('puts an edit button on text file rows only, and opens the editor dialog', async () => {
     const client = fakeClient('# Plan\n');
-    const dirty = vi.fn();
-    await render(client, { onDirty: dirty });
-    expect(q('file-viewer-markdown').textContent).toContain('Plan');
-    await act(async () => q('file-viewer-edit').click());
+    const files = { loading: false, error: null, fresh: [], listing: { totalBytes: 50, files: [FILE, { path: 'report.docx', currentVersion: 1, sizeBytes: 10 }] } };
+    await act(async () => root.render(<FilePanel client={client} conversationId="cnv_1" files={files} viewing={null} onView={() => {}} onClose={() => {}} />));
+    const rows = [...host.querySelectorAll('[data-testid="file-item"]')];
+    const row = (p) => rows.find((r) => r.dataset.path === p);
+    expect(row('notes/plan.md').querySelector('[data-testid="file-edit"]')).not.toBeNull();
+    expect(row('report.docx').querySelector('[data-testid="file-edit"]')).toBeNull();
+    await act(async () => row('notes/plan.md').querySelector('[data-testid="file-edit"]').click());
     await flush();
+    const dialog = document.querySelector('[role="dialog"].is-editor');
+    expect(dialog).not.toBeNull();
+    expect(q('file-editor-text').value).toBe('# Plan\n');
+  });
+
+  it('disables the row edit button while the agent works', async () => {
+    const files = { loading: false, error: null, fresh: [], listing: { totalBytes: 40, files: [FILE] } };
+    await act(async () => root.render(<FilePanel client={fakeClient('x')} conversationId="cnv_1" files={files} viewing={null} onView={() => {}} onClose={() => {}} busy />));
+    expect(q('file-edit').disabled).toBe(true);
+  });
+
+  it('edits the version listed and saves with it as the base', async () => {
+    const client = fakeClient('# Plan\n');
+    const saved = vi.fn();
+    const closed = vi.fn();
+    await renderDialog(client, { onSaved: saved, onClose: closed });
     expect(client.readFile).toHaveBeenCalledWith('cnv_1', 'notes/plan.md', 2);
-    const area = q('file-editor-text');
-    expect(area.value).toBe('# Plan\n');
     expect(q('file-editor-save').disabled).toBe(true);
-    await act(async () => type(area, '# Plan\n\nStep one.\n'));
+    await act(async () => type(q('file-editor-text'), '# Plan\n\nStep one.\n'));
     expect(q('file-editor-save').disabled).toBe(false);
-    expect(dirty).toHaveBeenLastCalledWith(true);
     await act(async () => q('file-editor-preview').click());
     expect(q('file-editor-preview-body').textContent).toContain('Step one.');
+    expect(q('file-editor-text')).toBeNull();
     await act(async () => q('file-editor-save').click());
     await flush();
     expect(client.writeFile).toHaveBeenCalledWith('cnv_1', 'notes/plan.md', '# Plan\n\nStep one.\n', { baseVersion: 2 });
-    expect(q('file-editor')).toBeNull();
-    expect(q('file-editor-saved').textContent).toContain('3');
-    expect(dirty).toHaveBeenLastCalledWith(false);
+    expect(saved).toHaveBeenCalledWith(3);
+    expect(closed).toHaveBeenCalled();
   });
 
   it('saves with Ctrl+S and shows a conflict with a choice', async () => {
     let calls = 0;
-    const client = fakeClient('one', async (_id, path, _content, options) => {
+    const client = fakeClient('one', async (_id, path) => {
       calls += 1;
       if (calls === 1) throw conflictError();
-      return { path, version: 5, conflict: false, baseVersion: options.baseVersion };
+      return { path, version: 5, conflict: false };
     });
-    await render(client);
-    await act(async () => q('file-viewer-edit').click());
-    await flush();
+    const closed = vi.fn();
+    await renderDialog(client, { onClose: closed });
     const area = q('file-editor-text');
     await act(async () => type(area, 'two'));
     await act(async () => area.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true })));
@@ -108,30 +122,27 @@ describe('file editor', () => {
     await act(async () => q('file-editor-overwrite').click());
     await flush();
     expect(client.writeFile).toHaveBeenLastCalledWith('cnv_1', 'notes/plan.md', 'two', { baseVersion: null });
-    expect(q('file-editor')).toBeNull();
+    expect(closed).toHaveBeenCalled();
   });
 
-  it('pauses editing while the agent works and has no edit button for Word', async () => {
-    await render(fakeClient('text'), { busy: true });
-    expect(q('file-viewer-edit').disabled).toBe(true);
-    const word = { path: 'report.docx', currentVersion: 1, sizeBytes: 10 };
-    await act(async () => {
-      root.render(<FileViewer client={fakeClient('x')} conversationId="cnv_1" path={word.path} file={word} filePaths={[]} onOpen={() => {}} onBack={() => {}} onDownload={() => {}} />);
-    });
-    await flush();
-    expect(q('file-viewer-edit')).toBeNull();
+  it('asks before closing with unsaved changes', async () => {
+    const closed = vi.fn();
+    await renderDialog(fakeClient('text'), { onClose: closed });
+    await act(async () => type(q('file-editor-text'), 'changed'));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await act(async () => q('file-editor-cancel').click());
+    expect(confirm).toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    await act(async () => q('file-editor-cancel').click());
+    expect(closed).toHaveBeenCalled();
+    confirm.mockRestore();
   });
 
   it('warns about invalid JSON but still lets it be saved', async () => {
-    const client = fakeClient('{"a": 1}');
     const file = { path: 'data.json', currentVersion: 1, sizeBytes: 8 };
-    await act(async () => {
-      root.render(<FileViewer client={client} conversationId="cnv_1" path={file.path} file={file} filePaths={[]} onOpen={() => {}} onBack={() => {}} onDownload={() => {}} />);
-    });
+    await act(async () => root.render(<FileEditorDialog client={fakeClient('{"a": 1}')} conversationId="cnv_1" file={file} filePaths={[]} onClose={() => {}} />));
     await flush();
-    await act(async () => q('file-viewer-edit').click());
-    await flush();
-    expect(q('file-editor-text').value).toBe('{"a": 1}');
     await act(async () => type(q('file-editor-text'), '{"a": '));
     expect(q('file-editor-invalid-json')).not.toBeNull();
     expect(q('file-editor-save').disabled).toBe(false);

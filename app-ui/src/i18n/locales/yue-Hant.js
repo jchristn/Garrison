@@ -450,3 +450,57 @@ export default yueHant;
     "activityBar": "喺下面打開呢個步驟,顯示佢送出嘅請求同埋收到嘅回應內容。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+  "activityPanel": {
+    "previousTurn": "上一輪",
+    "nextTurn": "下一輪",
+    "turnOf": "第 {{number}} 輪,一共 {{count}} 輪"
+  },
+  "tips": {
+    "previousTurn": "喺下面顯示上一輪對話嘅時間軸同埋所有步驟,方便逐輪睇。",
+    "nextTurn": "喺下面顯示下一輪對話嘅時間軸同埋所有步驟,方便逐輪睇。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+  "editor": {
+    "split": "並排"
+  },
+  "tips": {
+    "splitMode": "將文字同佢嘅 Markdown 預覽並排顯示,方便你一路改一路睇效果。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+  "tips": {
+    "editorText": "檔案嘅文字。喺度改好之後,撳 Ctrl+S 或者 Cmd+S 儲存做新版本。"
+  }
+});

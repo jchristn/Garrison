@@ -450,3 +450,57 @@ export default ja;
     "activityBar": "このステップを下で開き、送ったリクエストと返ってきたレスポンスを表示します。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+  "activityPanel": {
+    "previousTurn": "前のターン",
+    "nextTurn": "次のターン",
+    "turnOf": "ターン {{number}} / {{count}}"
+  },
+  "tips": {
+    "previousTurn": "ひとつ前のターンのタイムラインとステップを下に表示します。",
+    "nextTurn": "ひとつ後のターンのタイムラインとステップを下に表示します。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+  "editor": {
+    "split": "左右に並べる"
+  },
+  "tips": {
+    "splitMode": "テキストと Markdown のプレビューを左右に並べて、同時に確認しながら編集できます。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+  "tips": {
+    "editorText": "ファイルのテキストです。ここで編集し、Ctrl+S または Cmd+S で新しいバージョンとして保存します。"
+  }
+});

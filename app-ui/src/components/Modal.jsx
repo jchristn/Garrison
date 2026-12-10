@@ -7,8 +7,8 @@ import { CloseIcon } from './Icons.jsx';
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // An accessible dialog: named by its title, focus moves to the close button and stays inside while open, Escape
-// closes it, and focus returns to the control that opened it.
-export default function Modal({ title, onClose, children }) {
+// closes it, and focus returns to the control that opened it. className sizes it (is-editor: nearly the whole window).
+export default function Modal({ title, onClose, children, className = '' }) {
   const { t } = useTranslation();
   const titleId = useId();
   const dialog = useRef(null);
@@ -47,7 +47,7 @@ export default function Modal({ title, onClose, children }) {
 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialog}>
+      <div className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialog}>
         <div className="modal-header">
           <h2 id={titleId} className="modal-title">
             {title}

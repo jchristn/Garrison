@@ -36,7 +36,14 @@ test('draws what the agent did and opens a step from its bar', async ({ page, re
   await expect(agent).toContainText('Verify these two citations');
   await expect(agent).toContainText('Both citations verified.');
 
-  await tiles.nth(0).click();
+  // The turn chart fits the panel: no sideways scrolling.
+  const chart = panel.locator('.act-turn-cols');
+  expect(await chart.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(panel.locator('.act-turn-nav-label')).toContainText('Turn 2 of 2');
+  await page.getByTestId('activity-turn-previous').click();
   await expect(tiles.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('activity-turn-view')).toContainText('Research semantic routing');
+  await expect(page.getByTestId('activity-turn-previous')).toBeDisabled();
+  await tiles.nth(1).click();
+  await expect(panel.locator('.act-turn-nav-label')).toContainText('Turn 2 of 2');
 });

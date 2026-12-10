@@ -451,3 +451,57 @@ export default en;
     "activityBar": "Opens this step below to show its request and response."
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+  "activityPanel": {
+    "previousTurn": "Previous turn",
+    "nextTurn": "Next turn",
+    "turnOf": "Turn {{number}} of {{count}}"
+  },
+  "tips": {
+    "previousTurn": "Shows the turn before this one in the timeline and steps below.",
+    "nextTurn": "Shows the turn after this one in the timeline and steps below."
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+  "editor": {
+    "split": "Side by side"
+  },
+  "tips": {
+    "splitMode": "Show the text and its Markdown preview next to each other."
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+  "tips": {
+    "editorText": "The file's text. Change it here, then save it as a new version with Ctrl+S or Cmd+S."
+  }
+});

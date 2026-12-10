@@ -277,47 +277,67 @@ function Overview({ timelines, turns, agentName, lng }) {
   );
 }
 
-/** The turn picker: one tile per turn with its length as a bar scaled to the longest turn. */
+/**
+ * The turn picker: a column chart of every turn that always fits the panel. Each column's height is the turn's length
+ * against the longest turn, banded by where its time went (tool kinds in their colors, model time hatched). Previous
+ * and next step through the turns.
+ */
 function TurnPicker({ built, selected, onSelect, lng }) {
   const { t } = useTranslation();
   const longest = Math.max(1, ...built.map((e) => e.timeline.durationMs || 0));
+  const index = Math.max(0, built.findIndex((e) => e.turn.runId === selected));
+  const current = built[index];
+  const go = (i) => onSelect(built[Math.min(built.length - 1, Math.max(0, i))].turn.runId);
+  const labels = built.length <= 16;
   return (
-    <div className="act-turn-picker" role="group" aria-label={t('activityPanel.turns')}>
-      {built.map((e, i) => {
-        const tl = e.timeline;
-        const on = e.turn.runId === selected;
-        const tools = tl.steps.filter((s) => s.kind === 'tool').length;
-        return (
-          <button
-            key={e.turn.runId || i}
-            type="button"
-            className={`act-turn-tile${on ? ' is-selected' : ''}`}
-            aria-pressed={on}
-            onClick={() => onSelect(e.turn.runId)}
-            data-testid="activity-turn"
-            data-run-id={e.turn.runId}
-            {...tip(`${t('activityPanel.turn', { number: i + 1 })}: ${short(firstLine(e.turn.message), 80)}. ${t('tips.activityTurnPick')}`)}
-          >
-            <span className="act-turn-tile-head">
-              <span className="act-turn-tile-number">{t('activityPanel.turn', { number: i + 1 })}</span>
-              {tl.running ? <span className="live-dot" aria-hidden="true" /> : null}
-            </span>
-            <span className="act-turn-tile-meta">
-              {tl.durationMs !== null ? formatDuration(tl.durationMs, lng) : ''}
-              {tools ? ` · ${t('activityPanel.toolCount', { count: tools })}` : ''}
-            </span>
-            <span className="act-turn-tile-bar" aria-hidden="true">
-              <span className="act-strip" style={{ width: `${Math.max(8, percent(tl.durationMs || 0, longest))}%` }}>
-                {tl.steps
-                  .filter((s) => s.kind === 'tool' && s.offsetMs !== null)
-                  .map((s) => (
-                    <span key={s.key} className={`act-seg cat-${s.category}`} style={{ insetInlineStart: `${percent(s.offsetMs, tl.durationMs)}%`, width: `${Math.max(percent(s.durationMs || 0, tl.durationMs), 1.5)}%` }} />
-                  ))}
+    <div className="act-turn-chart" role="group" aria-label={t('activityPanel.turns')}>
+      <div className="act-turn-nav">
+        <button type="button" className="icon-button small" onClick={() => go(index - 1)} disabled={index === 0} aria-label={t('activityPanel.previousTurn')} {...tip(t('tips.previousTurn'))} data-testid="activity-turn-previous">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m15 6-6 6 6 6" />
+          </svg>
+        </button>
+        <span className="act-turn-nav-label">
+          <strong>{t('activityPanel.turnOf', { number: index + 1, count: built.length })}</strong>
+          <span dir="auto">{firstLine(current.turn.message)}</span>
+        </span>
+        <button type="button" className="icon-button small" onClick={() => go(index + 1)} disabled={index === built.length - 1} aria-label={t('activityPanel.nextTurn')} {...tip(t('tips.nextTurn'))} data-testid="activity-turn-next">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </button>
+      </div>
+      <div className="act-turn-cols">
+        {built.map((e, i) => {
+          const tl = e.timeline;
+          const on = e.turn.runId === selected;
+          const parts = timeByCategory([tl]);
+          const whole = tl.durationMs || 0;
+          const tools = tl.steps.filter((s) => s.kind === 'tool').length;
+          const what = `${t('activityPanel.turn', { number: i + 1 })}: ${short(firstLine(e.turn.message), 80)} (${whole ? formatDuration(whole, lng) : '-'}, ${t('activityPanel.toolCount', { count: tools })})`;
+          return (
+            <button
+              key={e.turn.runId || i}
+              type="button"
+              className={`act-turn-col${on ? ' is-selected' : ''}${tl.running ? ' is-running' : ''}`}
+              aria-pressed={on}
+              aria-label={what}
+              onClick={() => onSelect(e.turn.runId)}
+              data-testid="activity-turn"
+              data-run-id={e.turn.runId}
+              {...tip(`${what}. ${t('tips.activityTurnPick')}`)}
+            >
+              <span className="act-turn-col-bar" style={{ height: `${Math.max(10, percent(whole, longest))}%` }}>
+                {CATEGORIES.filter((c) => parts[c] > 0).map((c) => (
+                  <span key={c} className={`act-turn-col-band cat-${c}`} style={{ flexGrow: parts[c] }} />
+                ))}
+                <span className="act-turn-col-band is-model" style={{ flexGrow: Math.max(parts.model, whole ? 0 : 1) }} />
               </span>
-            </span>
-          </button>
-        );
-      })}
+              {labels ? <span className="act-turn-col-label">{i + 1}</span> : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tip } from './Tooltip.jsx';
 import { ActivityIcon, FilesIcon, MenuIcon, SignOutIcon } from './Icons.jsx';
@@ -116,33 +116,15 @@ export default function ChatShell({ client, info, logoUrl, avatarUrl = null, ses
   }, [activityOpen, conversation.busy]);
   const filePaths = useMemo(() => (files.listing && Array.isArray(files.listing.files) ? files.listing.files.filter((f) => !f.deleted).map((f) => f.path) : []), [files.listing]);
   const fileCount = filePaths.length;
-  const [viewing, setViewingState] = useState(null);
-  useEffect(() => setViewingState(null), [conversationId]);
-  // Unsaved edits in the file viewer: leaving the file or the conversation asks first.
-  const editDirty = useRef(false);
-  const onEditDirty = useCallback((dirty) => {
-    editDirty.current = dirty;
-  }, []);
-  const keepEdits = useCallback(() => editDirty.current && !window.confirm(t('editor.discardConfirm', { path: viewing || '' })), [t, viewing]);
-  const setViewing = useCallback(
-    (path) => {
-      if (path !== viewing && keepEdits()) return;
-      setViewingState(path);
-    },
-    [viewing, keepEdits]
-  );
+  const [viewing, setViewing] = useState(null);
+  useEffect(() => setViewing(null), [conversationId]);
   // A file link in the conversation opens the file in the files panel.
-  const openFile = useCallback(
-    (path) => {
-      if (path !== viewing && keepEdits()) return;
-      setViewingState(path);
-      setPanel('files');
-    },
-    [viewing, keepEdits]
-  );
+  const openFile = useCallback((path) => {
+    setViewing(path);
+    setPanel('files');
+  }, []);
 
   const select = (id) => {
-    if (id !== conversationId && keepEdits()) return;
     onNavigate(id);
     if (matches(NARROW)) setListOpen(false);
   };
@@ -220,8 +202,8 @@ export default function ChatShell({ client, info, logoUrl, avatarUrl = null, ses
           ) : null}
           {info.showLanguagePicker !== false ? <LanguageSelect className="header-lang" /> : null}
           {themeSwitchAllowed(info) ? <ThemeToggle theme={theme} onToggle={onToggleTheme} /> : null}
-          <span className="principal" dir="auto">
-            {session.anonymous ? t('header.guest') : t('header.signedInAs', { name: session.principalName })}
+          <span className="principal" dir="auto" title={session.anonymous ? undefined : t('header.signedInAs', { name: session.principalName })}>
+            {session.anonymous ? t('header.guest') : session.principalName}
           </span>
           <button type="button" className="icon-button" onClick={onSignOut} aria-label={t('header.signOut')} {...tip(t('tips.signOut'))} data-testid="sign-out">
             <SignOutIcon />
@@ -240,7 +222,7 @@ export default function ChatShell({ client, info, logoUrl, avatarUrl = null, ses
           <div id="file-sidebar" className={`files-sidebar${activityOpen ? ' is-activity' : ''}`} hidden={!panel}>
             {showFiles ? (
               <div hidden={!filesOpen}>
-                <FilePanel client={client} conversationId={conversationId} files={files} viewing={viewing} onView={setViewing} onClose={() => setPanel(null)} busy={!!conversation.busy} onDirty={onEditDirty} />
+                <FilePanel client={client} conversationId={conversationId} files={files} viewing={viewing} onView={setViewing} onClose={() => setPanel(null)} busy={!!conversation.busy} />
               </div>
             ) : null}
             {activityOpen ? <ActivityPanel conversationId={conversationId} entries={activity} now={now} agentName={info.agentDisplayName || info.displayName} onClose={() => setPanel(null)} /> : null}

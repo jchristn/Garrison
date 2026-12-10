@@ -450,3 +450,57 @@ export default zhHant;
     "activityBar": "在下方展開這個步驟,顯示它送出的請求和收到的回應內容。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+  "activityPanel": {
+    "previousTurn": "上一輪",
+    "nextTurn": "下一輪",
+    "turnOf": "第 {{number}} 輪,共 {{count}} 輪"
+  },
+  "tips": {
+    "previousTurn": "在下方顯示上一輪對話的時間軸和所有步驟,方便逐輪查看。",
+    "nextTurn": "在下方顯示下一輪對話的時間軸和所有步驟,方便逐輪查看。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+  "editor": {
+    "split": "並排"
+  },
+  "tips": {
+    "splitMode": "將文字和它的 Markdown 預覽並排顯示,方便一邊編輯一邊查看效果。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+  "tips": {
+    "editorText": "檔案的文字。在這裡修改,然後按 Ctrl+S 或 Cmd+S 儲存為新版本。"
+  }
+});

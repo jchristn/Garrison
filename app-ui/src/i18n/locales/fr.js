@@ -450,3 +450,57 @@ export default fr;
     "activityBar": "Ouvre cette étape ci-dessous avec sa requête et sa réponse."
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+  "activityPanel": {
+    "previousTurn": "Tour précédent",
+    "nextTurn": "Tour suivant",
+    "turnOf": "Tour {{number}} sur {{count}}"
+  },
+  "tips": {
+    "previousTurn": "Affiche ci-dessous le tour précédent, sa chronologie et ses étapes.",
+    "nextTurn": "Affiche ci-dessous le tour suivant, sa chronologie et ses étapes."
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+  "editor": {
+    "split": "Côte à côte"
+  },
+  "tips": {
+    "splitMode": "Affiche le texte et son aperçu Markdown côte à côte."
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+  "tips": {
+    "editorText": "Le texte du fichier. Modifiez-le ici, puis enregistrez une nouvelle version avec Ctrl+S ou Cmd+S."
+  }
+});

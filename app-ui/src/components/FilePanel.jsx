@@ -1,23 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tip } from './Tooltip.jsx';
-import { CloseIcon, DownloadIcon, EyeIcon, HistoryIcon } from './Icons.jsx';
+import { CloseIcon, DownloadIcon, EyeIcon, HistoryIcon, PencilIcon } from './Icons.jsx';
+import FileEditorDialog from './FileEditorDialog.jsx';
 import FileViewer from './FileViewer.jsx';
 import FileVersionsDialog from './FileVersionsDialog.jsx';
 import { formatBytes, formatRelativeTime } from '../i18n/formatters.js';
 import { downloadFile } from '../utils/download.js';
 import { errorText } from '../utils/errors.js';
+import { canEdit } from '../utils/filePreview.js';
 import { FILE_SORTS, sortFiles } from '../utils/lists.js';
 import { STORAGE_KEYS, readStorage, writeStorage } from '../utils/storage.js';
 
 // The conversation's file space (AD6.9): every file the agent wrote, live as files change, with view, download, and
 // version history, in compact rows sorted by age, size, or name. Files that changed while the panel was open carry a
 // "New" badge. View (or a file link in the conversation) shows the file in the panel itself; `viewing` is the path
-// shown and `onView(path | null)` changes it. Text files can be edited in the viewer; `busy` pauses saving while the
-// agent works, and `onDirty(bool)` reports unsaved changes.
-export default function FilePanel({ client, conversationId, files, onClose, viewing, onView, busy = false, onDirty }) {
+// shown and `onView(path | null)` changes it. Text files (Markdown, JSON, and other text) have an edit button, in the
+// row and in the viewer, that opens the editor dialog; `busy` disables it while the agent works.
+export default function FilePanel({ client, conversationId, files, onClose, viewing, onView, busy = false }) {
   const { t } = useTranslation();
   const [versionsOf, setVersionsOf] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [saved, setSaved] = useState(null);
   const [downloadError, setDownloadError] = useState(null);
   const [sort, setSort] = useState(() => {
     const saved = readStorage(STORAGE_KEYS.fileSort);
@@ -40,6 +44,11 @@ export default function FilePanel({ client, conversationId, files, onClose, view
   };
 
   const listedPaths = list.map((f) => f.path);
+  useEffect(() => {
+    if (!saved) return undefined;
+    const timer = setTimeout(() => setSaved(null), 5000);
+    return () => clearTimeout(timer);
+  }, [saved]);
 
   return (
     <aside className="file-panel" aria-labelledby="file-panel-title" data-testid="file-panel">
@@ -51,7 +60,7 @@ export default function FilePanel({ client, conversationId, files, onClose, view
       </div>
       {!conversationId ? <p className="empty-text">{t('files.noConversation')}</p> : null}
       {conversationId && viewing ? (
-        <FileViewer key={viewing} client={client} conversationId={conversationId} path={viewing} file={list.find((f) => f.path === viewing) || null} filePaths={listedPaths} onOpen={onView} onBack={() => onView(null)} onDownload={(path) => download(path)} busy={busy} onDirty={onDirty} />
+        <FileViewer key={viewing} client={client} conversationId={conversationId} path={viewing} file={list.find((f) => f.path === viewing) || null} filePaths={listedPaths} onOpen={onView} onBack={() => onView(null)} onDownload={(path) => download(path)} onEdit={(path) => setEditing(path)} busy={busy} />
       ) : null}
       {conversationId && !viewing && files.loading ? <div className="spinner" role="status" aria-label={t('common.loading')} /> : null}
       {files.error ? (
@@ -95,6 +104,11 @@ export default function FilePanel({ client, conversationId, files, onClose, view
               <button type="button" className="icon-button small" onClick={() => onView(f.path)} aria-label={`${t('files.view')}: ${f.path}`} {...tip(t('tips.view'))} data-testid="file-view">
                 <EyeIcon />
               </button>
+              {canEdit(f, f.path) ? (
+                <button type="button" className="icon-button small" onClick={() => setEditing(f.path)} disabled={busy} aria-label={`${t('editor.edit')}: ${f.path}`} {...tip(busy ? t('tips.editBusy') : t('tips.editFile'))} data-testid="file-edit">
+                  <PencilIcon />
+                </button>
+              ) : null}
               <button type="button" className="icon-button small" onClick={() => setVersionsOf(f)} aria-label={`${t('files.versions')}: ${f.path}`} {...tip(t('tips.versions'))} data-testid="file-versions">
                 <HistoryIcon />
               </button>
@@ -105,6 +119,22 @@ export default function FilePanel({ client, conversationId, files, onClose, view
           </li>
         ))}
       </ul>
+      {saved ? (
+        <p className="notice notice-info small" role="status" data-testid="file-editor-saved">
+          {t('editor.saved', { number: saved.version })} <span className="file-path">{saved.path}</span>
+        </p>
+      ) : null}
+      {editing && list.find((f) => f.path === editing) ? (
+        <FileEditorDialog
+          client={client}
+          conversationId={conversationId}
+          file={list.find((f) => f.path === editing)}
+          busy={busy}
+          filePaths={listedPaths}
+          onClose={() => setEditing(null)}
+          onSaved={(version) => setSaved({ path: editing, version })}
+        />
+      ) : null}
       {versionsOf ? <FileVersionsDialog client={client} conversationId={conversationId} file={versionsOf} onDownload={download} onClose={() => setVersionsOf(null)} /> : null}
     </aside>
   );

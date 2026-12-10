@@ -48,6 +48,10 @@ test('WCAG audit of sign-in, chat, files, and dialog in both themes', async ({ p
   await expect(page.getByRole('dialog')).toBeVisible();
   await bothThemes(page, 'versions', results);
   await page.keyboard.press('Escape');
+  await page.getByTestId('file-edit').click();
+  await expect(page.getByTestId('file-editor-text')).toBeVisible();
+  await bothThemes(page, 'editor', results);
+  await page.keyboard.press('Escape');
   await page.getByTestId('toggle-activity').click();
   await expect(page.getByTestId('activity-lanes')).toBeVisible();
   await page.locator('[data-testid="activity-panel-step"] summary').first().click();
