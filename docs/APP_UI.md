@@ -130,6 +130,10 @@ If the file changed while it was open (the agent or another tab saved a newer ve
 
 The agent sees the edited file in its next turn. Saved versions name the person as their writer in the version history.
 
+### Cleaning up files
+
+The agent can clean up the conversation's files when asked. Ask it in the chat, for example "delete revisions 1 to 9 of the report" or "remove the old drafts": it deletes the older versions with `garrison_files_delete_versions` (the current version is always kept) or removes whole files, and says what it removed. It also offers on its own: when a file it worked on keeps five or more versions, or drafts and conflict copies pile up, it ends a reply with one short question naming what it would remove, and deletes nothing until the person says yes. The files panel and the versions dialog update as soon as it is done. This comes from the built-in files fragment, so an agent whose system prompt does not include `builtin/garrison-files-instructions` gets the tools but not the guidance. Deleted versions cannot be restored.
+
 ### File links in answers
 
 Harnesses link the files they write in forms a browser cannot open: Codex writes `sandbox:/workspaces/.../work/files/report.pdf`, others write `file://` URLs, absolute worker paths, or paths relative to the working directory. The chat turns these into file links that open the file in the files panel's viewer instead of navigating. A link resolves to the longest listed path it ends with; failing that, to the one listed file with the same name (agents sometimes name the wrong folder, such as `output/` for a file saved under `reports/`). A `sandbox:` or `file:` link that matches nothing falls back to the part after the last `/files/` segment. A relative link whose last segment has a file extension is always treated as a file link, because inside the app a relative link would only reach the app's own sign-in page; other links (`https:` and `mailto:`) open in a new tab as before.

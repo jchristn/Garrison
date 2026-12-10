@@ -259,6 +259,54 @@ namespace Garrison.Server.Services
         }
 
         /// <summary>
+        /// Delete older versions of a file. The current version is kept, so the file itself stays as it is; content no
+        /// version in the space uses any more is removed from the database or the artifact store. Unlike deleting a file,
+        /// this cannot be undone.
+        /// </summary>
+        /// <param name="space">Space.</param>
+        /// <param name="path">Path.</param>
+        /// <param name="numbers">Version numbers to delete. The current version may not be among them.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The outcome, or null when the file does not exist.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when space or numbers is null.</exception>
+        /// <exception cref="ValidationException">Thrown with InvalidFilePath, or when no versions or the current version are named.</exception>
+        public async Task<ConversationFileVersionDeletion?> DeleteVersionsAsync(ConversationFileSpace space, string path, List<int> numbers, CancellationToken token = default)
+        {
+            if (space == null) throw new ArgumentNullException(nameof(space));
+            if (numbers == null) throw new ArgumentNullException(nameof(numbers));
+            ValidatePath(path);
+            if (!numbers.Any()) throw new ValidationException("Name at least one version to delete.");
+            if (numbers.Any(n => n < 1)) throw new ValidationException("Version numbers start at 1.");
+            ConversationFile? file = await _Server.Database.FileSpaces.ReadFileAsync(space.TenantId, space.Id, path, token).ConfigureAwait(false);
+            if (file == null) return null;
+            if (numbers.Contains(file.CurrentVersion)) throw new ValidationException("Version " + file.CurrentVersion + " is the current version of " + path + " and cannot be deleted; delete the file instead.");
+
+            ConversationFileVersionDeletion? outcome = await _Server.Database.FileSpaces.DeleteVersionsAsync(space.TenantId, space.Id, path, numbers, token).ConfigureAwait(false);
+            if (outcome == null) return null;
+            if (outcome.ReleasedStorageKeys.Any())
+            {
+                ArtifactStore? store = await StoreForAsync(space, token).ConfigureAwait(false);
+                if (store != null && store.Kind != ArtifactStoreKindEnum.Database)
+                {
+                    foreach (string key in outcome.ReleasedStorageKeys)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        try
+                        {
+                            await _Storage.DeleteAsync(store, Locator(space, store, key, 0, "application/octet-stream"), token).ConfigureAwait(false);
+                        }
+                        catch (Exception e) when (e is IOException || e is Amazon.S3.AmazonS3Exception)
+                        {
+                            _Server.Logging.Warn("[FileSpaceService] could not remove file version content " + key + ": " + e.Message);
+                        }
+                    }
+                }
+            }
+            if (outcome.Deleted.Any()) Changed?.Invoke(space, new List<string> { path });
+            return outcome;
+        }
+
+        /// <summary>
         /// Add the file space of a leased run to its spec: the mount path and every current file with a download-only
         /// URL, so the worker can sync them in before launch (AD3.3).
         /// </summary>

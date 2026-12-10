@@ -42,7 +42,7 @@ A write without a base version (a REST upload without `baseVersion`, or an MCP w
 
 ## Versions and deletes
 
-Every write creates a version with its size, SHA-256, media type, and writer (`runId` and lease epoch for runs, the principal's name for uploads). Deleting a file marks it deleted; its versions stay until the space is removed.
+Every write creates a version with its size, SHA-256, media type, and writer (`runId` and lease epoch for runs, the principal's name for uploads). Deleting a file marks it deleted; its versions stay until the space is removed. Older versions of a file can be deleted for good with `garrison_files_delete_versions` (below); the current version is always kept, and stored content is removed only when no version left in the space uses it. Listings give each file's `versionCount` next to `currentVersion`.
 
 ## Limits and retention
 
@@ -60,7 +60,7 @@ A space lives as long as its owner. When retention removes the conversation, pip
 
 ### From the harness
 
-The default system prompt tells the harness where the files are (through the protected fragment `builtin/garrison-files-instructions`). The tools:
+The default system prompt tells the harness where the files are (through the protected fragment `builtin/garrison-files-instructions`). The fragment also covers cleanup: the agent deletes old versions or files only when the user asked for it or agreed, so "delete revisions 1 to 9" in a chat does just that. It offers a cleanup on its own, with one short question at the end of a reply, when a file it worked on keeps five or more versions or drafts, scratch files, or conflict copies pile up. The tools:
 
 | Tool | Arguments |
 |---|---|
@@ -68,6 +68,7 @@ The default system prompt tells the harness where the files are (through the pro
 | `garrison_files_read` | `path`, optional `version` |
 | `garrison_files_write` | `path`, `content` or `contentBase64`, optional `mediaType`, `baseVersion` |
 | `garrison_files_delete` | `path` |
+| `garrison_files_delete_versions` | `path`, and `versions` or `keepLatest` |
 
 A run token always uses its own tree's space; a path in another tree answers `NotFound`. Users and credentials pass `conversationId` or `runId`, and need Read (or Update, to write) on that conversation or run.
 

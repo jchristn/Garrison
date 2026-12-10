@@ -41,7 +41,7 @@ namespace Garrison.Server.Runtime
             "garrison_file_report",
             "garrison_memory_write", "garrison_memory_delete",
             "garrison_keeper_context", "garrison_keeper_complete_tick",
-            "garrison_files_write", "garrison_files_delete",
+            "garrison_files_write", "garrison_files_delete", "garrison_files_delete_versions",
             "garrison_invoke_agent", "garrison_start_run", "garrison_cancel_run",
             "garrison_fan_out", "garrison_gather", "garrison_cancel_fan_out"
         };

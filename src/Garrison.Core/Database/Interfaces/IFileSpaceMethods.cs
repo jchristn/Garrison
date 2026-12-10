@@ -113,6 +113,19 @@ namespace Garrison.Core.Database.Interfaces
         Task<bool> DeleteFileAsync(string tenantId, string spaceId, string path, CancellationToken token = default);
 
         /// <summary>
+        /// Delete older versions of a file in one transaction. The current version is never deleted; asking for it is
+        /// refused by the caller. Content held in the database is removed when no version left in the space uses it.
+        /// </summary>
+        /// <param name="tenantId">Tenant identifier.</param>
+        /// <param name="spaceId">Space identifier.</param>
+        /// <param name="path">Path.</param>
+        /// <param name="numbers">Version numbers to delete; numbers that do not exist are reported as missing.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The outcome, or null when the file does not exist.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when an argument is null or empty.</exception>
+        Task<ConversationFileVersionDeletion?> DeleteVersionsAsync(string tenantId, string spaceId, string path, List<int> numbers, CancellationToken token = default);
+
+        /// <summary>
         /// Read database-held content by storage key.
         /// </summary>
         /// <param name="tenantId">Tenant identifier.</param>

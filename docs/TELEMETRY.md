@@ -960,6 +960,7 @@ Routes outside the registrar: the WebSocket endpoint `/v1.0/ws` (WebSocket metri
 | `garrison_fan_out` | `tool="garrison_fan_out"` | `mcp garrison_fan_out` | `[Mcp]` lines, `tenant=` | garrison-protocols |
 | `garrison_file_report` | `tool="garrison_file_report"` | `mcp garrison_file_report` | `[Mcp]` lines, `tenant=` | garrison-protocols |
 | `garrison_files_delete` | `tool="garrison_files_delete"` | `mcp garrison_files_delete` | `[Mcp]` lines, `tenant=` | garrison-protocols |
+| `garrison_files_delete_versions` | `tool="garrison_files_delete_versions"` | `mcp garrison_files_delete_versions` | `[Mcp]` lines, `tenant=` | garrison-protocols |
 | `garrison_files_list` | `tool="garrison_files_list"` | `mcp garrison_files_list` | `[Mcp]` lines, `tenant=` | garrison-protocols |
 | `garrison_files_read` | `tool="garrison_files_read"` | `mcp garrison_files_read` | `[Mcp]` lines, `tenant=` | garrison-protocols |
 | `garrison_files_write` | `tool="garrison_files_write"` | `mcp garrison_files_write` | `[Mcp]` lines, `tenant=` | garrison-protocols |

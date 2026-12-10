@@ -25,7 +25,7 @@ Every surface added in AD1 to AD10, and the tests that cover it. Touchstone suit
 | Tools | Touchstone |
 |---|---|
 | `garrison_list_agent_assets`, `garrison_get_agent_asset`, asset management tools | `assets-*`: mcp; `studio-*`: grant-mcp |
-| `garrison_files_list`, `garrison_files_read`, `garrison_files_write`, `garrison_files_delete` | `filespaces-*`: mcp-tools |
+| `garrison_files_list`, `garrison_files_read`, `garrison_files_write`, `garrison_files_delete`, `garrison_files_delete_versions` | `filespaces-*`: mcp-tools |
 | `garrison_list_capabilities`, `garrison_describe_capability` | `capabilities-*`: catalog-tools; `examples-*`: mcp-binding |
 | `garrison_fan_out`, `garrison_gather`, `garrison_cancel_fan_out` | `fanout-*`: all cases |
 | `garrison_list_apps`, `garrison_get_app`, `garrison_create_app`, `garrison_update_app` | `apps-*`: manifest-mcp |

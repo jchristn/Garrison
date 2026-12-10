@@ -53,7 +53,7 @@ namespace Test.Shared.Suites
                 cases.Add(new TestCaseDescriptor(id, "writes-conflicts-limits", "Writes with the same base give one winner and one conflict file; versions, soft delete, and limits answer 413 naming the setting (" + provider + ")", ct => WritesAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "sync-pipeline", "A stage run writes files/handoff.txt and the next stage, in a fresh workspace, reads it; a stale-epoch upload is refused (" + provider + ")", ct => SyncPipelineAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "conversation-turns", "A conversation turn's file is in the next turn's workspace and in the conversation's file list (" + provider + ")", ct => ConversationTurnsAsync(provider, ct)));
-                cases.Add(new TestCaseDescriptor(id, "mcp-tools", "garrison_files_* for a run token reach its own tree's space only; users name a conversation or run (" + provider + ")", ct => McpAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "mcp-tools", "garrison_files_* for a run token reach its own tree's space only, older versions can be deleted but never the current one; users name a conversation or run (" + provider + ")", ct => McpAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "routes-channel", "REST upload, list, content, versions, delete, download URL, 404 across tenants, and conversation-files channel delivery (" + provider + ")", ct => RoutesAsync(provider, ct)));
                 suites.Add(new TestSuiteDescriptor(id, "Conversation file spaces (" + provider + ")", cases));
             }
@@ -77,6 +77,11 @@ namespace Test.Shared.Suites
 
         private static async Task UnitAsync(CancellationToken token)
         {
+            string fragment = BuiltInSeeder.PromptDefault("garrison-files-instructions") ?? throw new TestAssertionException("builtin/garrison-files-instructions is embedded");
+            Assert.True(fragment.Contains("garrison_files_delete_versions", StringComparison.Ordinal), "The files fragment names the version cleanup tool");
+            Assert.True(fragment.Contains("Never delete anything the user has not asked you to remove or agreed to", StringComparison.Ordinal), "Cleanup needs the user's agreement");
+            Assert.True(fragment.Contains("Offer a cleanup on your own", StringComparison.Ordinal), "The agent offers a cleanup when versions pile up");
+
             Assert.Equal("notes/a.run_x.md", FileSpaceService.ConflictPath("notes/a.md", "run_x"), "Tag before the extension");
             Assert.Equal("README.run_x", FileSpaceService.ConflictPath("README", "run_x"), "No extension");
             Assert.Equal(".env.run_x", FileSpaceService.ConflictPath(".env", "run_x"), "Dot file keeps its name");
@@ -316,6 +321,28 @@ namespace Test.Shared.Suites
                     Assert.True(read.Contains("from the child", StringComparison.Ordinal), "Parent reads the child's file while the child still runs: " + read);
                     FileSpaceUploadResult stale = await parentClient.CallAsync<FileSpaceUploadResult>("garrison_files_write", new { path = "notes/child.md", content = "stale", baseVersion = 0 }, token).ConfigureAwait(false);
                     Assert.True(stale.Conflict, "A stale MCP write is a conflict file");
+
+                    // Cleaning up: older versions go, the current one stays, and content another version still uses is kept.
+                    await childClient.CallAsync<FileSpaceUploadResult>("garrison_files_write", new { path = "notes/child.md", content = "draft two" }, token).ConfigureAwait(false);
+                    await childClient.CallAsync<FileSpaceUploadResult>("garrison_files_write", new { path = "notes/child.md", content = "draft three" }, token).ConfigureAwait(false);
+                    FileSpaceUploadResult fourth = await childClient.CallAsync<FileSpaceUploadResult>("garrison_files_write", new { path = "notes/child.md", content = "from the child" }, token).ConfigureAwait(false);
+                    Assert.Equal(4, fourth.Version, "Four versions");
+                    FileSpaceListing before = await childClient.CallAsync<FileSpaceListing>("garrison_files_list", new { }, token).ConfigureAwait(false);
+                    Assert.Equal(4, before.Files.Single(f => f.Path == "notes/child.md").VersionCount, "The listing counts the versions kept");
+                    await childClient.ExpectErrorAsync("garrison_files_delete_versions", new { path = "notes/child.md", versions = new[] { 4 } }, "ValidationFailed", token).ConfigureAwait(false);
+                    await childClient.ExpectErrorAsync("garrison_files_delete_versions", new { path = "notes/child.md" }, "ValidationFailed", token).ConfigureAwait(false);
+                    ConversationFileVersionDeletion pruned = await childClient.CallAsync<ConversationFileVersionDeletion>("garrison_files_delete_versions", new { path = "notes/child.md", versions = new[] { 1, 2, 9 } }, token).ConfigureAwait(false);
+                    Assert.True(pruned.Deleted.SequenceEqual(new[] { 1, 2 }), "Versions 1 and 2 deleted: " + String.Join(",", pruned.Deleted));
+                    Assert.True(pruned.Missing.SequenceEqual(new[] { 9 }), "Version 9 never existed");
+                    Assert.Equal(2, pruned.VersionCount, "Versions 3 and 4 remain");
+                    Assert.Equal((long)"draft two".Length, pruned.FreedBytes, "Version 1's content is version 4's too, so only version 2's is freed");
+                    ConversationFileVersionDeletion kept = await childClient.CallAsync<ConversationFileVersionDeletion>("garrison_files_delete_versions", new { path = "notes/child.md", keepLatest = 1 }, token).ConfigureAwait(false);
+                    Assert.True(kept.Deleted.SequenceEqual(new[] { 3 }), "keepLatest 1 deletes all but the current version");
+                    Assert.Equal(1, kept.VersionCount, "Only the current version is left");
+                    Garrison.Server.Protocols.McpFileContent current = await parentClient.CallAsync<Garrison.Server.Protocols.McpFileContent>("garrison_files_read", new { path = "notes/child.md" }, token).ConfigureAwait(false);
+                    Assert.Equal(4, current.Version, "The current version is kept");
+                    Assert.Equal("from the child", current.Content, "Its content, shared with the deleted version 1, still reads");
+                    await strangerClient.ExpectErrorAsync("garrison_files_delete_versions", new { path = "notes/child.md", keepLatest = 1 }, "NotFound", token).ConfigureAwait(false);
                     await strangerClient.ExpectErrorAsync("garrison_files_read", new { path = "notes/child.md" }, "NotFound", token).ConfigureAwait(false);
                     string strangerList = await strangerClient.CallAsync("garrison_files_list", new { }, token).ConfigureAwait(false);
                     Assert.True(!strangerList.Contains("child.md", StringComparison.Ordinal), "Another tree sees none of these files");

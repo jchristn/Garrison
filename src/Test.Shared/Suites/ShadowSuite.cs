@@ -97,7 +97,7 @@ namespace Test.Shared.Suites
         private static Task PolicyAsync(CancellationToken token)
         {
             Dictionary<string, McpToolDefinition> tools = McpToolCatalog.All().ToDictionary(t => t.Name, StringComparer.Ordinal);
-            foreach (string refused in new[] { "garrison_send_message", "garrison_reply_message", "garrison_read_inbox", "garrison_ack_message", "garrison_escalate", "garrison_file_report", "garrison_memory_write", "garrison_memory_delete", "garrison_files_write", "garrison_invoke_agent", "garrison_start_run", "garrison_studio_create_draft", "garrison_studio_put_item", "garrison_studio_get_draft", "garrison_keeper_complete_tick", "garrison_fan_out" })
+            foreach (string refused in new[] { "garrison_send_message", "garrison_reply_message", "garrison_read_inbox", "garrison_ack_message", "garrison_escalate", "garrison_file_report", "garrison_memory_write", "garrison_memory_delete", "garrison_files_write", "garrison_files_delete_versions", "garrison_invoke_agent", "garrison_start_run", "garrison_studio_create_draft", "garrison_studio_put_item", "garrison_studio_get_draft", "garrison_keeper_complete_tick", "garrison_fan_out" })
             {
                 Assert.True(tools.ContainsKey(refused), refused + " is in the catalog");
                 Assert.True(ShadowRunPolicy.Refuses(tools[refused]), refused + " is refused to shadow runs");

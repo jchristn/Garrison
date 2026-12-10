@@ -47,6 +47,12 @@ namespace Garrison.Core.Models
         public int CurrentVersion { get; set; } = 0;
 
         /// <summary>
+        /// How many versions of the file are kept, the current one included. It is lower than the current version number
+        /// once older versions were deleted. Filled in by listings and reads; 0 when not counted.
+        /// </summary>
+        public int VersionCount { get; set; } = 0;
+
+        /// <summary>
         /// Size of the current version.
         /// </summary>
         public long SizeBytes { get; set; } = 0;

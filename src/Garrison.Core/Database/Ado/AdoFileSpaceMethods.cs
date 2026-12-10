@@ -3,6 +3,7 @@ namespace Garrison.Core.Database.Ado
     using System;
     using System.Collections.Generic;
     using System.Data.Common;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using Garrison.Core.Database.Interfaces;
@@ -112,8 +113,8 @@ namespace Garrison.Core.Database.Ado
         {
             if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
             if (String.IsNullOrEmpty(spaceId)) throw new ArgumentNullException(nameof(spaceId));
-            string deleted = includeDeleted ? String.Empty : " AND deleted = " + _Driver.Dialect.BooleanLiteral(false);
-            return _Driver.QueryAsync("SELECT * FROM " + _Files + " WHERE filespaceid = @spaceid AND tenantid = @tenantid" + deleted + " ORDER BY path ASC;", command =>
+            string deleted = includeDeleted ? String.Empty : " AND f.deleted = " + _Driver.Dialect.BooleanLiteral(false);
+            return _Driver.QueryAsync("SELECT f.*, " + VersionCountColumn() + " FROM " + _Files + " f WHERE f.filespaceid = @spaceid AND f.tenantid = @tenantid" + deleted + " ORDER BY f.path ASC;", command =>
             {
                 AdoDatabaseDriver.Add(command, "spaceid", spaceId);
                 AdoDatabaseDriver.Add(command, "tenantid", tenantId);
@@ -126,7 +127,7 @@ namespace Garrison.Core.Database.Ado
             if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
             if (String.IsNullOrEmpty(spaceId)) throw new ArgumentNullException(nameof(spaceId));
             if (String.IsNullOrEmpty(path)) throw new ArgumentNullException(nameof(path));
-            return _Driver.QuerySingleAsync("SELECT * FROM " + _Files + " WHERE filespaceid = @spaceid AND path = @path AND tenantid = @tenantid;", command =>
+            return _Driver.QuerySingleAsync("SELECT f.*, " + VersionCountColumn() + " FROM " + _Files + " f WHERE f.filespaceid = @spaceid AND f.path = @path AND f.tenantid = @tenantid;", command =>
             {
                 AdoDatabaseDriver.Add(command, "spaceid", spaceId);
                 AdoDatabaseDriver.Add(command, "path", path);
@@ -302,6 +303,98 @@ namespace Garrison.Core.Database.Ado
         }
 
         /// <inheritdoc />
+        public async Task<ConversationFileVersionDeletion?> DeleteVersionsAsync(string tenantId, string spaceId, string path, List<int> numbers, CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
+            if (String.IsNullOrEmpty(spaceId)) throw new ArgumentNullException(nameof(spaceId));
+            if (String.IsNullOrEmpty(path)) throw new ArgumentNullException(nameof(path));
+            if (numbers == null) throw new ArgumentNullException(nameof(numbers));
+            ConversationFileVersionDeletion? result = null;
+            await _Driver.ExecuteInTransactionAsync(async (connection, transaction, ct) =>
+            {
+                List<ConversationFile> rows = await AdoDatabaseDriver.QueryAsync(connection, transaction,
+                    "SELECT * FROM " + _Files + " WHERE filespaceid = @spaceid AND path = @path AND tenantid = @tenantid;",
+                    command =>
+                    {
+                        AdoDatabaseDriver.Add(command, "spaceid", spaceId);
+                        AdoDatabaseDriver.Add(command, "path", path);
+                        AdoDatabaseDriver.Add(command, "tenantid", tenantId);
+                    }, MapFile, ct).ConfigureAwait(false);
+                if (rows.Count == 0) return;
+                ConversationFile file = rows[0];
+                List<ConversationFileVersion> versions = await AdoDatabaseDriver.QueryAsync(connection, transaction,
+                    "SELECT * FROM " + _Versions + " WHERE fileid = @fileid AND tenantid = @tenantid;",
+                    command =>
+                    {
+                        AdoDatabaseDriver.Add(command, "fileid", file.Id);
+                        AdoDatabaseDriver.Add(command, "tenantid", tenantId);
+                    }, MapVersion, ct).ConfigureAwait(false);
+
+                ConversationFileVersionDeletion outcome = new ConversationFileVersionDeletion { Path = file.Path, CurrentVersion = file.CurrentVersion };
+                HashSet<string> candidateKeys = new HashSet<string>(StringComparer.Ordinal);
+                Dictionary<string, long> keySizes = new Dictionary<string, long>(StringComparer.Ordinal);
+                foreach (int number in numbers.Distinct().OrderBy(n => n))
+                {
+                    ConversationFileVersion? version = versions.FirstOrDefault(v => v.Number == number);
+                    if (version == null || number == file.CurrentVersion)
+                    {
+                        if (version == null) outcome.Missing.Add(number);
+                        continue;
+                    }
+                    await AdoDatabaseDriver.ExecuteAsync(connection, transaction,
+                        "DELETE FROM " + _Versions + " WHERE id = @id AND tenantid = @tenantid;",
+                        command =>
+                        {
+                            AdoDatabaseDriver.Add(command, "id", version.Id);
+                            AdoDatabaseDriver.Add(command, "tenantid", tenantId);
+                        }, ct).ConfigureAwait(false);
+                    outcome.Deleted.Add(number);
+                    if (!String.IsNullOrEmpty(version.StorageKey))
+                    {
+                        candidateKeys.Add(version.StorageKey);
+                        keySizes[version.StorageKey] = version.SizeBytes;
+                    }
+                }
+
+                foreach (string key in candidateKeys)
+                {
+                    List<int> used = await AdoDatabaseDriver.QueryAsync(connection, transaction,
+                        "SELECT 1 AS used FROM " + _Versions + " v INNER JOIN " + _Files + " f ON f.id = v.fileid WHERE f.filespaceid = @spaceid AND v.storagekey = @key AND v.tenantid = @tenantid;",
+                        command =>
+                        {
+                            AdoDatabaseDriver.Add(command, "spaceid", spaceId);
+                            AdoDatabaseDriver.Add(command, "key", key);
+                            AdoDatabaseDriver.Add(command, "tenantid", tenantId);
+                        }, reader => AdoConverters.Int(reader, "used"), ct).ConfigureAwait(false);
+                    if (used.Count > 0) continue;
+                    await AdoDatabaseDriver.ExecuteAsync(connection, transaction,
+                        "DELETE FROM " + _Blobs + " WHERE storagekey = @key AND tenantid = @tenantid;",
+                        command =>
+                        {
+                            AdoDatabaseDriver.Add(command, "key", key);
+                            AdoDatabaseDriver.Add(command, "tenantid", tenantId);
+                        }, ct).ConfigureAwait(false);
+                    outcome.ReleasedStorageKeys.Add(key);
+                    outcome.FreedBytes += keySizes[key];
+                }
+
+                outcome.VersionCount = versions.Count - outcome.Deleted.Count;
+                if (outcome.Deleted.Any())
+                {
+                    await AdoDatabaseDriver.ExecuteAsync(connection, transaction,
+                        "UPDATE " + _Files + " SET lastupdateutc = @now WHERE id = @id;",
+                        command =>
+                        {
+                            AdoDatabaseDriver.Add(command, "now", DateTime.UtcNow);
+                            AdoDatabaseDriver.Add(command, "id", file.Id);
+                        }, ct).ConfigureAwait(false);
+                }
+                result = outcome;
+            }, token).ConfigureAwait(false);
+            return result;
+        }
+
+        /// <inheritdoc />
         public async Task<byte[]?> ReadContentAsync(string tenantId, string storageKey, CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(tenantId)) throw new ArgumentNullException(nameof(tenantId));
@@ -396,6 +489,20 @@ namespace Garrison.Core.Database.Ado
             return obj;
         }
 
+        private string VersionCountColumn()
+        {
+            return "(SELECT COUNT(*) FROM " + _Versions + " v WHERE v.fileid = f.id) AS versioncount";
+        }
+
+        private static bool HasColumn(DbDataReader reader, string name)
+        {
+            for (int i = 0; i < reader.FieldCount; i++)
+            {
+                if (String.Equals(reader.GetName(i), name, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
         private static ConversationFile MapFile(DbDataReader reader)
         {
             ConversationFile obj = new ConversationFile();
@@ -404,6 +511,7 @@ namespace Garrison.Core.Database.Ado
             obj.FileSpaceId = AdoConverters.Str(reader, "filespaceid");
             obj.Path = AdoConverters.Str(reader, "path");
             obj.CurrentVersion = AdoConverters.Int(reader, "currentversion");
+            if (HasColumn(reader, "versioncount")) obj.VersionCount = AdoConverters.Int(reader, "versioncount");
             obj.SizeBytes = AdoConverters.Long(reader, "sizebytes");
             obj.Sha256 = AdoConverters.Str(reader, "sha256");
             obj.MediaType = AdoConverters.Str(reader, "mediatype");

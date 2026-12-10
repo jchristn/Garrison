@@ -812,6 +812,7 @@ namespace Garrison.Server.Protocols
                     case "garrison_files_read":
                     case "garrison_files_write":
                     case "garrison_files_delete":
+                    case "garrison_files_delete_versions":
                         result = await FileToolAsync(ctx, tenantId, tool, args, token).ConfigureAwait(false);
                         break;
                     case "garrison_list_apps":
@@ -1148,6 +1149,27 @@ namespace Garrison.Server.Protocols
                 else if (arguments.Content != null) content = Encoding.UTF8.GetBytes(arguments.Content);
                 else throw ToolError("ValidationFailed", "content or contentBase64 is required.");
                 return await files.WriteAsync(space, arguments.Path, content, arguments.MediaType, arguments.BaseVersion, writerRunId, writerEpoch, writer, token).ConfigureAwait(false);
+            }
+            if (tool.Name == "garrison_files_delete_versions")
+            {
+                if ((arguments.Versions == null || !arguments.Versions.Any()) == !arguments.KeepLatest.HasValue) throw ToolError("ValidationFailed", "Give versions or keepLatest, not both.");
+                if (arguments.KeepLatest.HasValue && arguments.KeepLatest.Value < 1) throw ToolError("ValidationFailed", "keepLatest is at least 1: the current version is always kept.");
+                ConversationFile target = await _Context.Database.FileSpaces.ReadFileAsync(tenantId, space.Id, arguments.Path, token).ConfigureAwait(false) ?? throw ToolError("NotFound", "File " + arguments.Path + " not found.");
+                List<int> numbers = arguments.Versions ?? new List<int>();
+                if (arguments.KeepLatest.HasValue)
+                {
+                    List<ConversationFileVersion> versions = await _Context.Database.FileSpaces.ListVersionsAsync(tenantId, target.Id, token).ConfigureAwait(false);
+                    numbers = versions.Select(v => v.Number).Where(n => n != target.CurrentVersion).OrderByDescending(n => n).Skip(arguments.KeepLatest.Value - 1).ToList();
+                    if (!numbers.Any()) return new ConversationFileVersionDeletion { Path = target.Path, CurrentVersion = target.CurrentVersion, VersionCount = versions.Count };
+                }
+                try
+                {
+                    return await files.DeleteVersionsAsync(space, arguments.Path, numbers, token).ConfigureAwait(false) ?? throw ToolError("NotFound", "File " + arguments.Path + " not found.");
+                }
+                catch (ValidationException e)
+                {
+                    throw ToolError("ValidationFailed", e.Message);
+                }
             }
             if (tool.Name == "garrison_files_delete")
             {

@@ -9136,6 +9136,7 @@ A file in a conversation file space (AD3) with its current version. Deleting a f
 | `fileSpaceId` | `string` | File space identifier. |
 | `path` | `string` | Path inside the space, relative with forward slashes, for example notes/source-1.md. |
 | `currentVersion` | `integer` | Current version number, starting at 1. |
+| `versionCount` | `integer` | How many versions are kept, the current one included. Lower than `currentVersion` once older versions were deleted. |
 | `sizeBytes` | `integereger` | Size of the current version. |
 | `sha256` | `string` | SHA-256 of the current version, lowercase hex. |
 | `mediaType` | `string` | Media type of the current version. |
