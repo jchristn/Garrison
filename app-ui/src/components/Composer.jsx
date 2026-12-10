@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tip } from './Tooltip.jsx';
 import { SendIcon, StopIcon } from './Icons.jsx';
 
 // The message box. Enter sends; Shift+Enter adds a line. While the agent is still answering, the box stays
 // editable and Send becomes Stop, which cancels the running turn. A message the server refused stays in the box so
-// it can be sent again. The app may set its own placeholder (composerPlaceholder).
+// it can be sent again. The app may set its own placeholder (composerPlaceholder). The box grows with its text up to
+// the CSS max-height, then scrolls.
 export default function Composer({ onSend, onStop, disabled, busy, sending, stopping, placeholder = null, autoFocus }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
@@ -14,6 +15,14 @@ export default function Composer({ onSend, onStop, disabled, busy, sending, stop
   useEffect(() => {
     if (autoFocus && box.current) box.current.focus();
   }, [autoFocus]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const border = el.offsetHeight - el.clientHeight;
+    el.style.height = `${el.scrollHeight + border}px`;
+  }, [text]);
 
   const canSend = !disabled && !busy && !sending && text.trim().length > 0;
 
