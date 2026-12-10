@@ -112,3 +112,58 @@ test('meta separators never dangle at a line end when the meta line wraps', asyn
     await page.evaluate(() => sessionStorage.clear());
   }
 });
+
+// Text files can be edited in the viewer: the save is the next version, the agent's text is replaced, and a stale
+// base asks whether to keep the person's text.
+test('edits a Markdown file in the viewer and saves it as a new version', async ({ page, request }) => {
+  await resetMock(request, { scenario: { chunkMs: 50, holdMs: 50, writeFile: { path: 'reports/weekly.md', content: REPORT_V1, atChunk: 0 } } });
+  await openAnonymously(page);
+  await send(page, 'Write the weekly report');
+  await expect(page.getByTestId('turn').first()).toHaveAttribute('data-phase', 'done');
+  const item = page.locator('[data-testid="file-item"][data-path="reports/weekly.md"]');
+  await item.getByTestId('file-view').click();
+  await expect(page.getByTestId('file-viewer-markdown')).toContainText('Revenue grew 4 percent');
+  await page.getByTestId('file-viewer-edit').click();
+  const area = page.getByTestId('file-editor-text');
+  await expect(area).toHaveValue(REPORT_V1);
+  await expect(area).toBeFocused();
+  await area.press('End');
+  await area.fill(REPORT_V1 + '\nEdited by a person.\n');
+  await expect(page.getByTestId('file-viewer')).toContainText('Unsaved changes');
+  await page.getByTestId('file-editor-preview').click();
+  await expect(page.getByTestId('file-editor-preview-body')).toContainText('Edited by a person.');
+  await page.getByTestId('file-editor-write').click();
+  await page.getByTestId('file-editor-text').press('ControlOrMeta+s');
+  await expect(page.getByTestId('file-editor-saved')).toContainText('Saved as version 2.');
+  await expect(page.getByTestId('file-viewer-markdown')).toContainText('Edited by a person.');
+
+  // A stale base: someone else saved version 3 in the meantime.
+  await page.getByTestId('file-viewer-edit').click();
+  await expect(page.getByTestId('file-editor-text')).toHaveValue(REPORT_V1 + '\nEdited by a person.\n');
+  const status = await page.evaluate(async () => {
+    const session = JSON.parse(sessionStorage.getItem('garrison.app.session.demo'));
+    const id = location.pathname.split('/c/')[1];
+    const r = await fetch(`/v1.0/apps/demo/conversations/${id}/files/content`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: 'reports/weekly.md', content: 'Other text', baseVersion: 2 })
+    });
+    return r.status;
+  });
+  expect(status).toBe(200);
+  await page.getByTestId('file-editor-text').fill('Mine');
+  await page.getByTestId('file-editor-save').click();
+  await expect(page.getByTestId('file-editor-conflict')).toBeVisible();
+  await page.getByTestId('file-editor-overwrite').click();
+  await expect(page.getByTestId('file-editor-saved')).toContainText('Saved as version 4.');
+});
+
+test('offers no editing for Word documents', async ({ page, request }) => {
+  await resetMock(request, { scenario: { chunkMs: 50, holdMs: 50, writeFile: { path: 'report.docx', content: 'PK binary', atChunk: 0 } } });
+  await openAnonymously(page);
+  await send(page, 'Write a Word report');
+  await expect(page.getByTestId('turn').first()).toHaveAttribute('data-phase', 'done');
+  await page.locator('[data-testid="file-item"][data-path="report.docx"]').getByTestId('file-view').click();
+  await expect(page.getByTestId('file-viewer-unavailable')).toBeVisible();
+  await expect(page.getByTestId('file-viewer-edit')).toHaveCount(0);
+});

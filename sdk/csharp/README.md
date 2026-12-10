@@ -893,6 +893,7 @@ The support triage bundle runs on the fake harness, so the server needs a worker
 | `StreamTurnAsync` | `AppTurnStreamEvent` items (`turn.event` with a `RunEvent`, `turn.status`, `turn.completed` with the turn); `afterSequence` resumes |
 | `WaitForTurnAsync` | Polls until the turn is terminal (`PollIntervalMs`, default 500) |
 | `ListFilesAsync`, `ReadFileAsync`, `ListFileVersionsAsync`, `DownloadUrlAsync` | The conversation's file space |
+| `WriteFileAsync` | Saves a text file (Markdown, plain text, JSON, YAML, CSV, source code) with the version it was read from; 409 `FileChanged` when the file changed since, 409 `ConversationBusy` while a turn runs, 400 `NotEditable` for Word, PDF, and other non-text files |
 | `StreamFilesAsync` | `AppFilesChanged` events; the first lists every current file |
 
 Errors throw `GarrisonException`: 401 `InvalidCredentials`, `AppSignInRequired`, `AnonymousDisabled`, or an expired session; 403 `AppAccessDenied`; 409 `AppNotDeployed`, `ConversationBusy`, or `AppRateLimited`. A conversation another session started is 404.
@@ -974,6 +975,7 @@ Every route added in 0.2.0, with the method that calls it. Tenant routes are rel
 | `GET /v1.0/apps/{slug}/conversations/{id}/turns/{runId}/stream` | `gateway.StreamTurnAsync` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files` | `gateway.ListFilesAsync` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.ReadFileAsync` |
+| `PUT /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.WriteFileAsync` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/versions` | `gateway.ListFileVersionsAsync` |
 | `POST /v1.0/apps/{slug}/conversations/{id}/files/download-url` | `gateway.DownloadUrlAsync` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/stream` | `gateway.StreamFilesAsync` |

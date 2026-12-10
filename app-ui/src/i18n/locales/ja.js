@@ -290,3 +290,123 @@ export default ja;
     "starterPrompt": "この質問をそのままエージェントに送信して、新しい会話を始めます。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+  "header": {
+    "activity": "アクティビティ"
+  },
+  "layout": {
+    "resizeActivity": "アクティビティパネルの幅を変更"
+  },
+  "activityPanel": {
+    "title": "アクティビティ",
+    "close": "アクティビティを閉じる",
+    "summary": "アクティビティの概要",
+    "noConversation": "会話が始まると、エージェントの動作がここに表示されます。",
+    "empty": "この会話ではまだ何も行われていません。",
+    "turn": "ターン {{number}}",
+    "turns": "ターン",
+    "steps": "ツール呼び出し",
+    "inTools": "ツール時間",
+    "total": "合計時間",
+    "toolCount": "ツール: {{count}}",
+    "fileCount": "ファイル: {{count}}",
+    "commandCount": "コマンド: {{count}}",
+    "touched": "アクセス先",
+    "toolTime": "ツール時間 {{duration}}",
+    "modelTime": "モデル時間 {{duration}}",
+    "running": "実行中",
+    "failed": "失敗",
+    "ok": "完了",
+    "status": "状態",
+    "started": "開始",
+    "duration": "所要時間",
+    "tool": "ツール",
+    "untimed": "計測なし",
+    "request": "リクエスト",
+    "response": "レスポンス",
+    "noRequest": "ハーネスはリクエストの詳細を報告しませんでした。",
+    "noResponse": "ハーネスはレスポンスを報告しませんでした。",
+    "copyRequest": "リクエストをコピー",
+    "copyResponse": "レスポンスをコピー",
+    "loading": "このターンのアクティビティを読み込んでいます...",
+    "loadError": "このターンのアクティビティを読み込めませんでした。",
+    "noSteps": "エージェントはこのターンでツールを使わずに回答しました。",
+    "categories": {
+      "web": "ウェブ",
+      "shell": "シェル",
+      "file": "ファイル",
+      "agent": "エージェント",
+      "mcp": "MCP ツール",
+      "other": "その他のツール",
+      "thinking": "思考"
+    }
+  },
+  "tips": {
+    "activityToggle": "この会話でエージェントが行ったこと（すべてのツール呼び出し、アクセス先、各ステップの所要時間）を表示します。",
+    "closeActivity": "アクティビティパネルを閉じて、会話の表示領域を広げます。",
+    "activityTurn": "このターンのステップとタイムラインを開いたり閉じたりします。",
+    "activityPanelStep": "このステップを開き、所要時間、送信したリクエスト、受け取ったレスポンスを表示します。",
+    "activityThinking": "ターンのこの時点でのエージェントの思考を表示します。",
+    "copyRequest": "このステップが送信したリクエストをクリップボードにコピーします。",
+    "copyResponse": "このステップが受け取ったレスポンスをクリップボードにコピーします。",
+    "resizeActivity": "ドラッグするか矢印キーで、アクティビティパネルの幅を広げたり狭めたりします。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+  "editor": {
+    "edit": "編集",
+    "save": "保存",
+    "saving": "保存中...",
+    "cancel": "キャンセル",
+    "write": "書く",
+    "preview": "プレビュー",
+    "label": "{{path}} の内容",
+    "unsaved": "未保存の変更があります",
+    "noChanges": "変更なし",
+    "shortcut": "Ctrl+S または Cmd+S で保存",
+    "lines": "行数: {{count}}",
+    "saved": "バージョン {{number}} として保存しました。",
+    "conflict": "編集中にこのファイルが変更されました。現在はバージョン {{number}} です。",
+    "overwrite": "それでも自分の内容を保存",
+    "discard": "自分の変更を破棄",
+    "discardConfirm": "{{path}} の未保存の変更を破棄しますか?",
+    "busy": "エージェントがこの会話で作業中です。終わったら保存できます。",
+    "saveFailed": "ファイルを保存できませんでした。",
+    "loadFailed": "ファイルを編集用に開けませんでした。",
+    "invalidJson": "有効な JSON ではありません。このまま保存することもできます。",
+    "notEditable": "ここで編集できるのはテキストファイルだけです。"
+  },
+  "errors": {
+    "FileChanged": "開いた後にこのファイルが変更されました。再読み込みして新しいバージョンを確認してください。"
+  },
+  "tips": {
+    "editFile": "このファイルをテキストとして編集します。エージェントは次のターンで変更内容を読みます。",
+    "editBusy": "エージェントもこのファイルを変更する可能性があるため、作業中は編集を一時停止しています。",
+    "saveFile": "変更をこのファイルの新しいバージョンとして保存します。以前のバージョンは履歴に残ります。",
+    "cancelEdit": "編集をやめます。保存していない変更はすべて失われますのでご注意ください。",
+    "writeMode": "この Markdown ファイルのテキストエディターを表示します。",
+    "previewMode": "エディターを離れずに、Markdown がどのように表示されるかを確認できます。",
+    "overwrite": "ファイルが変更されていても、自分のテキストを最新バージョンとして保存します。もう一方は履歴に残ります。",
+    "discardEdit": "自分の変更を破棄して、現在のファイルの内容をそのまま表示します。"
+  }
+});

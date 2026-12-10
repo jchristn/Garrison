@@ -290,3 +290,123 @@ export default zhHant;
     "starterPrompt": "將這個建議問題直接傳送給代理，用它來開始一段新的對話。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+  "header": {
+    "activity": "活動"
+  },
+  "layout": {
+    "resizeActivity": "調整活動面板寬度"
+  },
+  "activityPanel": {
+    "title": "活動",
+    "close": "關閉活動",
+    "summary": "活動摘要",
+    "noConversation": "對話開始後，代理程式的操作會顯示在這裡。",
+    "empty": "這個對話中還沒有發生任何事情。",
+    "turn": "第 {{number}} 輪",
+    "turns": "輪次",
+    "steps": "工具呼叫",
+    "inTools": "工具耗時",
+    "total": "總時長",
+    "toolCount": "工具：{{count}}",
+    "fileCount": "檔案：{{count}}",
+    "commandCount": "命令：{{count}}",
+    "touched": "存取過",
+    "toolTime": "工具時間 {{duration}}",
+    "modelTime": "模型時間 {{duration}}",
+    "running": "執行中",
+    "failed": "失敗",
+    "ok": "完成",
+    "status": "狀態",
+    "started": "開始",
+    "duration": "耗時",
+    "tool": "工具",
+    "untimed": "未計時",
+    "request": "請求",
+    "response": "回應",
+    "noRequest": "執行框架沒有回報請求詳情。",
+    "noResponse": "執行框架沒有回報回應。",
+    "copyRequest": "複製請求",
+    "copyResponse": "複製回應",
+    "loading": "正在載入本輪的活動...",
+    "loadError": "無法載入本輪的活動。",
+    "noSteps": "代理程式在本輪沒有使用任何工具就作答了。",
+    "categories": {
+      "web": "網頁",
+      "shell": "命令列",
+      "file": "檔案",
+      "agent": "代理程式",
+      "mcp": "MCP 工具",
+      "other": "其他工具",
+      "thinking": "思考"
+    }
+  },
+  "tips": {
+    "activityToggle": "顯示代理程式在這個對話中做了什麼：每次工具呼叫、存取了什麼，以及每一步花了多久。",
+    "closeActivity": "關閉右側的活動面板，把這部分空間留給對話內容顯示。",
+    "activityTurn": "展開或收合本輪對話中代理程式執行的各個步驟及其時間軸。",
+    "activityPanelStep": "展開這一步，查看它的開始時間、耗時、送出的請求和收到的回應。",
+    "activityThinking": "展開並顯示代理程式在本輪對話這個時間點上的完整思考過程。",
+    "copyRequest": "把這一步送給工具的完整請求內容複製到作業系統的剪貼簿。",
+    "copyResponse": "把這一步從工具收到的完整回應內容複製到作業系統的剪貼簿。",
+    "resizeActivity": "拖曳這條分隔線或使用方向鍵，讓右側的活動面板變寬或變窄。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+  "editor": {
+    "edit": "編輯",
+    "save": "儲存",
+    "saving": "正在儲存...",
+    "cancel": "取消",
+    "write": "撰寫",
+    "preview": "預覽",
+    "label": "{{path}} 的內容",
+    "unsaved": "有未儲存的變更",
+    "noChanges": "沒有變更",
+    "shortcut": "按 Ctrl+S 或 Cmd+S 儲存",
+    "lines": "行數:{{count}}",
+    "saved": "已儲存為版本 {{number}}。",
+    "conflict": "你編輯期間此檔案已被變更,現在是版本 {{number}}。",
+    "overwrite": "仍然儲存我的內容",
+    "discard": "捨棄我的變更",
+    "discardConfirm": "要捨棄對 {{path}} 的未儲存變更嗎?",
+    "busy": "代理程式正在此對話中工作。完成後即可儲存。",
+    "saveFailed": "無法儲存檔案。",
+    "loadFailed": "無法開啟檔案進行編輯。",
+    "invalidJson": "這不是有效的 JSON,但你仍然可以儲存。",
+    "notEditable": "這裡只能編輯文字檔案。"
+  },
+  "errors": {
+    "FileChanged": "自你開啟後此檔案已被變更。請重新載入以查看新版本。"
+  },
+  "tips": {
+    "editFile": "以文字方式編輯此檔案。代理程式會在下一輪對話中看到你所做的變更。",
+    "editBusy": "代理程式工作期間暫停編輯,因為它也可能會修改這個檔案,以免內容衝突。",
+    "saveFile": "將你的變更儲存為此檔案的新版本。之前的所有版本都會保留在歷史記錄中。",
+    "cancelEdit": "停止編輯。所有尚未儲存的變更都會被捨棄,而且無法再復原。",
+    "writeMode": "顯示此 Markdown 檔案的文字編輯器,以便繼續修改其中的內容。",
+    "previewMode": "不必離開編輯器,就能預覽你的 Markdown 最終顯示出來的效果。",
+    "overwrite": "即使檔案已被變更,也將你的文字儲存為最新版本。另一個版本會保留在歷史記錄中。",
+    "discardEdit": "捨棄你所做的全部變更,並依照檔案目前的內容重新顯示它。"
+  }
+});

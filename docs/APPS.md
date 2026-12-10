@@ -172,6 +172,7 @@ Runs started through an app run as the app, with the end user recorded as the ca
 | `POST /v1.0/apps/{slug}/conversations/{id}/messages` | `{message}` sends the next turn: 201 `AppTurnView`; 409 `ConversationBusy` while the previous turn runs |
 | `GET /v1.0/apps/{slug}/conversations/{id}/turns/{runId}/stream` | Server-sent events: `turn.event` (with the event sequence as its id), `turn.status`, `turn.completed`. Resumes after `Last-Event-ID` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files` and `/files/content`, `/files/versions`, `POST /files/download-url` | The conversation's file space, as in [FILE_SPACES.md](FILE_SPACES.md) |
+| `PUT /v1.0/apps/{slug}/conversations/{id}/files/content` | `{path, content, baseVersion}` saves a text file the person edited: 200 `FileSpaceUploadResult` with the new version. Only text files (Markdown, plain text, JSON, YAML, CSV, logs, configuration, source code); Word, PDF, images, and other files are 400 with field code `NotEditable`. 409 `FileChanged` when the file is no longer at `baseVersion` (nothing is written; leave `baseVersion` out to overwrite), 409 `ConversationBusy` while a turn runs. The version records the person as its writer |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/stream` | Server-sent `files.changed` events |
 
 Send the session token as `Authorization: Bearer gas_...`. Event streams also accept `?session=gas_...`, because a browser `EventSource` cannot set headers.

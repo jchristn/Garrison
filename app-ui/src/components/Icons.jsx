@@ -166,3 +166,11 @@ export function BackIcon() {
     </Svg>
   );
 }
+
+export function ActivityIcon() {
+  return (
+    <Svg>
+      <path d="M3 12h4l3-8 4 16 3-8h4" />
+    </Svg>
+  );
+}

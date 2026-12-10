@@ -383,6 +383,29 @@ namespace Garrison.Sdk.Clients
         }
 
         /// <summary>
+        /// Save a text file of the conversation (Markdown, plain text, JSON, YAML, CSV, source code; never Word or PDF).
+        /// </summary>
+        /// <param name="id">Conversation identifier.</param>
+        /// <param name="path">File path inside the space.</param>
+        /// <param name="content">The whole new text.</param>
+        /// <param name="baseVersion">The version the text was read from (0 for a new file), or null to overwrite.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The committed write.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when id, path, or content is null, or id or path is empty.</exception>
+        /// <exception cref="GarrisonException">Thrown on a non-success status: 400 NotEditable for a file that is not text, 409 FileChanged when baseVersion is stale, 409 ConversationBusy while a turn runs.</exception>
+        public async Task<FileSpaceUploadResult> WriteFileAsync(string id, string path, string content, int? baseVersion = null, CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(id)) throw new ArgumentNullException(nameof(id));
+            if (String.IsNullOrEmpty(path)) throw new ArgumentNullException(nameof(path));
+            if (content == null) throw new ArgumentNullException(nameof(content));
+            AppFileWriteRequest body = new AppFileWriteRequest();
+            body.Path = path;
+            body.Content = content;
+            body.BaseVersion = baseVersion;
+            return await Transport.SendAsync<FileSpaceUploadResult>(HttpMethod.Put, ConversationPath(id, "/files/content"), body, token: token).ConfigureAwait(false) ?? new FileSpaceUploadResult();
+        }
+
+        /// <summary>
         /// A file's versions, newest first.
         /// </summary>
         /// <param name="id">Conversation identifier.</param>

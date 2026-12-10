@@ -974,6 +974,7 @@ Every route added in 0.2.0, with the method that calls it. Tenant routes are rel
 | `GET /v1.0/apps/{slug}/conversations/{id}/turns/{runId}/stream` | `gateway.StreamTurn` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files` | `gateway.Files` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.ReadFile` |
+| `PUT /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.WriteFile` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/versions` | `gateway.FileVersions` |
 | `POST /v1.0/apps/{slug}/conversations/{id}/files/download-url` | `gateway.DownloadURL` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/stream` | `gateway.StreamFiles` |

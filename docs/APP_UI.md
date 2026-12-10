@@ -8,15 +8,16 @@ It talks only to the app gateway (`/v1.0/apps/{slug}/...`, described in [APPS.md
 
 1. **Sign-in.** The app's logo and name, an email and password form, and, when the app allows anonymous use, a "Continue without signing in" button. Which accounts may sign in depends on the app's `authMode`: any user of the tenant for `TenantUsers`, users holding the `AppUser` role on the app for `AppUsers`. An `Anonymous` app with `anonymousEnabled` adds the guest button.
 2. **Chat.** A list of the user's conversations on the side, a "New conversation" button, and the conversation itself. Before the first message the page shows a welcome screen: the welcome title (the display name unless the app sets `welcomeTitle`), the subtitle, the welcome text (Markdown), and up to four starter prompts. A starter prompt is a button, and clicking it sends its text as the first message. Answers stream in as the agent writes them, and a "working" line with animated dots stays under the turn until it ends, including between tool calls. While a turn runs, Send becomes **Stop**, which cancels the turn (`POST .../conversations/{id}/stop`); the agent's text so far stays in the conversation.
-3. **Files.** A panel listing the files the agent wrote in the conversation's [file space](FILE_SPACES.md), with each file's version, size, and last change. Each file can be viewed in the panel, downloaded, or opened in its version history. The list updates while the agent works.
+3. **Files.** A panel listing the files the agent wrote in the conversation's [file space](FILE_SPACES.md), with each file's version, size, and last change. Each file can be viewed in the panel, edited there when it is a text file such as Markdown, downloaded, or opened in its version history. The list updates while the agent works.
+4. **Activity.** When the app sets `showOperatorDetail`, a second panel shows everything the agent did in the conversation, laid out in time. See [Activity](#activity).
 
 The conversation list has a filter box that matches conversation names, and a sort menu: most recent, oldest, or name. Each conversation can be renamed in place. Deleting one asks for confirmation in a dialog first (Delete "title"? This cannot be undone.), and the delete button is disabled while a turn in that conversation is still running; stop the turn to delete it. A conversation is busy only while its latest turn has not finished, so failed and finished conversations can always be deleted.
 
 The file list uses compact rows and sorts by newest, oldest, largest, smallest, or name.
 
-Two dividers set the pane widths: one between the conversation list and the chat (200 to 520 px) and one between the chat and the file list (240 to 640 px). Drag a divider, or focus it and use the arrow keys. The browser remembers the widths. On narrow screens, where the panes become overlays, the dividers are hidden.
+Two dividers set the pane widths: one between the conversation list and the chat (200 to 520 px) and one between the chat and the side panel (240 to 640 px for files, 300 to 900 px for activity). Drag a divider, or focus it and use the arrow keys. The browser remembers the widths. On narrow screens, where the panes become overlays, the dividers are hidden.
 
-The header has the logo, the name with the app's subtitle under it, a files toggle, a language picker, a light and dark theme toggle, and sign out. An app can hide the files toggle and the file list (`showFilesPanel: false`), the language picker (`showLanguagePicker: false`), and the theme toggle (`allowThemeSwitch: false`). A small "Built with Garrison Agent Studio" line sits under the message box and at the foot of the sign-in page unless the app sets `showPoweredBy: false`.
+The header has the logo, the name with the app's subtitle under it, a files toggle, an activity toggle (only with `showOperatorDetail`; a pulsing dot shows while a turn runs), a language picker, a light and dark theme toggle, and sign out. An app can hide the files toggle and the file list (`showFilesPanel: false`), the language picker (`showLanguagePicker: false`), and the theme toggle (`allowThemeSwitch: false`). A small "Built with Garrison Agent Studio" line sits under the message box and at the foot of the sign-in page unless the app sets `showPoweredBy: false`.
 
 Agent answers carry the agent's name and, when the app has one, its avatar (`agentAvatarUrl`, served at `/v1.0/apps/{slug}/avatar`). The name is `agentDisplayName`, which the server fills with the entry agent's name when the app leaves it empty. The message box shows `composerPlaceholder` when the app sets one.
 
@@ -63,6 +64,8 @@ The supplied ingresses (`k8s/overlays/k3s`, `k8s/overlays/production`, and the H
 | `src/api/gateway.js` | Creates the JS SDK's `AppGatewayClient` (`@garrison/sdk/gateway`) for the app: same-origin API, the session kept in `sessionStorage`, and the 401 handler. The SDK client covers every gateway route, error codes, and server-sent event streams with resume, backoff, and duplicate dropping |
 | `src/hooks/useConversation.js` | Loads a conversation, sends messages, follows running turns |
 | `src/hooks/useFiles.js` | The file listing, refreshed on `files.changed` |
+| `src/hooks/useActivity.js` | Detail events of every turn for the Activity panel, replaying finished turns' streams |
+| `src/utils/timeline.js` | Lays a turn out in time: step categories, targets, offsets, durations, and what the conversation touched |
 | `src/utils/turns.js` | Folds stream events into a turn (text, status, operator detail) |
 | `src/utils/branding.js` | Branding colors (light and dark) and typeface to CSS variables, corner style and density attributes, the page title, and the tab icon |
 | `src/utils/theme.js` | Light and dark theme, and the app's theme rule (`appTheme`) |
@@ -101,11 +104,29 @@ The gateway sends `Thinking`, `ToolCall`, `ToolResult`, `Progress`, and `Warning
 
 With `showOperatorDetail` on, the turn view also carries `telemetry` (`AppTurnTelemetry`: served model, timings, tokens, tool calls, cost). The chat shows it behind an (i) beside each answer, with tool time summed from the tool call and result times in the activity log.
 
+### Activity
+
+The Activity panel opens from the header, next to Files, and takes the same side of the screen. It needs `showOperatorDetail`, since that is what sends tool events to the browser. A turn streamed in the tab already has its events; for a finished turn loaded from history the panel replays the turn's stream once (the gateway sends every visible event of a finished run, then `turn.completed`), three turns at a time, newest first.
+
+At the top a summary gives the number of turns and tool calls, the time spent inside tools, the total time, a count per kind of step, and what the agent touched: web hosts (from searched and fetched URLs and URLs in shell commands), MCP servers, other agents, the number of files, and the number of commands.
+
+Each turn follows, newest first and only the newest open. Its header has the first line of the message, the number of tool calls, the turn's wall clock time, and a strip across the whole turn: model time hatched, each tool call a colored segment where it ran. Inside, a time axis and one row per step: a dot in the step's color (web blue, shell orange, files teal, agents violet, MCP pink, other gray), the kind and tool name, what it touched (URL, command, path, or agent), its duration, and a bar placed where it ran. A row opens to show its status, start offset, duration, and tool, then the request and the response, each with a copy button. Thinking and warnings appear in order between the steps.
+
+Times come from the event timestamps. A step's duration runs from its call to its result; a harness that reports a step as one event (Codex reports a finished web search that way) leaves it "Not timed". Model time is the turn's wall clock minus timed tool time. While a turn runs, its open steps grow each second. Delegated agents appear as the step that asked them; their own steps are in their runs, which the app gateway does not expose.
+
 Every message has a copy button in its top right corner. It works on http and https (it falls back when the Clipboard API is not available) and turns into a green check once the text is copied.
 
 ### Viewing files
 
 View shows a file inside the files panel, so it can be read without downloading it. Markdown is rendered (with the same sanitizing as answers), JSON is indented (each line of JSON Lines on its own), other text files are shown as they are, and images are displayed. PDF, Office documents, archives, other binary files, and files over 5 MiB show a short note and the download button instead, because the image's Content-Security-Policy does not allow embedding documents. The viewer has a back button to the list and a download button, and it reloads when the agent writes a new version. Links in a viewed Markdown file to other files of the conversation open those files in the viewer.
+
+### Editing files
+
+Text files can be edited in the viewer: Markdown, plain text, JSON, YAML, CSV, logs, configuration, and source code, up to 5 MiB. Word, PDF, images, and files of unknown type have no edit button, and the server refuses them too (`NotEditable`). The pencil in the viewer's header loads the exact version shown into a monospace editor; Markdown files get a Write and Preview switch, and JSON that does not parse gets a warning (it can still be saved). The header says whether there are unsaved changes, and the footer counts lines. Save (or Ctrl+S, Cmd+S on a Mac) writes the text as the next version through `PUT .../files/content` with the loaded version as `baseVersion`; Cancel or Escape leaves without saving.
+
+If the file changed while it was open (the agent or another tab saved a newer version), the server writes nothing and answers `FileChanged`. The editor keeps the text and offers two choices: save it anyway as the newest version (the other version stays in the history) or discard it. Editing is paused while the agent is answering, because the run copies the file space in when it starts and back when it ends; the pencil is disabled and Save waits until the turn finishes. Leaving the file, opening another conversation, or closing the tab with unsaved changes asks first.
+
+The agent sees the edited file in its next turn. Saved versions name the person as their writer in the version history.
 
 ### File links in answers
 
@@ -186,7 +207,9 @@ The page reads `paletteId` for one thing only: whether it is set, which turns on
 | | `Sharp` | `data-corners="sharp"`: `--radius-md` 2px, `--radius-lg` 4px, and all four corners of a message bubble match |
 | | `Pill` | `data-corners="pill"`: buttons, inputs, selects, and the list filters fully rounded, `--radius-md` 1.25rem and `--radius-lg` 1.5rem elsewhere |
 | `density` | `Comfortable` (default) | No attribute |
-| | `Compact` | `data-density="compact"`: `--spacing-sm` 0.375rem, `--spacing-md` 0.75rem, `--spacing-lg` 1rem, a 48px header, 34px buttons, and tighter gaps between turns |
+| | `Compact` | `data-density="compact"`: `--spacing-sm` 0.375rem, `--spacing-md` 0.625rem, `--spacing-lg` 0.875rem, a 40px header, 30px buttons, 28px icon buttons, smaller message text, and tighter gaps between turns |
+
+Comfortable is already dense: a 46px header, 34px buttons and 32px icon buttons, 0.9375rem message text with 1.5 line height, agent answers using the chat's full width, and small gaps between turns and around the panels.
 
 ### Typeface, title, and icon
 

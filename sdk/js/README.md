@@ -591,6 +591,7 @@ console.log(done.status, done.answer);
 const next = await gateway.send(conversationId, "Now shorten it.");   // 409 ConversationBusy while a turn runs
 const listing = await gateway.files(conversationId);
 const bytes = await gateway.readFile(conversationId, "notes.md");    // optional version argument
+await gateway.writeFile(conversationId, "notes.md", "# Notes\n", { baseVersion: 3 }); // text files only; 409 FileChanged when no longer version 3
 const versions = await gateway.fileVersions(conversationId, "notes.md");
 const link = await gateway.downloadUrl(conversationId, "notes.md");
 await gateway.endSession();
@@ -901,6 +902,7 @@ Every route added in 0.2.0, with the method that calls it. Tenant routes are rel
 | `GET /v1.0/apps/{slug}/conversations/{id}/turns/{runId}/stream` | `gateway.streamTurn` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files` | `gateway.files` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.readFile` |
+| `PUT /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.writeFile` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/versions` | `gateway.fileVersions` |
 | `POST /v1.0/apps/{slug}/conversations/{id}/files/download-url` | `gateway.downloadUrl` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/stream` | `gateway.streamFiles` |

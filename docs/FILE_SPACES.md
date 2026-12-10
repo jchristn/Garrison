@@ -88,6 +88,10 @@ curl -s "${H[@]}" -X DELETE "$B?path=sources.md"
 
 The same routes exist under `/runs/{id}/files` for trees without a conversation. See [REST_API.md](../REST_API.md).
 
+### From the app chat
+
+People using an agentic app can edit the conversation's text files in the files panel (see [APP_UI.md](APP_UI.md#editing-files)), through `PUT /v1.0/apps/{slug}/conversations/{id}/files/content`. A save is a new version written by the person, so it shows up in the history and the next turn starts from it. Two rules differ from the management route above: only text files can be written (Markdown, plain text, JSON, YAML, CSV, logs, configuration, source code; never Word, PDF, or images), and a stale `baseVersion` is refused with 409 `FileChanged` instead of being kept under a conflict name, so the person decides what to keep. Saving is refused with 409 `ConversationBusy` while a turn runs, because the run copies the space in at its start and back at its end.
+
 ### Live updates
 
 Subscribe to `conversation-files:{conversationId}` on the WebSocket (`/v1.0/ws`) to receive `files.changed` with the changed paths and versions whenever a turn, a child, or a user changes the space. See [WEBSOCKETS_API.md](../WEBSOCKETS_API.md).

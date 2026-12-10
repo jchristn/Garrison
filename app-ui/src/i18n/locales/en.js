@@ -291,3 +291,123 @@ export default en;
     "starterPrompt": "Send this prompt to the agent to start the conversation."
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+  "header": {
+    "activity": "Activity"
+  },
+  "layout": {
+    "resizeActivity": "Resize the activity panel"
+  },
+  "activityPanel": {
+    "title": "Activity",
+    "close": "Close activity",
+    "summary": "Activity summary",
+    "noConversation": "What the agent does shows up here once a conversation starts.",
+    "empty": "Nothing has happened in this conversation yet.",
+    "turn": "Turn {{number}}",
+    "turns": "Turns",
+    "steps": "Tool calls",
+    "inTools": "In tools",
+    "total": "Total time",
+    "toolCount": "Tools: {{count}}",
+    "fileCount": "Files: {{count}}",
+    "commandCount": "Commands: {{count}}",
+    "touched": "Touched",
+    "toolTime": "Tool time {{duration}}",
+    "modelTime": "Model time {{duration}}",
+    "running": "Running",
+    "failed": "Failed",
+    "ok": "Done",
+    "status": "Status",
+    "started": "Started",
+    "duration": "Duration",
+    "tool": "Tool",
+    "untimed": "Not timed",
+    "request": "Request",
+    "response": "Response",
+    "noRequest": "The harness reported no request details.",
+    "noResponse": "The harness reported no response.",
+    "copyRequest": "Copy the request",
+    "copyResponse": "Copy the response",
+    "loading": "Loading this turn's activity...",
+    "loadError": "The activity of this turn could not be loaded.",
+    "noSteps": "The agent answered this turn without using any tools.",
+    "categories": {
+      "web": "Web",
+      "shell": "Shell",
+      "file": "Files",
+      "agent": "Agents",
+      "mcp": "MCP tools",
+      "other": "Other tools",
+      "thinking": "Thinking"
+    }
+  },
+  "tips": {
+    "activityToggle": "Shows what the agent did in this conversation: every tool call, what it touched, and how long each step took.",
+    "closeActivity": "Closes the activity panel and gives the conversation more room.",
+    "activityTurn": "Opens or folds this turn's steps and their timeline.",
+    "activityPanelStep": "Opens this step to show its timing, the request the agent sent, and the response it got back.",
+    "activityThinking": "Opens the agent's reasoning at this point in the turn.",
+    "copyRequest": "Copies the request this step sent to the clipboard.",
+    "copyResponse": "Copies the response this step got back to the clipboard.",
+    "resizeActivity": "Drag, or use the arrow keys, to make the activity panel wider or narrower."
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+  "editor": {
+    "edit": "Edit",
+    "save": "Save",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "write": "Write",
+    "preview": "Preview",
+    "label": "Contents of {{path}}",
+    "unsaved": "Unsaved changes",
+    "noChanges": "No changes",
+    "shortcut": "Ctrl+S or Cmd+S saves",
+    "lines": "Lines: {{count}}",
+    "saved": "Saved as version {{number}}.",
+    "conflict": "This file changed while you were editing it. It is at version {{number}} now.",
+    "overwrite": "Save mine anyway",
+    "discard": "Discard my changes",
+    "discardConfirm": "Discard your unsaved changes to {{path}}?",
+    "busy": "The agent is working in this conversation. You can save when it finishes.",
+    "saveFailed": "The file could not be saved.",
+    "loadFailed": "The file could not be opened for editing.",
+    "invalidJson": "This is not valid JSON. You can still save it.",
+    "notEditable": "Only text files can be edited here."
+  },
+  "errors": {
+    "FileChanged": "This file changed since you opened it. Reload it to see the new version."
+  },
+  "tips": {
+    "editFile": "Edit this file as text. The agent sees your changes in its next turn.",
+    "editBusy": "Editing is paused while the agent works, because it may change this file too.",
+    "saveFile": "Save your changes as a new version of this file. Earlier versions stay in the history.",
+    "cancelEdit": "Stop editing. Changes you have not saved are thrown away.",
+    "writeMode": "Show the text editor for this Markdown file.",
+    "previewMode": "Show how your Markdown will look, without leaving the editor.",
+    "overwrite": "Save your text as the newest version even though the file changed. The other version stays in the history.",
+    "discardEdit": "Throw away your changes and show the file as it is now."
+  }
+});

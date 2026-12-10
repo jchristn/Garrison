@@ -4671,12 +4671,13 @@ Colors (`primaryColor`, `accentColor`, `backgroundColor`, `headerColor`, `agentB
 
 The app gateway under `/v1.0/apps/{slug}/` is for end users and authenticates with app sessions, not management tokens. `GET /v1.0/apps/{slug}`, `GET /v1.0/apps/{slug}/logo`, `GET /v1.0/apps/{slug}/favicon` (the favicon asset, else the logo; 404 when neither), and `GET /v1.0/apps/{slug}/avatar` (the agent avatar asset; 404 without one) need no credentials; see [docs/APPS.md](docs/APPS.md#the-app-gateway).
 
-Two gateway routes manage the session owner's conversations. Both need the app session (`Authorization: Bearer gas_...`) and answer 404 when the conversation is not the owner's in this app.
+Three gateway routes change the session owner's conversations. All need the app session (`Authorization: Bearer gas_...`) and answer 404 when the conversation is not the owner's in this app.
 
 | Route | Body | Answer |
 |---|---|---|
 | `PUT /v1.0/apps/{slug}/conversations/{id}` | `{"title": "..."}` | 200 with the `AppConversationView` (no turns). The title's first line is kept, trimmed, at most 200 characters; a blank title is 400 |
 | `DELETE /v1.0/apps/{slug}/conversations/{id}` | none | 204. 409 `ConversationBusy` while a turn is still running. The conversation's runs are kept, as with the management API's conversation delete, and a `ConversationDeleted` audit event is written |
+| `PUT /v1.0/apps/{slug}/conversations/{id}/files/content` | `AppFileWriteRequest`: `{"path": "notes/plan.md", "content": "...", "baseVersion": 3}` | 200 with a `FileSpaceUploadResult` (`path`, `version`, `sha256`). Text files only: 400 `ValidationFailed` with field code `NotEditable` for Word, PDF, images, and other files, `Required` for a missing path or content. 409 `FileChanged` when the file is no longer at `baseVersion` (0 for a new file; leave it out to overwrite) and nothing is written; 409 `ConversationBusy` while a turn runs. The version's `writtenBy` is the session's principal |
 
 ### Studio drafts
 

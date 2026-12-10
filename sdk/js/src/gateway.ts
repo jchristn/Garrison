@@ -10,7 +10,7 @@ import { GarrisonError } from "./errors.js";
 import { backoffDelay } from "./eventStream.js";
 import type { BackoffOptions } from "./eventStream.js";
 import { queryString, readServerSentEvents, seg } from "./http.js";
-import type { AppAppearance, AppAuthMode, AppFont, ConversationFileVersion, FileDownloadUrl, FileSpaceListing, RunEvent, RunStatus } from "./index.js";
+import type { AppAppearance, AppAuthMode, AppFont, ConversationFileVersion, FileDownloadUrl, FileSpaceListing, FileSpaceUploadResult, RunEvent, RunStatus } from "./index.js";
 
 export { GarrisonError } from "./errors.js";
 export * from "./eventStream.js";
@@ -519,6 +519,16 @@ export class AppGatewayClient {
   /** Read a file's content as a Blob with the server's media type (for browser downloads). */
   async readFileBlob(id: string, path: string, version?: number, options?: AppRequestOptions): Promise<Blob> {
     return (await this.sendRequest("GET", this.conversationPath(id, "/files/content"), { query: { path, version }, signal: options?.signal })).blob();
+  }
+  /**
+   * Save a text file of the conversation (Markdown, plain text, JSON, YAML, CSV, source code; never Word or PDF). Pass
+   * the version the text was read from as baseVersion (0 for a new file): when the file changed since, nothing is written
+   * and the call fails with 409 FileChanged. Leave it out to overwrite. Fails with 409 ConversationBusy while a turn runs.
+   */
+  writeFile(id: string, path: string, content: string, options?: AppRequestOptions & { baseVersion?: number | null }): Promise<FileSpaceUploadResult> {
+    const body: Record<string, unknown> = { path, content };
+    if (options?.baseVersion !== undefined && options.baseVersion !== null) body.baseVersion = options.baseVersion;
+    return this.json("PUT", this.conversationPath(id, "/files/content"), { body, signal: options?.signal });
   }
   /** A file's versions, newest first. */
   fileVersions(id: string, path: string, options?: AppRequestOptions): Promise<ConversationFileVersion[]> {

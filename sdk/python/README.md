@@ -811,6 +811,7 @@ The support triage bundle runs on the fake harness, so the server needs a worker
 | `stream_turn` | `{"event", "id", "data"}` items until `turn.completed`; `after_sequence` resumes |
 | `wait_for_turn` | Polls until the turn is terminal (`timeout_seconds` default 120) |
 | `files`, `read_file`, `file_versions`, `download_url` | The conversation's file space |
+| `write_file` | Saves a text file (Markdown, plain text, JSON, YAML, CSV, source code) with `base_version`, the version it was read from; 409 `FileChanged` when the file changed since, 409 `ConversationBusy` while a turn runs, 400 `NotEditable` for Word, PDF, and other non-text files |
 | `stream_files` | `AppFilesChanged` events; the first lists every current file |
 
 Errors raise `GarrisonError`: 401 `InvalidCredentials`, `AppSignInRequired`, `AnonymousDisabled`, or an expired session; 403 `AppAccessDenied`; 409 `AppNotDeployed`, `ConversationBusy`, or `AppRateLimited`. A conversation another session started is 404.
@@ -892,6 +893,7 @@ Every route added in 0.2.0, with the method that calls it. Tenant routes are rel
 | `GET /v1.0/apps/{slug}/conversations/{id}/turns/{runId}/stream` | `gateway.stream_turn` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files` | `gateway.files` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.read_file` |
+| `PUT /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.write_file` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/versions` | `gateway.file_versions` |
 | `POST /v1.0/apps/{slug}/conversations/{id}/files/download-url` | `gateway.download_url` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/stream` | `gateway.stream_files` |

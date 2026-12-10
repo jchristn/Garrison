@@ -1,6 +1,7 @@
 namespace Garrison.Core.Helpers
 {
     using System;
+    using System.Collections.Generic;
     using System.IO;
 
     /// <summary>
@@ -9,6 +10,24 @@ namespace Garrison.Core.Helpers
     /// </summary>
     public static class MediaTypes
     {
+        #region Private-Members
+
+        private static readonly HashSet<string> _EditableExtensions = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "md", "markdown", "mdx", "json", "jsonl", "ndjson", "geojson", "txt", "text", "log", "csv", "tsv", "yaml", "yml",
+            "toml", "ini", "cfg", "conf", "env", "xml", "html", "htm", "css", "scss", "js", "mjs", "cjs", "jsx", "ts", "tsx",
+            "py", "rb", "go", "rs", "java", "kt", "cs", "c", "h", "cpp", "hpp", "swift", "php", "sh", "bash", "zsh", "ps1",
+            "bat", "sql", "graphql", "proto", "tex", "bib", "rst", "adoc", "srt", "vtt", "diff", "patch"
+        };
+
+        private static readonly HashSet<string> _BinaryExtensions = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "pdf", "doc", "docx", "dotx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "svg", "png", "jpg", "jpeg",
+            "gif", "webp", "zip", "gz", "tgz", "tar", "7z", "rar", "exe", "dll", "so", "bin"
+        };
+
+        #endregion
+
         #region Public-Methods
 
         /// <summary>
@@ -49,6 +68,22 @@ namespace Garrison.Core.Helpers
         {
             if (String.IsNullOrEmpty(mediaType)) return false;
             return mediaType.StartsWith("text/", StringComparison.OrdinalIgnoreCase) || mediaType == "application/json" || mediaType == "application/yaml";
+        }
+
+        /// <summary>
+        /// Whether a file can be edited as text in the app chat: its media type is text, JSON, or YAML, or its
+        /// extension names a text format (Markdown, CSV, logs, configuration, source code). Word, PDF, images, archives,
+        /// and anything else are not.
+        /// </summary>
+        /// <param name="path">Path.</param>
+        /// <param name="mediaType">Stored media type, or null.</param>
+        /// <returns>True when the file may be edited as text.</returns>
+        public static bool IsEditableText(string? path, string? mediaType)
+        {
+            string extension = Path.GetExtension(path ?? String.Empty).TrimStart('.').ToLowerInvariant();
+            if (_EditableExtensions.Contains(extension)) return true;
+            if (String.IsNullOrEmpty(extension) || _BinaryExtensions.Contains(extension)) return false;
+            return IsText(mediaType) || IsText(ForPath(path));
         }
 
         #endregion

@@ -13,8 +13,9 @@ import { STORAGE_KEYS, readStorage, writeStorage } from '../utils/storage.js';
 // The conversation's file space (AD6.9): every file the agent wrote, live as files change, with view, download, and
 // version history, in compact rows sorted by age, size, or name. Files that changed while the panel was open carry a
 // "New" badge. View (or a file link in the conversation) shows the file in the panel itself; `viewing` is the path
-// shown and `onView(path | null)` changes it.
-export default function FilePanel({ client, conversationId, files, onClose, viewing, onView }) {
+// shown and `onView(path | null)` changes it. Text files can be edited in the viewer; `busy` pauses saving while the
+// agent works, and `onDirty(bool)` reports unsaved changes.
+export default function FilePanel({ client, conversationId, files, onClose, viewing, onView, busy = false, onDirty }) {
   const { t } = useTranslation();
   const [versionsOf, setVersionsOf] = useState(null);
   const [downloadError, setDownloadError] = useState(null);
@@ -50,7 +51,7 @@ export default function FilePanel({ client, conversationId, files, onClose, view
       </div>
       {!conversationId ? <p className="empty-text">{t('files.noConversation')}</p> : null}
       {conversationId && viewing ? (
-        <FileViewer client={client} conversationId={conversationId} path={viewing} file={list.find((f) => f.path === viewing) || null} filePaths={listedPaths} onOpen={onView} onBack={() => onView(null)} onDownload={(path) => download(path)} />
+        <FileViewer key={viewing} client={client} conversationId={conversationId} path={viewing} file={list.find((f) => f.path === viewing) || null} filePaths={listedPaths} onOpen={onView} onBack={() => onView(null)} onDownload={(path) => download(path)} busy={busy} onDirty={onDirty} />
       ) : null}
       {conversationId && !viewing && files.loading ? <div className="spinner" role="status" aria-label={t('common.loading')} /> : null}
       {files.error ? (

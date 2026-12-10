@@ -12,6 +12,7 @@ namespace Garrison.Server.Services
     using Garrison.Core.Enums;
     using Garrison.Core.Helpers;
     using Garrison.Core.Models;
+    using Garrison.Core.Protocol;
     using Garrison.Core.Requests;
     using Garrison.Core.Responses;
     using Garrison.Core.Security;
@@ -284,6 +285,51 @@ namespace Garrison.Server.Services
         {
             Conversation conversation = await OwnedAsync(app, session, conversationId, token).ConfigureAwait(false);
             return await _Server.Get<FileSpaceService>().ForConversationAsync(app.TenantId, conversation, token).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Save a text file of one of the session owner's conversations from the app chat. Only text files can be
+        /// written (MediaTypes.IsEditableText), never while a turn runs, because the run copies the file space in when
+        /// it starts and back when it ends. With a base version, a file that changed since the editor read it is left
+        /// alone and the answer is 409 FileChanged, so the person can decide what to keep.
+        /// </summary>
+        /// <param name="app">App.</param>
+        /// <param name="session">Session.</param>
+        /// <param name="conversationId">Conversation identifier.</param>
+        /// <param name="request">What to write.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The committed write.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when request is null.</exception>
+        /// <exception cref="NotFoundException">Thrown when the conversation is not the session owner's in this app.</exception>
+        /// <exception cref="ValidationException">Thrown when the path is missing or invalid, the content is missing, or the file is not text (NotEditable).</exception>
+        /// <exception cref="ConflictException">Thrown with ConversationBusy while a turn runs, or FileChanged when the base version is stale.</exception>
+        /// <exception cref="PayloadTooLargeException">Thrown when a file space limit would be exceeded.</exception>
+        public async Task<FileSpaceUploadResult> WriteFileAsync(AgenticApp app, AppSession session, string? conversationId, AppFileWriteRequest request, CancellationToken token)
+        {
+            if (request == null) throw new ArgumentNullException(nameof(request));
+            Conversation conversation = await OwnedAsync(app, session, conversationId, token).ConfigureAwait(false);
+            string path = request.Path ?? String.Empty;
+            if (String.IsNullOrWhiteSpace(path)) throw new ValidationException("A path is required.", new Dictionary<string, string> { ["path"] = "Required." }, new Dictionary<string, string> { ["path"] = "Required" });
+            if (request.Content == null) throw new ValidationException("Content is required.", new Dictionary<string, string> { ["content"] = "Required." }, new Dictionary<string, string> { ["content"] = "Required" });
+            if (request.Content.IndexOf('\0') >= 0) throw new ValidationException("The content is not text.", new Dictionary<string, string> { ["content"] = "Contains a NUL character." }, new Dictionary<string, string> { ["content"] = "NotEditable" });
+            ConversationFileSpace space = await _Server.Get<FileSpaceService>().ForConversationAsync(app.TenantId, conversation, token).ConfigureAwait(false);
+            ConversationFile? existing = await _Server.Database.FileSpaces.ReadFileAsync(space.TenantId, space.Id, path, token).ConfigureAwait(false);
+            if (existing != null && existing.Deleted) existing = null;
+            string? mediaType = existing?.MediaType;
+            if (!MediaTypes.IsEditableText(path, mediaType))
+                throw new ValidationException("Only text files can be edited here; " + path + " is not one.", new Dictionary<string, string> { ["path"] = "Not a text file." }, new Dictionary<string, string> { ["path"] = "NotEditable" });
+            if (await _Server.Get<ConversationService>().IsBusyAsync(conversation, token).ConfigureAwait(false))
+                throw new ConflictException("ConversationBusy", "The agent is working in this conversation. Save the file when it finishes.");
+            int current = existing?.CurrentVersion ?? 0;
+            if (request.BaseVersion.HasValue && request.BaseVersion.Value != current)
+                throw new ConflictException("FileChanged", "File " + path + " is at version " + current + " now, not version " + request.BaseVersion.Value + ". Reload it, or save again to overwrite it.");
+
+            byte[] content = Encoding.UTF8.GetBytes(request.Content);
+            string? keepType = mediaType != null && MediaTypes.IsText(mediaType) ? mediaType : null;
+            FileSpaceUploadResult result = await _Server.Get<FileSpaceService>().WriteAsync(space, path, content, keepType, request.BaseVersion.HasValue ? current : null, null, null, session.PrincipalName, token).ConfigureAwait(false);
+            if (result.Conflict)
+                throw new ConflictException("FileChanged", "File " + path + " changed while it was being saved. Your text was kept as " + result.Path + ".");
+            return result;
         }
 
         /// <summary>

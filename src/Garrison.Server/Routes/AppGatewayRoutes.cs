@@ -8,6 +8,7 @@ namespace Garrison.Server.Routes
     using System.Threading.Tasks;
     using Garrison.Core.Enums;
     using Garrison.Core.Models;
+    using Garrison.Core.Protocol;
     using Garrison.Core.Requests;
     using Garrison.Core.Responses;
     using Garrison.Core.Security;
@@ -75,6 +76,7 @@ namespace Garrison.Server.Routes
             routes.Anonymous(HttpMethod.GET, _Base + "/conversations/{id}/turns/{runId}/stream", TurnStreamAsync, "Stream a turn's visible events (server-sent events; resumes after Last-Event-ID)", _Tag);
             routes.Anonymous(HttpMethod.GET, _Base + "/conversations/{id}/files", FilesAsync, "List the conversation's files", _Tag, null, typeof(FileSpaceListing));
             routes.Anonymous(HttpMethod.GET, _Base + "/conversations/{id}/files/content", FileContentAsync, "Read a file of the conversation (?path=, optional version=)", _Tag);
+            routes.Anonymous(HttpMethod.PUT, _Base + "/conversations/{id}/files/content", WriteFileAsync, "Save a text file of the conversation from the app chat (409 ConversationBusy while a turn runs, FileChanged when baseVersion is stale)", _Tag, typeof(AppFileWriteRequest), typeof(FileSpaceUploadResult));
             routes.Anonymous(HttpMethod.GET, _Base + "/conversations/{id}/files/versions", FileVersionsAsync, "A file's versions, newest first (?path=)", _Tag, null, typeof(List<ConversationFileVersion>));
             routes.Anonymous(HttpMethod.POST, _Base + "/conversations/{id}/files/download-url", DownloadUrlAsync, "A short-lived download URL for a file (?path=, optional version=)", _Tag, null, typeof(FileDownloadUrl));
             routes.Anonymous(HttpMethod.GET, _Base + "/conversations/{id}/files/stream", FileStreamAsync, "Stream files.changed events for the conversation (server-sent events)", _Tag);
@@ -297,6 +299,14 @@ namespace Garrison.Server.Routes
             http.Response.Headers["ETag"] = "\"" + content.Version.Sha256 + "\"";
             http.Response.Headers["X-Garrison-File-Version"] = content.Version.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
             await http.Response.Send(content.Content, http.Token).ConfigureAwait(false);
+        }
+
+        private async Task WriteFileAsync(HttpContextBase http)
+        {
+            AgenticApp app = await AppAsync(http).ConfigureAwait(false);
+            AppSession session = await SessionAsync(http, app).ConfigureAwait(false);
+            AppFileWriteRequest request = RouteHelpers.RequiredBody<AppFileWriteRequest>(http);
+            await RouteHelpers.JsonAsync(http, 200, await _Gateway.WriteFileAsync(app, session, RouteHelpers.Param(http, "id"), request, http.Token).ConfigureAwait(false)).ConfigureAwait(false);
         }
 
         private async Task FileVersionsAsync(HttpContextBase http)

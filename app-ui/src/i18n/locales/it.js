@@ -290,3 +290,123 @@ export default it;
     "starterPrompt": "Invia questa domanda all'agente per iniziare la conversazione."
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(it, {
+  "header": {
+    "activity": "Attività"
+  },
+  "layout": {
+    "resizeActivity": "Ridimensiona il pannello attività"
+  },
+  "activityPanel": {
+    "title": "Attività",
+    "close": "Chiudi attività",
+    "summary": "Riepilogo dell'attività",
+    "noConversation": "Ciò che fa l'agente compare qui appena inizia una conversazione.",
+    "empty": "In questa conversazione non è ancora successo nulla.",
+    "turn": "Turno {{number}}",
+    "turns": "Turni",
+    "steps": "Chiamate a strumenti",
+    "inTools": "Negli strumenti",
+    "total": "Tempo totale",
+    "toolCount": "Strumenti: {{count}}",
+    "fileCount": "File: {{count}}",
+    "commandCount": "Comandi: {{count}}",
+    "touched": "Utilizzato",
+    "toolTime": "Tempo strumenti {{duration}}",
+    "modelTime": "Tempo modello {{duration}}",
+    "running": "In corso",
+    "failed": "Non riuscito",
+    "ok": "Fatto",
+    "status": "Stato",
+    "started": "Inizio",
+    "duration": "Durata",
+    "tool": "Strumento",
+    "untimed": "Non cronometrato",
+    "request": "Richiesta",
+    "response": "Risposta",
+    "noRequest": "L'harness non ha riportato dettagli della richiesta.",
+    "noResponse": "L'harness non ha riportato alcuna risposta.",
+    "copyRequest": "Copia la richiesta",
+    "copyResponse": "Copia la risposta",
+    "loading": "Caricamento dell'attività di questo turno...",
+    "loadError": "Non è stato possibile caricare l'attività di questo turno.",
+    "noSteps": "L'agente ha risposto a questo turno senza usare strumenti.",
+    "categories": {
+      "web": "Web",
+      "shell": "Terminale",
+      "file": "File",
+      "agent": "Agenti",
+      "mcp": "Strumenti MCP",
+      "other": "Altri strumenti",
+      "thinking": "Ragionamento"
+    }
+  },
+  "tips": {
+    "activityToggle": "Mostra cosa ha fatto l'agente in questa conversazione: ogni chiamata a strumenti, cosa ha usato e quanto è durato ogni passo.",
+    "closeActivity": "Chiude il pannello attività e lascia più spazio alla conversazione.",
+    "activityTurn": "Apre o chiude i passi di questo turno e la loro sequenza temporale.",
+    "activityPanelStep": "Apre questo passo per vederne la durata, la richiesta inviata e la risposta ricevuta.",
+    "activityThinking": "Mostra il ragionamento dell'agente in questo punto del turno.",
+    "copyRequest": "Copia negli appunti la richiesta inviata da questo passo.",
+    "copyResponse": "Copia negli appunti la risposta ricevuta da questo passo.",
+    "resizeActivity": "Trascina, o usa le frecce, per allargare o restringere il pannello attività."
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(it, {
+  "editor": {
+    "edit": "Modifica",
+    "save": "Salva",
+    "saving": "Salvataggio...",
+    "cancel": "Annulla",
+    "write": "Scrivi",
+    "preview": "Anteprima",
+    "label": "Contenuto di {{path}}",
+    "unsaved": "Modifiche non salvate",
+    "noChanges": "Nessuna modifica",
+    "shortcut": "Ctrl+S o Cmd+S salva",
+    "lines": "Righe: {{count}}",
+    "saved": "Salvato come versione {{number}}.",
+    "conflict": "Questo file è cambiato mentre lo modificavi. Ora è alla versione {{number}}.",
+    "overwrite": "Salva comunque il mio",
+    "discard": "Scarta le mie modifiche",
+    "discardConfirm": "Scartare le modifiche non salvate a {{path}}?",
+    "busy": "L'agente sta lavorando in questa conversazione. Potrai salvare quando avrà finito.",
+    "saveFailed": "Impossibile salvare il file.",
+    "loadFailed": "Impossibile aprire il file per la modifica.",
+    "invalidJson": "Questo non è JSON valido. Puoi comunque salvarlo.",
+    "notEditable": "Qui si possono modificare solo file di testo."
+  },
+  "errors": {
+    "FileChanged": "Questo file è cambiato da quando l'hai aperto. Ricaricalo per vedere la nuova versione."
+  },
+  "tips": {
+    "editFile": "Modifica questo file come testo. L'agente vedrà le tue modifiche al suo prossimo turno.",
+    "editBusy": "La modifica è in pausa mentre l'agente lavora, perché anche lui può cambiare questo file.",
+    "saveFile": "Salva le modifiche come nuova versione di questo file. Le versioni precedenti restano nella cronologia.",
+    "cancelEdit": "Smetti di modificare. Le modifiche non salvate vanno perse.",
+    "writeMode": "Mostra l'editor di testo per questo file Markdown.",
+    "previewMode": "Mostra come apparirà il tuo Markdown senza lasciare l'editor.",
+    "overwrite": "Salva il tuo testo come versione più recente anche se il file è cambiato. L'altra versione resta nella cronologia.",
+    "discardEdit": "Scarta le tue modifiche e mostra il file com'è adesso."
+  }
+});

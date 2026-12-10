@@ -2886,6 +2886,18 @@ class AppGateway:
         """Read a file's content (the current version, or the given version)."""
         return self.transport.request_bytes(self._c(id, "/files/content"), {"path": path, "version": version})
 
+    def write_file(self, id: str, path: str, content: str, base_version: Optional[int] = None) -> FileSpaceUploadResult:
+        """Save a text file of the conversation (Markdown, plain text, JSON, YAML, CSV, source code; never Word or PDF).
+
+        Pass the version the text was read from as base_version (0 for a new file): when the file changed since,
+        nothing is written and the call raises with 409 FileChanged. Leave it out to overwrite. 409 ConversationBusy
+        while a turn runs; 400 NotEditable for a file that is not text.
+        """
+        body: Dict[str, Any] = {"path": path, "content": content}
+        if base_version is not None:
+            body["baseVersion"] = base_version
+        return self.transport.request("PUT", self._c(id, "/files/content"), None, body)
+
     def file_versions(self, id: str, path: str) -> List[ConversationFileVersion]:
         """A file's versions, newest first."""
         return self.transport.request("GET", self._c(id, "/files/versions"), {"path": path}) or []

@@ -290,3 +290,123 @@ export default zhHans;
     "starterPrompt": "将这个建议问题直接发送给代理，用它来开始一段新的对话。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+  "header": {
+    "activity": "活动"
+  },
+  "layout": {
+    "resizeActivity": "调整活动面板宽度"
+  },
+  "activityPanel": {
+    "title": "活动",
+    "close": "关闭活动",
+    "summary": "活动摘要",
+    "noConversation": "对话开始后，智能体的操作会显示在这里。",
+    "empty": "这个对话中还没有发生任何事情。",
+    "turn": "第 {{number}} 轮",
+    "turns": "轮次",
+    "steps": "工具调用",
+    "inTools": "工具耗时",
+    "total": "总时长",
+    "toolCount": "工具：{{count}}",
+    "fileCount": "文件：{{count}}",
+    "commandCount": "命令：{{count}}",
+    "touched": "访问过",
+    "toolTime": "工具时间 {{duration}}",
+    "modelTime": "模型时间 {{duration}}",
+    "running": "运行中",
+    "failed": "失败",
+    "ok": "完成",
+    "status": "状态",
+    "started": "开始",
+    "duration": "耗时",
+    "tool": "工具",
+    "untimed": "未计时",
+    "request": "请求",
+    "response": "响应",
+    "noRequest": "运行框架没有报告请求详情。",
+    "noResponse": "运行框架没有报告响应。",
+    "copyRequest": "复制请求",
+    "copyResponse": "复制响应",
+    "loading": "正在加载本轮的活动...",
+    "loadError": "无法加载本轮的活动。",
+    "noSteps": "智能体在本轮没有使用任何工具就作答了。",
+    "categories": {
+      "web": "网页",
+      "shell": "命令行",
+      "file": "文件",
+      "agent": "智能体",
+      "mcp": "MCP 工具",
+      "other": "其他工具",
+      "thinking": "思考"
+    }
+  },
+  "tips": {
+    "activityToggle": "显示智能体在这个对话中做了什么：每次工具调用、访问了什么，以及每一步花了多长时间。",
+    "closeActivity": "关闭右侧的活动面板，把这部分空间留给对话内容显示。",
+    "activityTurn": "展开或收起本轮对话中智能体执行的各个步骤及其时间线。",
+    "activityPanelStep": "展开这一步，查看它的开始时间、耗时、发送的请求和收到的响应。",
+    "activityThinking": "展开并显示智能体在本轮对话这个时间点上的完整思考过程。",
+    "copyRequest": "把这一步发送给工具的完整请求内容复制到系统剪贴板。",
+    "copyResponse": "把这一步从工具收到的完整响应内容复制到系统剪贴板。",
+    "resizeActivity": "拖动这条分隔线或使用方向键，让右侧的活动面板变宽或变窄。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+  "editor": {
+    "edit": "编辑",
+    "save": "保存",
+    "saving": "正在保存...",
+    "cancel": "取消",
+    "write": "编写",
+    "preview": "预览",
+    "label": "{{path}} 的内容",
+    "unsaved": "有未保存的更改",
+    "noChanges": "没有更改",
+    "shortcut": "按 Ctrl+S 或 Cmd+S 保存",
+    "lines": "行数:{{count}}",
+    "saved": "已保存为版本 {{number}}。",
+    "conflict": "你编辑期间此文件已被更改,现在是版本 {{number}}。",
+    "overwrite": "仍然保存我的内容",
+    "discard": "放弃我的更改",
+    "discardConfirm": "放弃对 {{path}} 的未保存更改吗?",
+    "busy": "智能体正在此对话中工作。完成后即可保存。",
+    "saveFailed": "无法保存文件。",
+    "loadFailed": "无法打开文件进行编辑。",
+    "invalidJson": "这不是有效的 JSON,但你仍然可以保存。",
+    "notEditable": "这里只能编辑文本文件。"
+  },
+  "errors": {
+    "FileChanged": "自你打开后此文件已被更改。请重新加载以查看新版本。"
+  },
+  "tips": {
+    "editFile": "以文本方式编辑此文件。智能体会在下一轮对话中看到你所做的更改。",
+    "editBusy": "智能体工作期间暂停编辑,因为它也可能会修改这个文件,以免内容冲突。",
+    "saveFile": "将你的更改保存为此文件的新版本。之前的所有版本都会保留在历史记录中。",
+    "cancelEdit": "停止编辑。所有尚未保存的更改都会被丢弃,并且无法再恢复。",
+    "writeMode": "显示此 Markdown 文件的文本编辑器,以便继续修改其中的内容。",
+    "previewMode": "无需离开编辑器,即可预览你的 Markdown 最终显示出来的效果。",
+    "overwrite": "即使文件已被更改,也将你的文本保存为最新版本。另一个版本会保留在历史记录中。",
+    "discardEdit": "丢弃你所做的全部更改,并按照文件当前的内容重新显示它。"
+  }
+});

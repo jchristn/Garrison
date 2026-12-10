@@ -49,7 +49,7 @@ namespace Test.Shared.Suites
                 cases.Add(new TestCaseDescriptor(id, "appearance-data", "Appearance fields and ordered starter prompts round-trip at the driver, an update replaces the prompts, another tenant reads nothing, and tenant deletion removes the prompt rows (" + provider + ")", ct => AppearanceDataAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "appearance-validation", "Appearance fields default, round-trip over REST, and are refused with field codes: InvalidColor, TooLong, TooMany and Required starter prompts, UnknownAsset for another tenant's avatar (" + provider + ")", ct => AppearanceValidationAsync(provider, ct)));
                 cases.Add(new TestCaseDescriptor(id, "appearance-surfaces", "The public app config carries every appearance field with the entry agent's name as the fallback author and the avatar served at /avatar; a manifest with appearance keys applies, exports them, and re-applies unchanged; MCP creates an app with them (" + provider + ")", ct => AppearanceSurfacesAsync(provider, ct)));
-                cases.Add(new TestCaseDescriptor(id, "gateway-conversation", "A two-turn gateway conversation on the fake harness, streamed, and a file the agent wrote listed and downloaded with a matching SHA-256 (" + provider + ")", ct => GatewayAsync(provider, ct)));
+                cases.Add(new TestCaseDescriptor(id, "gateway-conversation", "A two-turn gateway conversation on the fake harness, streamed, and a file the agent wrote listed and downloaded with a matching SHA-256, then edited as text (FileChanged on a stale base, NotEditable for Word, ConversationBusy mid-turn) (" + provider + ")", ct => GatewayAsync(provider, ct)));
                 suites.Add(new TestSuiteDescriptor(id, "Agentic apps (" + provider + ")", cases));
             }
             return suites;
@@ -366,6 +366,32 @@ namespace Test.Shared.Suites
                     byte[] bytes = await client.GetByteArrayAsync("/v1.0/apps/gateway/conversations/" + conversationId + "/files/content?path=answer.txt", token).ConfigureAwait(false);
                     Assert.Equal(answer.Sha256, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), "Downloaded bytes match the SHA-256");
 
+                    // Edit text files from the app chat: a fresh base saves, a stale base is FileChanged, non-text is refused.
+                    string edit = "/v1.0/apps/gateway/conversations/" + conversationId + "/files/content";
+                    using (HttpResponseMessage saved = await PutJsonAsync(client, edit, new AppFileWriteRequest { Path = "answer.txt", Content = "Edited by hand\n", BaseVersion = answer.CurrentVersion }, token).ConfigureAwait(false))
+                    {
+                        string body = await saved.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                        Assert.Equal(200, (int)saved.StatusCode, "Save: " + body);
+                        Garrison.Core.Protocol.FileSpaceUploadResult result = Assert.NotNull(Serializer.Deserialize<Garrison.Core.Protocol.FileSpaceUploadResult>(body), "Save result");
+                        Assert.True(result.Path == "answer.txt" && !result.Conflict && result.Version == answer.CurrentVersion + 1, "The edit is the next version of the same file: " + body);
+                    }
+                    Assert.Equal("Edited by hand\n", await client.GetStringAsync(edit + "?path=answer.txt", token).ConfigureAwait(false), "The saved text reads back");
+                    using (HttpResponseMessage stale = await PutJsonAsync(client, edit, new AppFileWriteRequest { Path = "answer.txt", Content = "Older edit", BaseVersion = answer.CurrentVersion }, token).ConfigureAwait(false))
+                    {
+                        string body = await stale.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                        Assert.True((int)stale.StatusCode == 409 && body.Contains("FileChanged", StringComparison.Ordinal), "A stale base is FileChanged: " + body);
+                    }
+                    Assert.Equal("Edited by hand\n", await client.GetStringAsync(edit + "?path=answer.txt", token).ConfigureAwait(false), "A refused save changes nothing");
+                    using (HttpResponseMessage word = await PutJsonAsync(client, edit, new AppFileWriteRequest { Path = "report.docx", Content = "not a document", BaseVersion = 0 }, token).ConfigureAwait(false))
+                    {
+                        string body = await word.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                        Assert.True((int)word.StatusCode == 400 && body.Contains("NotEditable", StringComparison.Ordinal), "Word documents cannot be edited: " + body);
+                    }
+                    using (HttpResponseMessage created = await PutJsonAsync(client, edit, new AppFileWriteRequest { Path = "notes/plan.md", Content = "# Plan\n", BaseVersion = 0 }, token).ConfigureAwait(false))
+                    {
+                        Assert.Equal(200, (int)created.StatusCode, "A new Markdown file: " + await created.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+                    }
+
                     // Rename and delete from the app UI.
                     using (StringContent rename = new StringContent("{\"title\":\"Tide research\\nsecond line\"}", System.Text.Encoding.UTF8, "application/json"))
                     using (HttpResponseMessage renamed = await client.PutAsync("/v1.0/apps/gateway/conversations/" + conversationId, rename, token).ConfigureAwait(false))
@@ -400,6 +426,11 @@ namespace Test.Shared.Suites
                     listed = Assert.NotNull(Serializer.Deserialize<List<AppConversationView>>(await client.GetStringAsync("/v1.0/apps/gateway/conversations", token).ConfigureAwait(false)), "List while busy");
                     Assert.True(listed.Single(c => c.Id == conversationId).Busy, "An unfinished turn makes the conversation busy");
                     Assert.Equal(409, (int)(await client.DeleteAsync("/v1.0/apps/gateway/conversations/" + conversationId, token).ConfigureAwait(false)).StatusCode, "A busy conversation cannot be deleted");
+                    using (HttpResponseMessage busy = await PutJsonAsync(client, edit, new AppFileWriteRequest { Path = "answer.txt", Content = "While busy" }, token).ConfigureAwait(false))
+                    {
+                        string body = await busy.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                        Assert.True((int)busy.StatusCode == 409 && body.Contains("ConversationBusy", StringComparison.Ordinal), "No edits while a turn runs: " + body);
+                    }
                     using (HttpResponseMessage stopped = await client.PostAsync("/v1.0/apps/gateway/conversations/" + conversationId + "/stop", null, token).ConfigureAwait(false))
                     {
                         string body = await stopped.Content.ReadAsStringAsync(token).ConfigureAwait(false);
@@ -661,6 +692,14 @@ namespace Test.Shared.Suites
                     Assert.True(created.Subtitle == "Over MCP" && created.DarkPrimaryColor == "#123" && created.Density == AppDensityEnum.Compact && !created.ShowPoweredBy && created.ShowFilesPanel && created.StarterPrompts.Count == 1, "MCP creates an app with appearance: " + Serializer.Serialize(created));
                     await user.ExpectErrorAsync("garrison_create_app", new { configuration = new { name = "look-mcp-bad", entryAgentId = "look-desk", members = new[] { new { agentId = "look-desk" } }, darkHeaderColor = "dark" } }, "ValidationFailed", token).ConfigureAwait(false);
                 }
+            }
+        }
+
+        private static async Task<HttpResponseMessage> PutJsonAsync(HttpClient client, string url, object body, CancellationToken token)
+        {
+            using (StringContent content = new StringContent(Serializer.Serialize(body), System.Text.Encoding.UTF8, "application/json"))
+            {
+                return await client.PutAsync(url, content, token).ConfigureAwait(false);
             }
         }
 

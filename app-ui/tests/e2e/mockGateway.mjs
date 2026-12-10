@@ -373,6 +373,17 @@ async function handle(req, res) {
     return send(res, 200, { fileSpaceId: `cfs_${conv.id}`, fileCount: files.length, totalBytes: files.reduce((n, f) => n + f.sizeBytes, 0), files });
   }
   if (sub === '/files/stream' && method === 'GET') return streamFiles(req, res, conv);
+  if (sub === '/files/content' && method === 'PUT') {
+    const body = (await readBody(req)) || {};
+    const last = conv.turns[conv.turns.length - 1];
+    if (last && !['Succeeded', 'Failed'].includes(last.status)) return fail(res, 409, 'ConversationBusy', 'The agent is working.');
+    if (!/\.(md|markdown|txt|json|jsonl|ya?ml|csv|log)$/i.test(String(body.path || ''))) return fail(res, 400, 'ValidationFailed', 'Only text files can be edited here (NotEditable).');
+    const existing = conv.files.get(body.path) || [];
+    const current = existing.length;
+    if (body.baseVersion !== undefined && body.baseVersion !== null && body.baseVersion !== current) return fail(res, 409, 'FileChanged', `File ${body.path} is at version ${current} now.`);
+    writeFile(conv, body.path, String(body.content ?? ''));
+    return send(res, 200, { requestedPath: body.path, path: body.path, version: current + 1, conflict: false, sha256: fileRecord(conv, body.path).sha256 });
+  }
   const filePath = url.searchParams.get('path');
   const versions = filePath ? conv.files.get(filePath) : null;
   if (sub.startsWith('/files/') && !versions) return fail(res, 404, 'NotFound', `File ${filePath} not found.`);

@@ -8,7 +8,8 @@ export const STORAGE_KEYS = {
   conversationSort: 'garrison.app.conversationSort',
   fileSort: 'garrison.app.fileSort',
   conversationsWidth: 'garrison.app.conversationsWidth',
-  filesWidth: 'garrison.app.filesWidth'
+  filesWidth: 'garrison.app.filesWidth',
+  activityWidth: 'garrison.app.activityWidth'
 };
 
 function store(kind) {

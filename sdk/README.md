@@ -140,6 +140,7 @@ Every route added in 0.2.0 has a typed method and model in all four SDKs. Tenant
 | `GET /v1.0/apps/{slug}/conversations/{id}/turns/{runId}/stream` | `gateway.StreamTurnAsync` | `gateway.stream_turn` | `gateway.streamTurn` | `gateway.StreamTurn` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files` | `gateway.ListFilesAsync` | `gateway.files` | `gateway.files` | `gateway.Files` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.ReadFileAsync` | `gateway.read_file` | `gateway.readFile` | `gateway.ReadFile` |
+| `PUT /v1.0/apps/{slug}/conversations/{id}/files/content` | `gateway.WriteFileAsync` | `gateway.write_file` | `gateway.writeFile` | `gateway.WriteFile` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/versions` | `gateway.ListFileVersionsAsync` | `gateway.file_versions` | `gateway.fileVersions` | `gateway.FileVersions` |
 | `POST /v1.0/apps/{slug}/conversations/{id}/files/download-url` | `gateway.DownloadUrlAsync` | `gateway.download_url` | `gateway.downloadUrl` | `gateway.DownloadURL` |
 | `GET /v1.0/apps/{slug}/conversations/{id}/files/stream` | `gateway.StreamFilesAsync` | `gateway.stream_files` | `gateway.streamFiles` | `gateway.StreamFiles` |

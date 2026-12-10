@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tip } from './Tooltip.jsx';
-import { FilesIcon, MenuIcon, SignOutIcon } from './Icons.jsx';
+import { ActivityIcon, FilesIcon, MenuIcon, SignOutIcon } from './Icons.jsx';
+import ActivityPanel from './ActivityPanel.jsx';
 import ChatPane from './ChatPane.jsx';
 import ConversationList from './ConversationList.jsx';
 import FilePanel from './FilePanel.jsx';
@@ -9,6 +10,7 @@ import LanguageSelect from './LanguageSelect.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import useConversation from '../hooks/useConversation.js';
 import useFiles from '../hooks/useFiles.js';
+import useActivity from '../hooks/useActivity.js';
 import Splitter from './Splitter.jsx';
 import { STORAGE_KEYS, readStorage, writeStorage } from '../utils/storage.js';
 import { themeSwitchAllowed } from '../utils/theme.js';
@@ -24,6 +26,9 @@ const LIST_MAX = 520;
 const FILES_WIDTH = 340;
 const FILES_MIN = 240;
 const FILES_MAX = 640;
+const ACTIVITY_WIDTH = 480;
+const ACTIVITY_MIN = 300;
+const ACTIVITY_MAX = 900;
 
 function storedWidth(key, fallback) {
   const value = Number(readStorage(key));
@@ -38,22 +43,33 @@ function matches(query) {
   }
 }
 
-// The signed-in app: header (logo, name and subtitle, files, theme, language, sign out), the conversation list, the
-// chat, and the file panel. On narrow screens the list and the file panel open over the chat. The app may hide the
-// file panel (showFilesPanel), the language picker (showLanguagePicker), and the theme switch (allowThemeSwitch), and
-// shows a small Powered by Garrison line under the chat unless showPoweredBy is false.
+// The signed-in app: header (logo, name and subtitle, files, activity, theme, language, sign out), the conversation
+// list, the chat, and one side panel: the files, or the agent's activity. On narrow screens the list and the side
+// panel open over the chat. The app may hide the file panel (showFilesPanel), the language picker
+// (showLanguagePicker), and the theme switch (allowThemeSwitch), and shows a small Powered by Garrison line under the
+// chat unless showPoweredBy is false. The Activity tab needs operator detail (showOperatorDetail), which is what
+// sends the agent's tool events to the browser.
 export default function ChatShell({ client, info, logoUrl, avatarUrl = null, session, conversationId, onNavigate, onSignOut, theme, onToggleTheme }) {
   const { t } = useTranslation();
   const [conversations, setConversations] = useState(null);
   const [listError, setListError] = useState(null);
   const [listOpen, setListOpen] = useState(() => !matches(NARROW));
   const showFiles = info.showFilesPanel !== false;
-  const [filesOpenState, setFilesOpen] = useState(() => matches(WIDE));
-  const filesOpen = showFiles && filesOpenState;
+  const showActivity = !!info.showOperatorDetail;
+  const [panelState, setPanel] = useState(() => (matches(WIDE) ? 'files' : null));
+  const panel = (panelState === 'files' && showFiles) || (panelState === 'activity' && showActivity) ? panelState : null;
+  const filesOpen = panel === 'files';
+  const activityOpen = panel === 'activity';
+  const togglePanel = (name) => setPanel((p) => (p === name ? null : name));
   const [missing, setMissing] = useState(false);
   const name = info.displayName || info.slug;
   const [listWidth, setListWidth] = useState(() => storedWidth(STORAGE_KEYS.conversationsWidth, LIST_WIDTH));
   const [filesWidth, setFilesWidth] = useState(() => storedWidth(STORAGE_KEYS.filesWidth, FILES_WIDTH));
+  const [activityWidth, setActivityWidth] = useState(() => storedWidth(STORAGE_KEYS.activityWidth, ACTIVITY_WIDTH));
+  const resizeActivity = (value) => {
+    setActivityWidth(value);
+    writeStorage(STORAGE_KEYS.activityWidth, String(value));
+  };
   const resizeList = (value) => {
     setListWidth(value);
     writeStorage(STORAGE_KEYS.conversationsWidth, String(value));
@@ -90,17 +106,43 @@ export default function ChatShell({ client, info, logoUrl, avatarUrl = null, ses
     onMissing: () => setMissing(true)
   });
   const files = useFiles(client, conversationId);
+  const activity = useActivity(client, conversationId, conversation.turns, activityOpen);
+  // While a turn runs and the Activity panel is open, the clock ticks so running steps grow.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!activityOpen || !conversation.busy) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [activityOpen, conversation.busy]);
   const filePaths = useMemo(() => (files.listing && Array.isArray(files.listing.files) ? files.listing.files.filter((f) => !f.deleted).map((f) => f.path) : []), [files.listing]);
   const fileCount = filePaths.length;
-  const [viewing, setViewing] = useState(null);
-  useEffect(() => setViewing(null), [conversationId]);
-  // A file link in the conversation opens the file in the files panel.
-  const openFile = useCallback((path) => {
-    setViewing(path);
-    setFilesOpen(true);
+  const [viewing, setViewingState] = useState(null);
+  useEffect(() => setViewingState(null), [conversationId]);
+  // Unsaved edits in the file viewer: leaving the file or the conversation asks first.
+  const editDirty = useRef(false);
+  const onEditDirty = useCallback((dirty) => {
+    editDirty.current = dirty;
   }, []);
+  const keepEdits = useCallback(() => editDirty.current && !window.confirm(t('editor.discardConfirm', { path: viewing || '' })), [t, viewing]);
+  const setViewing = useCallback(
+    (path) => {
+      if (path !== viewing && keepEdits()) return;
+      setViewingState(path);
+    },
+    [viewing, keepEdits]
+  );
+  // A file link in the conversation opens the file in the files panel.
+  const openFile = useCallback(
+    (path) => {
+      if (path !== viewing && keepEdits()) return;
+      setViewingState(path);
+      setPanel('files');
+    },
+    [viewing, keepEdits]
+  );
 
   const select = (id) => {
+    if (id !== conversationId && keepEdits()) return;
     onNavigate(id);
     if (matches(NARROW)) setListOpen(false);
   };
@@ -115,7 +157,7 @@ export default function ChatShell({ client, info, logoUrl, avatarUrl = null, ses
   };
 
   return (
-    <div className={`shell ${listOpen ? 'list-open' : ''} ${filesOpen ? 'files-open' : ''}`} style={{ '--conversations-width': `${listWidth}px`, '--files-width': `${filesWidth}px` }}>
+    <div className={`shell ${listOpen ? 'list-open' : ''} ${panel ? 'files-open' : ''}`} style={{ '--conversations-width': `${listWidth}px`, '--files-width': `${activityOpen ? activityWidth : filesWidth}px` }}>
       <a className="skip-link" href="#composer-input" {...tip(t('tips.skipToChat'))}>
         {t('app.skipToChat')}
       </a>
@@ -150,7 +192,7 @@ export default function ChatShell({ client, info, logoUrl, avatarUrl = null, ses
             <button
               type="button"
               className={`button ghost files-toggle ${filesOpen ? 'is-active' : ''}`}
-              onClick={() => setFilesOpen((v) => !v)}
+              onClick={() => togglePanel('files')}
               aria-expanded={filesOpen}
               aria-controls="file-sidebar"
               {...tip(t('tips.filesToggle'))}
@@ -159,6 +201,21 @@ export default function ChatShell({ client, info, logoUrl, avatarUrl = null, ses
               <FilesIcon />
               <span className="files-toggle-label">{t('header.files')}</span>
               {fileCount ? <span className="count-badge">{fileCount}</span> : null}
+            </button>
+          ) : null}
+          {showActivity ? (
+            <button
+              type="button"
+              className={`button ghost files-toggle ${activityOpen ? 'is-active' : ''}`}
+              onClick={() => togglePanel('activity')}
+              aria-expanded={activityOpen}
+              aria-controls="file-sidebar"
+              {...tip(t('tips.activityToggle'))}
+              data-testid="toggle-activity"
+            >
+              <ActivityIcon />
+              <span className="files-toggle-label">{t('header.activity')}</span>
+              {conversation.busy ? <span className="live-dot" aria-hidden="true" /> : null}
             </button>
           ) : null}
           {info.showLanguagePicker !== false ? <LanguageSelect className="header-lang" /> : null}
@@ -178,9 +235,15 @@ export default function ChatShell({ client, info, logoUrl, avatarUrl = null, ses
         {listOpen ? <Splitter edge="start" width={listWidth} min={LIST_MIN} max={LIST_MAX} onChange={resizeList} label={t('layout.resizeConversations')} tipText={t('tips.resizeConversations')} testId="resize-conversations" /> : null}
         <ChatPane key={conversationId || 'new'} info={info} avatarUrl={avatarUrl} conversation={conversation} conversationMissing={missing} filePaths={filePaths} onFile={showFiles ? openFile : null} footer={info.showPoweredBy !== false ? <PoweredBy className="chat-powered" /> : null} />
         {filesOpen ? <Splitter edge="end" width={filesWidth} min={FILES_MIN} max={FILES_MAX} onChange={resizeFiles} label={t('layout.resizeFiles')} tipText={t('tips.resizeFiles')} testId="resize-files" /> : null}
-        {showFiles ? (
-          <div id="file-sidebar" className="files-sidebar" hidden={!filesOpen}>
-            <FilePanel client={client} conversationId={conversationId} files={files} viewing={viewing} onView={setViewing} onClose={() => setFilesOpen(false)} />
+        {activityOpen ? <Splitter edge="end" width={activityWidth} min={ACTIVITY_MIN} max={ACTIVITY_MAX} onChange={resizeActivity} label={t('layout.resizeActivity')} tipText={t('tips.resizeActivity')} testId="resize-activity" /> : null}
+        {showFiles || showActivity ? (
+          <div id="file-sidebar" className={`files-sidebar${activityOpen ? ' is-activity' : ''}`} hidden={!panel}>
+            {showFiles ? (
+              <div hidden={!filesOpen}>
+                <FilePanel client={client} conversationId={conversationId} files={files} viewing={viewing} onView={setViewing} onClose={() => setPanel(null)} busy={!!conversation.busy} onDirty={onEditDirty} />
+              </div>
+            ) : null}
+            {activityOpen ? <ActivityPanel conversationId={conversationId} entries={activity} now={now} onClose={() => setPanel(null)} /> : null}
           </div>
         ) : null}
       </div>

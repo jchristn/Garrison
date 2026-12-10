@@ -10727,6 +10727,66 @@
           ]
         },
         {
+          "name": "Gateway: edit refused for a Word file",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1.0/apps/{{appName}}/conversations/{{appConversationId}}/files/content",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1.0",
+                "apps",
+                "{{appName}}",
+                "conversations",
+                "{{appConversationId}}",
+                "files",
+                "content"
+              ]
+            },
+            "description": "Only text files can be edited from the app chat: 400.\n\n`PUT /v1.0/apps/{slug}/conversations/{id}/files/content`: Save a text file of the conversation from the app chat. Body `AppFileWriteRequest` (`path`, `content`, `baseVersion`). Authenticates with an app session (`Authorization: Bearer gas_...`), not a management token. Returns `FileSpaceUploadResult`. 409 `FileChanged` when the file is no longer at `baseVersion`, 409 `ConversationBusy` while a turn runs. This request expects 400 with field code `NotEditable` on `path`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{appSessionToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"path\": \"report.docx\",\n  \"content\": \"not a document\",\n  \"baseVersion\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var payload = {}; try { payload = pm.response.json(); } catch (e) { }",
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('path is NotEditable', function () { pm.expect((payload.fieldCodes || {}).path).to.eql('NotEditable'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Gateway: file stream of an unknown conversation",
           "request": {
             "method": "GET",

@@ -48,6 +48,17 @@ export function canPreview(file) {
   return !(Number(file.sizeBytes) > PREVIEW_MAX_BYTES);
 }
 
+/**
+ * True when a file can be edited as text in the viewer: Markdown, JSON, or another known text format, at most
+ * PREVIEW_MAX_BYTES. Word, PDF, images, and files of unknown type are never offered for editing. The server applies the
+ * same rule (MediaTypes.IsEditableText).
+ */
+export function canEdit(file, path) {
+  const kind = previewKind(path || (file && file.path));
+  if (kind !== 'markdown' && kind !== 'json' && kind !== 'text') return false;
+  return !(file && Number(file.sizeBytes) > PREVIEW_MAX_BYTES);
+}
+
 /** UTF-8 text from bytes, or null when they are not text (a NUL byte or invalid UTF-8). */
 export function decodeText(bytes) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);

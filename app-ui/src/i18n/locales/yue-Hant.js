@@ -290,3 +290,123 @@ export default yueHant;
     "starterPrompt": "將呢個建議問題直接傳送畀代理，用佢嚟開始一段新嘅對話。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+  "header": {
+    "activity": "活動"
+  },
+  "layout": {
+    "resizeActivity": "調較活動面板闊度"
+  },
+  "activityPanel": {
+    "title": "活動",
+    "close": "閂咗活動",
+    "summary": "活動摘要",
+    "noConversation": "對話一開始，代理做咗啲乜就會喺呢度顯示。",
+    "empty": "呢個對話暫時未有任何嘢發生。",
+    "turn": "第 {{number}} 輪",
+    "turns": "輪數",
+    "steps": "工具呼叫",
+    "inTools": "工具用時",
+    "total": "總時間",
+    "toolCount": "工具：{{count}}",
+    "fileCount": "檔案：{{count}}",
+    "commandCount": "指令：{{count}}",
+    "touched": "接觸過",
+    "toolTime": "工具時間 {{duration}}",
+    "modelTime": "模型時間 {{duration}}",
+    "running": "執行緊",
+    "failed": "失敗",
+    "ok": "完成",
+    "status": "狀態",
+    "started": "開始",
+    "duration": "用時",
+    "tool": "工具",
+    "untimed": "冇計時",
+    "request": "請求",
+    "response": "回應",
+    "noRequest": "執行框架冇報告請求詳情。",
+    "noResponse": "執行框架冇報告回應。",
+    "copyRequest": "複製請求",
+    "copyResponse": "複製回應",
+    "loading": "載入緊呢輪嘅活動...",
+    "loadError": "載入唔到呢輪嘅活動。",
+    "noSteps": "代理喺呢輪冇用任何工具就答咗。",
+    "categories": {
+      "web": "網頁",
+      "shell": "命令列",
+      "file": "檔案",
+      "agent": "代理",
+      "mcp": "MCP 工具",
+      "other": "其他工具",
+      "thinking": "思考"
+    }
+  },
+  "tips": {
+    "activityToggle": "顯示代理喺呢個對話做過啲乜：每次工具呼叫、接觸過啲乜，同埋每一步用咗幾耐。",
+    "closeActivity": "閂咗右邊嘅活動面板，將呢部分位置留返俾對話內容顯示。",
+    "activityTurn": "打開或者收埋呢輪對話入面代理做過嘅每個步驟同埋時間軸。",
+    "activityPanelStep": "打開呢一步，睇佢幾時開始、用咗幾耐、送出嘅請求同收到嘅回應。",
+    "activityThinking": "打開同顯示代理喺呢輪對話呢個時間點上面嘅完整思考過程。",
+    "copyRequest": "將呢一步送俾工具嘅完整請求內容複製去作業系統嘅剪貼簿。",
+    "copyResponse": "將呢一步由工具收到嘅完整回應內容複製去作業系統嘅剪貼簿。",
+    "resizeActivity": "拖動呢條分隔線或者用方向鍵，令右邊嘅活動面板變闊或者變窄。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+  "editor": {
+    "edit": "編輯",
+    "save": "儲存",
+    "saving": "儲存緊...",
+    "cancel": "取消",
+    "write": "寫",
+    "preview": "預覽",
+    "label": "{{path}} 嘅內容",
+    "unsaved": "有未儲存嘅改動",
+    "noChanges": "冇改動",
+    "shortcut": "撳 Ctrl+S 或者 Cmd+S 儲存",
+    "lines": "行數:{{count}}",
+    "saved": "已經儲存做版本 {{number}}。",
+    "conflict": "你編輯緊嘅時候呢個檔案改咗,而家係版本 {{number}}。",
+    "overwrite": "照樣儲存我嘅內容",
+    "discard": "放棄我嘅改動",
+    "discardConfirm": "要放棄 {{path}} 未儲存嘅改動嗎?",
+    "busy": "代理程式喺呢個對話度做緊嘢。佢做完你就可以儲存。",
+    "saveFailed": "儲存唔到個檔案。",
+    "loadFailed": "開唔到個檔案嚟編輯。",
+    "invalidJson": "呢個唔係有效嘅 JSON,不過你都可以儲存。",
+    "notEditable": "呢度淨係可以編輯文字檔案。"
+  },
+  "errors": {
+    "FileChanged": "你打開之後呢個檔案改咗。請重新載入睇新版本。"
+  },
+  "tips": {
+    "editFile": "用文字方式編輯呢個檔案。代理程式下一輪對話就會見到你嘅改動。",
+    "editBusy": "代理程式做緊嘢嘅時候暫停編輯,因為佢都可能會改呢個檔案,免得內容撞埋一齊。",
+    "saveFile": "將你嘅改動儲存做呢個檔案嘅新版本。之前所有版本都會留喺歷史記錄度。",
+    "cancelEdit": "停止編輯。所有未儲存嘅改動都會冇咗,而且冇辦法再攞返。",
+    "writeMode": "顯示呢個 Markdown 檔案嘅文字編輯器,方便你繼續修改入面嘅內容。",
+    "previewMode": "唔使離開編輯器,就可以預覽你嘅 Markdown 最後顯示出嚟係點樣。",
+    "overwrite": "就算檔案改咗,都將你嘅文字儲存做最新版本。另一個版本會留喺歷史記錄度。",
+    "discardEdit": "放棄你所有嘅改動,再按照檔案而家嘅內容重新顯示佢。"
+  }
+});

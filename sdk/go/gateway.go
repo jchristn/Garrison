@@ -393,6 +393,21 @@ func (g *AppGatewayClient) ReadFile(ctx context.Context, id, path string, versio
 	return io.ReadAll(resp.Body)
 }
 
+// WriteFile saves a text file of the conversation (Markdown, plain text, JSON, YAML, CSV, source code; never Word or
+// PDF). baseVersion is the version the text was read from (0 for a new file); when the file changed since, nothing is
+// written and the error is 409 FileChanged. A negative baseVersion overwrites. 409 ConversationBusy while a turn runs.
+func (g *AppGatewayClient) WriteFile(ctx context.Context, id, path, content string, baseVersion int) (*FileSpaceUploadResult, error) {
+	body := map[string]any{"path": path, "content": content}
+	if baseVersion >= 0 {
+		body["baseVersion"] = baseVersion
+	}
+	var out FileSpaceUploadResult
+	if err := g.c.Do(ctx, http.MethodPut, g.conversation(id, "/files/content"), nil, body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // FileVersions lists a file's versions, newest first.
 func (g *AppGatewayClient) FileVersions(ctx context.Context, id, path string) ([]ConversationFileVersion, error) {
 	var out []ConversationFileVersion
