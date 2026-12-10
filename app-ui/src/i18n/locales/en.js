@@ -411,3 +411,43 @@ export default en;
     "discardEdit": "Throw away your changes and show the file as it is now."
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+  "activityPanel": {
+    "connections": "Connections",
+    "agentNode": "Agent",
+    "moreNodes": "+{{count}} more",
+    "modelLane": "Model",
+    "timeline": "Timeline",
+    "trace": "Steps",
+    "thinkingGap": "{{duration}} thinking",
+    "failedCount": "Failed steps: {{count}}"
+  },
+  "tips": {
+    "activityTurnPick": "Shows this turn's timeline and its steps below."
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(en, {
+  "tips": {
+    "activityBar": "Opens this step below to show its request and response."
+  }
+});

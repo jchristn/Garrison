@@ -410,3 +410,43 @@ export default yueHant;
     "discardEdit": "放棄你所有嘅改動,再按照檔案而家嘅內容重新顯示佢。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+  "activityPanel": {
+    "connections": "連線",
+    "agentNode": "代理程式",
+    "moreNodes": "仲有 {{count}} 個",
+    "modelLane": "模型",
+    "timeline": "時間軸",
+    "trace": "步驟",
+    "thinkingGap": "諗咗 {{duration}}",
+    "failedCount": "失敗咗嘅步驟:{{count}}"
+  },
+  "tips": {
+    "activityTurnPick": "喺下面顯示呢一輪嘅時間軸同埋所有步驟,方便你睇代理程式做過啲乜。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(yueHant, {
+  "tips": {
+    "activityBar": "喺下面打開呢個步驟,顯示佢送出嘅請求同埋收到嘅回應內容。"
+  }
+});

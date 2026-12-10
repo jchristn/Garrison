@@ -1,6 +1,7 @@
 // Accessibility: an axe WCAG 2.2 AA audit of every screen in light and dark themes (no serious or critical
 // violations), keyboard use of the chat and the version dialog, and a 360 px wide phone layout with no horizontal
 // scroll. Branding uses a pale primary color here so the readable-text logic is exercised.
+import { RESEARCH_STEPS } from './activityFixture.js';
 import { test, expect } from '@playwright/test';
 import axe from 'axe-core';
 import { openAnonymously, resetMock, send } from './helpers.js';
@@ -28,7 +29,7 @@ test('WCAG audit of sign-in, chat, files, and dialog in both themes', async ({ p
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await resetMock(request, {
     app: { primaryColor: '#fde68a', accentColor: '#7c3aed', showOperatorDetail: true },
-    scenario: { approvalMs: 800, chunkMs: 50, holdMs: 50, writeFile: { path: 'out/a.md', content: '# A\n', atChunk: 0 } }
+    scenario: { approvalMs: 800, chunkMs: 50, holdMs: 50, steps: RESEARCH_STEPS, writeFile: { path: 'out/a.md', content: '# A\n', atChunk: 0 } }
   });
   const results = [];
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -46,6 +47,11 @@ test('WCAG audit of sign-in, chat, files, and dialog in both themes', async ({ p
   await page.getByTestId('file-versions').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await bothThemes(page, 'versions', results);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('toggle-activity').click();
+  await expect(page.getByTestId('activity-lanes')).toBeVisible();
+  await page.locator('[data-testid="activity-panel-step"] summary').first().click();
+  await bothThemes(page, 'activity', results);
   await page.goto('/apps/missing-app/');
   await bothThemes(page, 'not-found', results);
   expect(results).toEqual([]);

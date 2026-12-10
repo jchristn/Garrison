@@ -96,24 +96,33 @@ describe('ActivityPanel', () => {
     container.remove();
   });
 
-  it('summarizes the conversation and opens the newest turn with its steps', async () => {
+  it('draws the overview, follows the newest turn, and switches turns', async () => {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
     const older = { turn: { ...TURN, runId: 'run_0', message: 'Hello' }, details: [], loading: false, error: null };
     const newest = { turn: TURN, details: DETAILS, loading: false, error: null };
-    await act(async () => root.render(<ActivityPanel conversationId="cnv_1" entries={[older, newest]} now={T0} onClose={() => {}} />));
+    await act(async () => root.render(<ActivityPanel conversationId="cnv_1" entries={[older, newest]} now={T0} agentName="Research Desk" onClose={() => {}} />));
     const stats = [...container.querySelectorAll('.act-stats dd')].map((d) => d.textContent);
     expect(stats).toEqual(['2', '5', '34 s', '3 min 20 s']);
-    const turns = [...container.querySelectorAll('[data-testid="activity-turn"]')];
-    expect(turns.map((t) => t.dataset.runId)).toEqual(['run_1', 'run_0']);
-    expect(turns[0].querySelector('details').open).toBe(true);
-    expect(turns[1].querySelector('details').open).toBe(false);
-    const steps = [...turns[0].querySelectorAll('[data-testid="activity-panel-step"]')];
+    expect(container.querySelector('.act-ring')).not.toBeNull();
+    const map = container.querySelector('.act-map');
+    expect(map.getAttribute('aria-label')).toContain('docs.typesafe.ai (1)');
+    expect(map.getAttribute('aria-label')).toContain('github (1)');
+    expect(map.textContent).toContain('Research Desk');
+    const tiles = [...container.querySelectorAll('[data-testid="activity-turn"]')];
+    expect(tiles.map((t) => `${t.dataset.runId}:${t.getAttribute('aria-pressed')}`)).toEqual(['run_0:false', 'run_1:true']);
+    const lanes = [...container.querySelectorAll('.act-lane')].map((l) => l.className);
+    expect(lanes.filter((c) => c.includes('cat-')).length).toBe(5);
+    const steps = [...container.querySelectorAll('[data-testid="activity-panel-step"]')];
     expect(steps.map((s) => `${s.dataset.category}:${s.dataset.status}`)).toEqual(['web:ok', 'shell:ok', 'agent:failed', 'mcp:ok', 'file:ok']);
     expect(steps[1].textContent).toContain('cat deliverables/a.md');
     expect(steps[2].textContent).toContain('Asking research-writer');
-    expect(container.textContent).toContain('docs.typesafe.ai');
-    expect(turns[1].textContent).toContain('The agent answered this turn without using any tools.');
+    // A bar in the timeline opens its step.
+    await act(async () => container.querySelectorAll('.act-lane-bar')[1].click());
+    expect(steps.filter((s) => s.querySelector('details').open)).toHaveLength(1);
+    await act(async () => tiles[0].click());
+    expect(container.querySelector('[data-testid="activity-turn-view"]').dataset.runId).toBe('run_0');
+    expect(container.textContent).toContain('The agent answered this turn without using any tools.');
   });
 });

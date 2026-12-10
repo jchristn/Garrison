@@ -2,6 +2,7 @@
 // header, and label has a data-tip tooltip of at least 25 characters that does not just restate its visible text.
 // The audit covers sign-in, the chat with a streamed answer (including a link and a table in the answer), the file
 // panel, the version dialog, the error page, and the narrow layout.
+import { RESEARCH_STEPS } from './activityFixture.js';
 import { test, expect } from '@playwright/test';
 import { resetMock, send } from './helpers.js';
 
@@ -49,6 +50,7 @@ test('every interactive element has a useful tooltip', async ({ page, request })
       chunks: ['See [the docs](https://example.com/docs).\n\n', '| Week | Revenue |\n', '|---|---|\n', '| 1 | 10 |\n'],
       chunkMs: 50,
       holdMs: 50,
+      steps: RESEARCH_STEPS,
       writeFile: { path: 'out/summary.md', content: '# Summary\n', atChunk: 0 }
     }
   });
@@ -70,6 +72,11 @@ test('every interactive element has a useful tooltip', async ({ page, request })
   await expect(page.getByRole('dialog')).toBeVisible();
   await audit(page, 'version dialog', failures);
   await page.keyboard.press('Escape');
+
+  await page.getByTestId('toggle-activity').click();
+  await expect(page.getByTestId('activity-lanes')).toBeVisible();
+  await audit(page, 'activity panel', failures);
+  await page.getByTestId('toggle-files').click();
 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.getByTestId('toggle-conversations').click();

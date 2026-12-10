@@ -410,3 +410,43 @@ export default zhHant;
     "discardEdit": "捨棄你所做的全部變更,並依照檔案目前的內容重新顯示它。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+  "activityPanel": {
+    "connections": "連線",
+    "agentNode": "代理程式",
+    "moreNodes": "另外 {{count}} 個",
+    "modelLane": "模型",
+    "timeline": "時間軸",
+    "trace": "步驟",
+    "thinkingGap": "思考 {{duration}}",
+    "failedCount": "失敗的步驟:{{count}}"
+  },
+  "tips": {
+    "activityTurnPick": "在下方顯示這一輪的時間軸和所有步驟,方便你查看代理程式做了什麼。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHant, {
+  "tips": {
+    "activityBar": "在下方展開這個步驟,顯示它送出的請求和收到的回應內容。"
+  }
+});

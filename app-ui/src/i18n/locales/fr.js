@@ -410,3 +410,43 @@ export default fr;
     "discardEdit": "Abandonne vos modifications et affiche le fichier tel qu'il est maintenant."
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+  "activityPanel": {
+    "connections": "Connexions",
+    "agentNode": "Agent IA",
+    "moreNodes": "+{{count}} de plus",
+    "modelLane": "Modèle",
+    "timeline": "Chronologie",
+    "trace": "Étapes",
+    "thinkingGap": "{{duration}} de réflexion",
+    "failedCount": "Étapes en échec : {{count}}"
+  },
+  "tips": {
+    "activityTurnPick": "Affiche ci-dessous la chronologie et les étapes de ce tour."
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(fr, {
+  "tips": {
+    "activityBar": "Ouvre cette étape ci-dessous avec sa requête et sa réponse."
+  }
+});

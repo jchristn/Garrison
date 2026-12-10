@@ -49,7 +49,11 @@ const DEFAULT_SCENARIO = {
   writeFile: null,
   approvalMs: 0,
   holdMs: 300,
-  rejectNext: null
+  rejectNext: null,
+  // Detail events (Thinking, ToolCall, ToolResult, Warning) played at the start of a turn, each with `at` seconds from
+  // the turn's start. The turn's start is moved back so the timestamps fall inside it; the browser sees them only
+  // when the app shows operator detail.
+  steps: null
 };
 
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#1e3a8a"/><path d="M18 44V20h14a8 8 0 0 1 0 16H24" stroke="#fff" stroke-width="6" fill="none"/></svg>';
@@ -165,6 +169,12 @@ async function play(conv, run, script) {
     await wait(script.approvalMs);
   }
   setStatus(run, 'Running', false);
+  if (Array.isArray(script.steps) && script.steps.length) {
+    const span = Math.max(...script.steps.map((x) => x.at || 0)) + 4;
+    const start = Date.now() - span * 1000;
+    run.createdUtc = new Date(start).toISOString();
+    for (const { at, ...evt } of script.steps) emit(run, { ...evt, timestampUtc: new Date(start + (at || 0) * 1000).toISOString() });
+  }
   for (let i = 0; i < script.chunks.length; i++) {
     await wait(script.chunkMs);
     if (script.writeFile && script.writeFile.atChunk === i) writeFile(conv, script.writeFile.path, script.writeFile.content);

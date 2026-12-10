@@ -410,3 +410,43 @@ export default zhHans;
     "discardEdit": "丢弃你所做的全部更改,并按照文件当前的内容重新显示它。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+  "activityPanel": {
+    "connections": "连接",
+    "agentNode": "智能体",
+    "moreNodes": "另外 {{count}} 个",
+    "modelLane": "模型",
+    "timeline": "时间线",
+    "trace": "步骤",
+    "thinkingGap": "思考 {{duration}}",
+    "failedCount": "失败的步骤:{{count}}"
+  },
+  "tips": {
+    "activityTurnPick": "在下方显示这一轮的时间线和所有步骤,方便你查看智能体做了什么。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(zhHans, {
+  "tips": {
+    "activityBar": "在下方展开这个步骤,显示它发送的请求和收到的响应内容。"
+  }
+});

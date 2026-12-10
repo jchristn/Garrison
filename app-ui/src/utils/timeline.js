@@ -228,3 +228,42 @@ export function formatDuration(value, lng) {
   if (h) return `${num(h)} h ${num(m)} min`;
   return s ? `${num(m)} min ${num(s)} s` : `${num(m)} min`;
 }
+
+/**
+ * What the agent connected to, for the connection map: one node per web host, MCP server, and other agent, plus one
+ * node for files, one for shell commands, and one for other tools. Each is { key, category, label, count, ms, failed }
+ * (count of steps, time inside them, failed steps), most used first.
+ */
+export function connections(timelines) {
+  const nodes = new Map();
+  const add = (category, label, step) => {
+    const key = `${category}:${label}`;
+    const node = nodes.get(key) || { key, category, label, count: 0, ms: 0, failed: 0 };
+    node.count += 1;
+    node.ms += step.durationMs || 0;
+    if (step.status === 'failed') node.failed += 1;
+    nodes.set(key, node);
+  };
+  for (const tl of timelines) {
+    for (const s of tl.steps) {
+      if (s.kind !== 'tool') continue;
+      if (s.category === 'web') {
+        const url = s.target && /^https?:/i.test(s.target) ? s.target : urlsIn(s.input)[0];
+        add('web', (url && hostOf(url)) || '', s);
+      } else if (s.category === 'mcp') add('mcp', s.server || s.tool, s);
+      else if (s.category === 'agent') for (const a of String(s.agent || s.tool).split(', ')) add('agent', a, s);
+      else add(s.category, s.category, s);
+    }
+  }
+  return [...nodes.values()].sort((a, b) => b.count - a.count || b.ms - a.ms || a.label.localeCompare(b.label));
+}
+
+/** Time spent per category across timelines, in ms, plus the model's own time: { web, shell, ..., model }. */
+export function timeByCategory(timelines) {
+  const out = Object.fromEntries([...CATEGORIES, 'model'].map((c) => [c, 0]));
+  for (const tl of timelines) {
+    out.model += tl.modelMs || 0;
+    for (const s of tl.steps) if (s.kind === 'tool' && s.durationMs) out[s.category] += s.durationMs;
+  }
+  return out;
+}

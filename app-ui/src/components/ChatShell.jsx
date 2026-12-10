@@ -243,7 +243,7 @@ export default function ChatShell({ client, info, logoUrl, avatarUrl = null, ses
                 <FilePanel client={client} conversationId={conversationId} files={files} viewing={viewing} onView={setViewing} onClose={() => setPanel(null)} busy={!!conversation.busy} onDirty={onEditDirty} />
               </div>
             ) : null}
-            {activityOpen ? <ActivityPanel conversationId={conversationId} entries={activity} now={now} onClose={() => setPanel(null)} /> : null}
+            {activityOpen ? <ActivityPanel conversationId={conversationId} entries={activity} now={now} agentName={info.agentDisplayName || info.displayName} onClose={() => setPanel(null)} /> : null}
           </div>
         ) : null}
       </div>

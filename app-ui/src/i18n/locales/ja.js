@@ -410,3 +410,43 @@ export default ja;
     "discardEdit": "自分の変更を破棄して、現在のファイルの内容をそのまま表示します。"
   }
 });
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+  "activityPanel": {
+    "connections": "接続先",
+    "agentNode": "エージェント",
+    "moreNodes": "ほか {{count}} 件",
+    "modelLane": "モデル",
+    "timeline": "タイムライン",
+    "trace": "ステップ",
+    "thinkingGap": "{{duration}} の思考",
+    "failedCount": "失敗したステップ: {{count}}"
+  },
+  "tips": {
+    "activityTurnPick": "このターンのタイムラインとステップを下に表示します。どのターンでも選べます。"
+  }
+});
+
+(function mergeCatalog(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (value && typeof value === 'object') {
+      if (!target[key] || typeof target[key] !== 'object') target[key] = {};
+      mergeCatalog(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+})(ja, {
+  "tips": {
+    "activityBar": "このステップを下で開き、送ったリクエストと返ってきたレスポンスを表示します。"
+  }
+});
